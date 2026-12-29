@@ -1,5 +1,7 @@
 // How dark each point should be: x = share of the paper to cover, y = 1 in shadow, z = how deep it lies between things.
-uniform sampler2D tShadow;
+uniform sampler2D tShadow; // how near the light things are
+uniform sampler2D tNear;   // how near the viewer they are, for the whole capital, coarsely
+uniform vec4 whole;        // the area that covers: its lower left corner and its size
 uniform mat4 toLightView;
 uniform mat4 lightProjection;
 uniform float far;
@@ -22,13 +24,13 @@ float inShadow(vec3 point, vec3 normal) {
   return covered / 9.;
 }
 
-float depthBetween(ivec2 p, float near) {
+float depthBetween(vec3 point) {
   float nearer = 0.;
   for (int k = 0; k < 24; k++) {
     float angle = float(k) * 2.39996; // golden angle: spreads the samples evenly
     float radius = .16 * sqrt((float(k) + .5) / 24.);
-    vec4 there = place(p + ivec2(round(radius / unitsPerPixel * vec2(cos(angle), sin(angle)))));
-    if (there.w > 0.) nearer += smoothstep(.03, .1, there.z - near);
+    float there = texture(tNear, (point.xy + radius * vec2(cos(angle), sin(angle)) - whole.xy) / whole.zw).r;
+    if (there > 0.) nearer += smoothstep(.03, .1, there - far - point.z);
   }
   return smoothstep(.35, .85, nearer / 24.);
 }
@@ -46,7 +48,7 @@ void main() {
   // What lies behind gets an even tone at least, so that the leaves in front of it stand out.
   float bright = max(ground * partOf(here).z, halftone * clamp(1. - light / WHITE, 0., 1.));
   // Shadow is darkest where it begins. Beyond that, light thrown back from behind keeps the shape of things readable.
-  float deep = depthBetween(p, here.z);
+  float deep = depthBetween(point);
   float shaded = shade * (.7 + .3 * smoothstep(-.9, -.1, light)) + recess * deep;
   tone = vec4(mix(bright, shaded, dark), dark, deep, 1.);
 }

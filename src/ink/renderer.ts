@@ -1,6 +1,6 @@
 // The ink renderer. The only place that knows about three.js and the graphics card.
 // It draws the capital to textures (what is where), finds the lines and tones in them, and puts the ink on a plate:
-// the drawing at about 900 dots per inch. The page is that plate scaled down, so a drawing does not change with its size.
+// the drawing at high resolution. The page is that plate scaled down, so a drawing does not change with its size.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Capital } from '../model/assemble.ts';
@@ -8,10 +8,11 @@ import type { Part } from '../model/mesh.ts';
 import { Mistake } from '../model/settings.ts';
 import { shows, type Box, type InkSettings, type View } from './settings.ts';
 import common from './shaders/common.glsl?raw';
+import evenOut from './shaders/even.glsl?raw';
 import findLines from './shaders/find.glsl?raw';
 import putInk from './shaders/ink.glsl?raw';
+import near from './shaders/near.glsl?raw';
 import print from './shaders/print.glsl?raw';
-import shadow from './shaders/shadow.glsl?raw';
 import solid from './shaders/solid.vert.glsl?raw';
 import spreadLines from './shaders/spread.glsl?raw';
 import surface from './shaders/surface.glsl?raw';
@@ -33,16 +34,23 @@ export interface Probe {
   line?: { kind: (typeof lineKinds)[number]; mm: number; part: Part };
 }
 
-const PLATE_DPI = 900; // at least, and at least twice the page
+const PLATE_DPI = 650; // at least, and at least twice the page
+const TILE = 2560; // The plate is drawn in tiles of at most so many pixels each way. In one piece it could take a gigabyte.
 const MARGIN = 2.5; // mm
 const INK = new THREE.Vector3(0.1, 0.085, 0.075);
+const { ceil, floor, hypot, log2, max, min, round } = Math;
+const { degToRad } = THREE.MathUtils;
 
 type Uniforms = Record<string, unknown>;
 
 export function createInk() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  if (!context?.getExtension('EXT_color_buffer_float')) throw new Mistake('This browser cannot draw the capitals: they need WebGL 2 with floating point textures');
+  const renderer = new THREE.WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(1);
   renderer.setClearColor(0, 0);
+  renderer.autoClear = false;
   const largest = renderer.capabilities.maxTextureSize;
 
   // One set of values, shared by all shaders. Each takes what it declares.
@@ -60,24 +68,22 @@ export function createInk() {
     };
   };
 
-  const target = (type: THREE.TextureDataType, o: THREE.RenderTargetOptions = {}) =>
-    new THREE.WebGLRenderTarget(1, 1, { type, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, ...o });
+  const target = (type: THREE.TextureDataType, o: THREE.RenderTargetOptions = {}, size = 1) =>
+    new THREE.WebGLRenderTarget(size, size, { type, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, ...o });
   const seen = target(THREE.FloatType, { count: 2, depthBuffer: true });
   seen.textures[1].type = THREE.HalfFloatType;
-  const fromLight = target(THREE.FloatType, { format: THREE.RedFormat, depthBuffer: true });
-  const found = target(THREE.HalfFloatType);
+  const [fromLight, fromViewer] = [min(4096, largest), 1024].map((size) => target(THREE.FloatType, { format: THREE.RedFormat, depthBuffer: true }, size));
   let seeds = target(THREE.HalfFloatType);
   let spare = target(THREE.HalfFloatType);
   const tone = target(THREE.HalfFloatType, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
   const plate = target(THREE.UnsignedByteType);
-  const shadowSize = Math.min(4096, largest);
-  fromLight.setSize(shadowSize, shadowSize);
 
   const passes = {
     surface: shader('surface', surface, solid),
-    shadow: shader('shadow', shadow, solid),
+    near: shader('near', near, solid),
     find: pass('find', findLines),
     weigh: pass('weigh', weighLines),
+    even: pass('even', evenOut),
     spread: pass('spread', spreadLines),
     tone: pass('tone', findTone),
     ink: pass('ink', putInk),
@@ -85,48 +91,71 @@ export function createInk() {
   };
 
   const mesh = new THREE.Mesh(new THREE.BufferGeometry());
-  let parts = new THREE.DataTexture();
   mesh.frustumCulled = false;
+  const capitalTo = (material: THREE.Material, into: THREE.WebGLRenderTarget, camera: THREE.Camera) => {
+    mesh.material = material;
+    renderer.setRenderTarget(into);
+    renderer.clear();
+    renderer.render(mesh, camera);
+  };
+  let parts = new THREE.DataTexture();
   const viewer = new THREE.OrthographicCamera();
   const light = new THREE.OrthographicCamera();
-  let drawn: { capital: Capital; frame: Box; plateScale: number; page: { width: number; height: number } } | undefined;
+  let placed: Capital | undefined;
+  let drawn: { capital: Capital; page: Size; tile: Size; ratio: number; rim: number; unitsPerPixel: number; frame: Box; stride: number; column: number; row: number } | undefined;
 
-  /** Draw a capital on the canvas. Returns which part of the page it shows, and at what resolution. */
-  function draw(capital: Capital, settings: InkSettings, view: View) {
-    if (drawn?.capital !== capital) {
+  /** Take the capital up, and turn it as the view asks. */
+  function place(capital: Capital, view: View) {
+    if (placed !== capital) {
+      placed = capital;
       mesh.geometry.dispose();
       mesh.geometry = oneGeometry(capital.parts);
       parts.dispose();
       parts = tableOf(capital);
     }
     // Seen straight on, the viewer's x and y are the capital's own, and z counts from the axis toward the viewer.
-    viewer.rotation.set(THREE.MathUtils.degToRad(-view.tilt), THREE.MathUtils.degToRad(-view.yaw), 0, 'YXZ');
+    viewer.rotation.set(degToRad(-view.tilt), degToRad(-view.yaw), 0, 'YXZ');
     viewer.updateMatrixWorld();
+    return boundsOf(capital.parts, viewer);
+  }
 
-    const mmPerUnit = settings.neck / 2;
-    const margin = MARGIN / mmPerUnit;
-    const bounds = boundsOf(capital.parts, viewer);
-    let { x0, y0, x1, y1 } = view.crop ?? boxAround(bounds, margin);
+  /** What a view shows: the area or the parts it asks for, or the whole capital. */
+  function frameOf(capital: Capital, settings: InkSettings, view: View, bounds = place(capital, view)): Box {
+    const margin = MARGIN / (settings.neck / 2);
     if (view.at) {
       const parts = capital.parts.filter(({ name }) => name.startsWith(view.at!));
       if (!parts.length) throw new Mistake(`No part is called ${view.at}. Try one of: ${[...new Set(capital.parts.map(({ name }) => name.replace(/-\d+.*$/, '-00')))].join(', ')}`);
-      ({ x0, y0, x1, y1 } = boxAround(boundsOf(parts, viewer), margin));
-    } else if (!view.crop) y0 = bounds.min.y + 0.02; // the shaft runs off the page
-    const dpi = view.dpi ?? (view.at || view.crop ? Math.min(2400, (900 / Math.max(x1 - x0, y1 - y0) / mmPerUnit) * 25.4) : 300);
+      return boxAround(boundsOf(parts, viewer), margin);
+    }
+    return view.crop ?? { ...boxAround(bounds, margin), y0: bounds.min.y + 0.02 }; // the shaft runs off the page
+  }
+
+  /** Draw a capital on the canvas. Returns which part of the page it shows, and at what resolution. */
+  function draw(capital: Capital, settings: InkSettings, view: View) {
+    const bounds = place(capital, view);
+    const mmPerUnit = settings.neck / 2;
+    const { x0, y0, x1, y1 } = frameOf(capital, settings, view, bounds);
+    const dpi = view.dpi ?? (view.at || view.crop ? min(2400, (900 / max(x1 - x0, y1 - y0) / mmPerUnit) * 25.4) : 300);
     const pixelsPerUnit = (dpi / 25.4) * mmPerUnit;
-    const page = { width: Math.max(1, Math.round((x1 - x0) * pixelsPerUnit)), height: Math.max(1, Math.round((y1 - y0) * pixelsPerUnit)) };
-    if (Math.max(page.width, page.height) > largest) throw new Mistake(`The page would be ${page.width} by ${page.height} pixels, and this graphics card stops at ${largest}. Lower the dpi or crop.`);
-    const ratio = Math.max(1, Math.min(Math.max(2, Math.round(PLATE_DPI / dpi)), Math.floor(largest / Math.max(page.width, page.height))));
-    const size = [page.width * ratio, page.height * ratio] as const;
+    const page = { width: max(1, round((x1 - x0) * pixelsPerUnit)), height: max(1, round((y1 - y0) * pixelsPerUnit)) };
+    if (max(page.width, page.height) > largest) throw new Mistake(`The page would be ${page.width} by ${page.height} pixels, and this graphics card stops at ${largest}. Lower the dpi or crop.`);
+    const ratio = view.draft ? 1 : max(2, ceil(PLATE_DPI / dpi));
     const unitsPerPixel = 1 / (pixelsPerUnit * ratio);
-    const frame = { x0, y0, x1: x0 + size[0] * unitsPerPixel, y1: y0 + size[1] * unitsPerPixel };
-    for (const each of [seen, found, seeds, spare, tone, plate]) each.setSize(...size);
+    const pixelsPerMm = 1 / (unitsPerPixel * mmPerUnit);
+
+    // Shading lines look for contours as far away as they are wide themselves, and leave some white.
+    const widest = 0.5 * max(settings.outline, settings.edge) * (1 + 1.1 * settings.weight) + settings.white + settings.pitch;
+    // Tiles overlap as far as a line can depend on what is around it. They start at multiples of 64 pixels, so that the
+    // averages of tone come out the same in each, and no seam shows.
+    const rim = 64 * ceil((max(widest + 1.5, 10 * settings.pitch) * pixelsPerMm + 12) / 64);
+    const most = 64 * max(1, floor((TILE - 2 * rim) / (64 * ratio)));
+    const share = (length: number) => 64 * ceil(length / ceil(length / most) / 64);
+    const tile = { width: share(page.width), height: share(page.height) };
+    for (const each of [seen, seeds, spare, tone, plate]) each.setSize(tile.width * ratio + 2 * rim, tile.height * ratio + 2 * rim);
 
     // The light stays with the viewer. It comes over the left shoulder.
-    const toLight = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - settings.lightHeight), THREE.MathUtils.degToRad(-settings.lightSide));
+    const toLight = new THREE.Vector3().setFromSphericalCoords(1, degToRad(90 - settings.lightHeight), degToRad(-settings.lightSide));
     const reach = bounds.getSize(new THREE.Vector3()).length() / 2 + 0.1;
-    Object.assign(viewer, { left: frame.x0, right: frame.x1, bottom: frame.y0, top: frame.y1, near: -10, far: 10 });
-    viewer.updateProjectionMatrix();
     Object.assign(light, { left: -reach, right: reach, bottom: -reach, top: reach, near: -reach, far: reach });
     light.updateProjectionMatrix();
     bounds.getCenter(light.position);
@@ -134,64 +163,79 @@ export function createInk() {
     light.lookAt(light.position.clone().sub(toLight.clone().transformDirection(viewer.matrixWorld)));
     light.updateMatrixWorld();
 
+    const whole = boxAround(bounds, 0.2);
     set({
       ...settings,
       unitsPerPixel,
-      pixelsPerMm: 1 / (unitsPerPixel * mmPerUnit),
+      pixelsPerMm,
       mmPerUnit,
-      origin: new THREE.Vector2(frame.x0, frame.y0),
       far: reach,
+      whole: new THREE.Vector4(whole.x0, whole.y0, whole.x1 - whole.x0, whole.y1 - whole.y0),
       coreGroups: capital.core.solids.length,
       toLight,
       toLightView: light.matrixWorldInverse.clone().multiply(viewer.matrixWorld),
       lightProjection: light.projectionMatrix,
       show: shows.indexOf(view.show),
       ratio,
+      rim,
       inked: shows.indexOf(view.show) < 3,
       ink: INK,
       tPlace: seen.textures[0],
       tFace: seen.textures[1],
       tParts: parts,
       tShadow: fromLight.texture,
-      tLines: found.texture,
+      tNear: fromViewer.texture,
       tTone: tone.texture,
       tPlate: plate.texture,
-      tSeeds: null,
-      stride: 1,
     });
+    capitalTo(passes.near, fromLight, light);
+    aim(viewer, whole);
+    capitalTo(passes.near, fromViewer, viewer);
 
-    const capitalTo = (material: THREE.Material, into: THREE.WebGLRenderTarget, camera: THREE.Camera) => {
-      mesh.material = material;
-      renderer.setRenderTarget(into);
-      renderer.clear();
-      renderer.render(mesh, camera);
-    };
+    renderer.setSize(page.width, page.height, false);
+    const frame = { x0, y0, x1: x0 + page.width / pixelsPerUnit, y1: y0 + page.height / pixelsPerUnit };
+    const stride = 2 ** floor(log2(widest * pixelsPerMm + 2));
+    drawn = { capital, page, tile, ratio, rim, unitsPerPixel, frame, stride, column: 0, row: 0 };
+    for (let row = 0; row * tile.height < page.height; row++) for (let column = 0; column * tile.width < page.width; column++) drawTile(column, row);
+    return { frame, dpi };
+  }
+
+  /** Draw one tile of the plate and print it. Tiles count from the lower left corner. What lies under it stays in the textures for `probe`. */
+  function drawTile(column: number, row: number) {
+    const { tile, ratio, rim, unitsPerPixel, frame, stride: first } = Object.assign(drawn!, { column, row });
+    const corner = [column * tile.width, row * tile.height];
+    const [x0, y0] = [frame.x0 + (corner[0] * ratio - rim) * unitsPerPixel, frame.y0 + (corner[1] * ratio - rim) * unitsPerPixel];
+    aim(viewer, { x0, y0, x1: x0 + seen.width * unitsPerPixel, y1: y0 + seen.height * unitsPerPixel });
     capitalTo(passes.surface, seen, viewer);
-    capitalTo(passes.shadow, fromLight, light);
-    passes.find(found);
+    set({ origin: new THREE.Vector2(x0, y0), corner: new THREE.Vector2(...corner), tLines: spare.texture });
+    passes.find(spare);
     passes.weigh(seeds);
-    // Shading lines look for contours as far away as they are wide themselves, and leave some white.
-    const widest = (0.5 * Math.max(settings.outline, settings.edge) * (1 + 1.1 * settings.weight) + settings.white + settings.pitch) / (unitsPerPixel * mmPerUnit) + 2;
-    for (let stride = 2 ** Math.floor(Math.log2(widest)); stride >= 1; stride /= 2) {
-      set({ tSeeds: seeds.texture, stride });
-      passes.spread(spare);
+    const again = (pass: (into: THREE.WebGLRenderTarget) => void) => {
+      set({ tSeeds: seeds.texture });
+      pass(spare);
       [seeds, spare] = [spare, seeds];
+    };
+    again(passes.even);
+    for (let stride = first; stride >= 1; stride /= 2) {
+      set({ stride });
+      again(passes.spread);
     }
     set({ tSeeds: seeds.texture });
     passes.tone(tone);
     passes.ink(plate);
-    renderer.setSize(page.width, page.height, false);
+    renderer.setViewport(corner[0], corner[1], tile.width, tile.height);
     passes.print(null);
-
-    drawn = { capital, frame, plateScale: ratio, page };
-    return { frame, dpi };
   }
 
   /** What is at a pixel of the last drawing, counted from its upper left corner? */
   function probe(x: number, y: number): Probe {
     if (!drawn) throw new Mistake('Nothing has been drawn yet');
-    const { capital, plateScale, page } = drawn;
+    const { capital, page, tile, ratio, rim, unitsPerPixel, frame } = drawn;
     if (x < 0 || y < 0 || x >= page.width || y >= page.height) throw new Mistake(`${x},${y} is outside the drawing, which is ${page.width} by ${page.height}`);
+    const up = page.height - 1 - y;
+    const [column, row] = [floor(x / tile.width), floor(up / tile.height)];
+    if (column !== drawn.column || row !== drawn.row) drawTile(column, row);
+
     const read = (from: THREE.WebGLRenderTarget, px: number, py: number, index = 0) => {
       const wide = from.textures[index].type === THREE.FloatType;
       const buffer = wide ? new Float32Array(4) : new Uint16Array(4);
@@ -200,14 +244,14 @@ export function createInk() {
     };
     const partAt = (px: number, py: number) => capital.parts[read(seen, px, py)[3] - 1] as Part | undefined;
 
-    const [px, py] = [Math.floor((x + 0.5) * plateScale), Math.floor((page.height - y - 0.5) * plateScale)];
+    const [px, py] = [rim + floor((x - column * tile.width + 0.5) * ratio), rim + floor((up - row * tile.height + 0.5) * ratio)];
     const [, , vz] = read(seen, px, py);
-    const [vx, vy] = [drawn.frame.x0 + (px + 0.5) * (uniforms.unitsPerPixel.value as number), drawn.frame.y0 + (py + 0.5) * (uniforms.unitsPerPixel.value as number)];
+    const [vx, vy] = [frame.x0 + (x + 0.5) * ratio * unitsPerPixel, frame.y0 + (up + 0.5) * ratio * unitsPerPixel];
     const [nx, ny, nz] = read(seen, px, py, 1);
     const [dark, inShadow, recess] = read(tone, px, py);
-    const [dx, dy, half, kind] = read(seeds, px, py);
+    const [dx, dy, half, code] = read(seeds, px, py);
+    const kind = floor(code);
     const part = partAt(px, py);
-    const mmPerPixel = (uniforms.unitsPerPixel.value as number) * (uniforms.mmPerUnit.value as number);
     return {
       part,
       position: part && new THREE.Vector3(vx, vy, vz).applyMatrix4(viewer.matrixWorld).toArray(),
@@ -215,11 +259,22 @@ export function createInk() {
       tone: dark,
       inShadow: inShadow > 0.5,
       recess,
-      line: kind && Math.hypot(dx, dy) <= half + 0.5 ? { kind: lineKinds[kind], mm: 2 * half * mmPerPixel, part: partAt(px + dx, py + dy)! } : undefined,
+      line: kind && hypot(dx, dy) <= half + 0.5 ? { kind: lineKinds[kind], mm: (2 * half) / (uniforms.pixelsPerMm.value as number), part: partAt(px + dx, py + dy)! } : undefined,
     };
   }
 
-  return { canvas: renderer.domElement, draw, probe };
+  return { canvas, draw, probe, frameOf: (capital: Capital, settings: InkSettings, view: View) => frameOf(capital, settings, view) };
+}
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+/** Point a camera at an area of the drawing. */
+function aim(viewer: THREE.OrthographicCamera, { x0, y0, x1, y1 }: Box) {
+  Object.assign(viewer, { left: x0, right: x1, bottom: y0, top: y1, near: -10, far: 10 });
+  viewer.updateProjectionMatrix();
 }
 
 /** All parts in one geometry, each vertex labelled with its part and group. */

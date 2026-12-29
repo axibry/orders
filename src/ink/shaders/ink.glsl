@@ -10,8 +10,8 @@ float lines(ivec2 p) {
   return seed.w == 0. ? 0. : clamp(seed.z - length(seed.xy) + .5, 0., 1.);
 }
 
-const int LOOKS = 2;    // to either side along a line, to average what is there
-const float STEP = .08; // mm between looks
+const int LOOKS = 1;    // to either side along a line, to average what is there
+const float STEP = .12; // mm between looks
 const float CLOSER = .5; // how much closer than a pitch lines may draw together before some of them end, in powers of 2
 const float ALONE = .5; // up to this tone, lines in one direction carry all of it. Beyond, others cross them
 const float MOST = .7;  // share of the paper that lines in one direction may cover, so that shadows never clot
@@ -29,12 +29,14 @@ float share(float tone, bool crossing) {
 }
 
 // How wide a shading line can be whose middle is at p, in mm. It gives way to the outlines and seams of its own lobe, the
-// more so the heavier they are, and leaves some white beside them. Under a thing that stands in front it just goes on.
+// more so the heavier they are, and leaves some white beside them. Under a lobe that stands in front it just goes on.
 float widest(ivec2 p, float lobe) {
   vec4 seed = texelFetch(tSeeds, onPlate(p), 0);
-  if (seed.w == 0. || partOf(place(p + ivec2(seed.xy))).x != lobe) return 1e3;
+  if (seed.w == 0. || (fract(seed.w) == 0. && partOf(place(p + ivec2(seed.xy))).x != lobe)) return 1e3;
   if (partOf(place(p)).x != lobe) return 0.;
-  return 2. / pixelsPerMm * (length(seed.xy) - seed.z) - 2. * clamp(1.4 * seed.z / pixelsPerMm, finest, white);
+  float room = 2. / pixelsPerMm * (length(seed.xy) - seed.z);
+  // Between two seams that run close together there is no line at all: they are shading enough.
+  return (room - 2. * clamp(1.4 * seed.z / pixelsPerMm, finest, white)) * smoothstep(.4 * pitch, .9 * pitch, room);
 }
 
 // How much the rulings change from one pixel to the next. They jump where a surface ends, so look both ways and trust
@@ -48,6 +50,8 @@ vec2 change(ivec2 p, ivec2 step) {
 // Lines ruled over the surface, a pitch apart where it is widest and faces the viewer. `way` points across them.
 // `crossing` lines are only drawn where a whole area is dark, not in narrow grooves.
 float ruled(ivec2 p, vec2 way, bool crossing) {
+  float carried = share(toneAt(vec2(p) + .5, pitch), crossing);
+  if (carried < .03) return 0.;
   // mm on the surface for each mm on paper, across the lines: how much closer they look than they are ruled.
   vec2 steep = vec2(dot(change(p, ivec2(1, 0)), way), dot(change(p, ivec2(0, 1)), way)) / unitsPerPixel;
   float crowd = max(length(steep), .01);
@@ -55,8 +59,6 @@ float ruled(ivec2 p, vec2 way, bool crossing) {
   float at = dot(place(p).xy, way) * mmPerUnit, lobe = partOf(place(p)).x;
 
   // Where lines draw together, or are too many for a light tone, every second one ends, and the others swell to make up for it.
-  float carried = share(toneAt(vec2(p) + .5, pitch), crossing);
-  if (carried < .03) return 0.;
   float level = max(max(0., log2(crowd) - CLOSER), log2(finest * crowd / (pitch * carried)));
   float spacing = pitch * exp2(floor(level)), ending = smoothstep(.1, .9, fract(level));
   float ink = 0.;
@@ -64,6 +66,7 @@ float ruled(ivec2 p, vec2 way, bool crossing) {
     float n = 2. * round((at / spacing - float(k)) / 2.) + float(k);
     float off = (at - n * spacing) / crowd; // on paper
     float room = spacing / crowd * (k == 0 ? 1. + ending : 1. - ending);
+    if (abs(off) > .5 * max(room * MOST, finest) + 1. / pixelsPerMm) continue; // no line can be as wide as that
     // Look along the middle of the line, so that it narrows and ends cleanly instead of being cut on a slant.
     vec2 middle = vec2(p) + .5 - off * pixelsPerMm * across;
     float width = 0.;
@@ -72,8 +75,8 @@ float ruled(ivec2 p, vec2 way, bool crossing) {
       float tone = toneAt(look, crossing ? 4. * pitch : STEP);
       width += min(room * min(MOST, share(tone, crossing)), widest(ivec2(look), lobe)) / float(2 * LOOKS + 1);
     }
-    if (width < .5 * finest) continue;
-    ink = max(ink, clamp((.5 * max(width, finest) - abs(off)) * pixelsPerMm + .5, 0., 1.));
+    // Under a pixel wide, a line covers only that much of it, so that strokes taper to a point.
+    ink = max(ink, min(1., width * pixelsPerMm) * clamp((.5 * width - abs(off)) * pixelsPerMm + .5, 0., 1.));
   }
   return ink;
 }

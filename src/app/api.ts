@@ -13,6 +13,9 @@ export const presets: Record<string, Raw> = Object.fromEntries(
   Object.entries(import.meta.glob<Raw>('../../presets/*.json', { eager: true, import: 'default' })).map(([path, preset]) => [path.slice(path.lastIndexOf('/') + 1, -5), preset]),
 );
 
+/** Dots per inch for pictures that go to a printer. */
+export const PRINTER = 600;
+
 export interface Drawing {
   width: number;
   height: number;
@@ -40,13 +43,16 @@ function capitalFrom(preset: Raw) {
 export function draw(recipe: Recipe): Drawing {
   const { capital, ms } = capitalFrom(recipe.preset);
   const [settings, view] = [readInk(recipe.ink), readView(recipe.view)];
-  const started = performance.now();
   ink ??= createInk();
+  const started = performance.now();
   const { frame, dpi } = ink.draw(capital, settings, view);
   return { width: ink.canvas.width, height: ink.canvas.height, dpi, frame, ms: { build: ms, draw: performance.now() - started } };
 }
 
 export const canvas = () => ink!.canvas;
+
+/** The part of the page a recipe shows, in neck radii, without drawing it. */
+export const frameOf = (recipe: Recipe): Box => (ink ??= createInk()).frameOf(capitalFrom(recipe.preset).capital, readInk(recipe.ink), readView(recipe.view));
 
 /** Draw a recipe and return it as a PNG that carries its print size and the recipe itself. */
 export async function pictureOf(recipe: Recipe): Promise<Blob> {

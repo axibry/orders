@@ -1,8 +1,8 @@
-// Give each line its weight: heavier toward the lower right, thinner where another line runs close beside it.
+// Give each line its weight: heavier on the side away from the light, thinner where another line runs close beside it.
 uniform sampler2D tLines;
 uniform float pixelsPerMm;
 uniform float weight, white, finest;
-out vec4 seed; // x, y = way to the line, z = half its width in pixels, w = kind
+out vec4 seed; // x, y = way to the line, z = half its width in pixels, w = kind, plus .5 where neither side is in front
 
 // How far is the next line on one side, in mm? Only lines that run the same way count, not those that end here,
 // and only those of at least the same kind: a rib gives way to an outline, never the reverse.
@@ -29,22 +29,24 @@ void main() {
 
   // Average along the line, so that its weight changes smoothly.
   vec2 outward = vec2(0.);
-  float width = 0., count = 0.;
+  float width = 0., between = 0., count = 0.;
   for (int y = -8; y <= 8; y++) for (int x = -8; x <= 8; x++) {
     ivec2 q = onPlate(p + ivec2(x, y));
     vec4 there = texelFetch(tLines, q, 0);
     if (there.z == 0. || face(q).w != group || abs(floor(there.w) - floor(here.w)) > 1.) continue;
     outward += there.xy;
     width += fract(there.w);
+    between += there.z - 1.;
     count++;
   }
   if (count < 12.) return; // a stray dot, not a line
   width /= count;
   outward /= max(length(outward), 1e-4);
-  width *= 1. + weight * (1.6 * smoothstep(-1., 1., dot(outward, vec2(.7071, -.7071))) - .5);
+  bool open = between < .5 * count; // it has an outside
+  width *= 1. + weight * (1.6 * smoothstep(-1., 1., open ? dot(outward, vec2(.7071, -.7071)) : 0.) - .5);
 
   // Two lines side by side thin to keep some white between them. Closer than that, together they make up one line.
   float kind = floor(here.w), apart = min(nextLine(p, outward, kind), nextLine(p, -outward, kind));
   width = max(finest, min(width, max(apart - white, width - apart)));
-  seed = vec4(0., 0., .5 * width * pixelsPerMm, kind);
+  seed = vec4(0., 0., .5 * width * pixelsPerMm, kind + (open ? 0. : .5));
 }

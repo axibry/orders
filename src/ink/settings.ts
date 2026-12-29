@@ -4,7 +4,7 @@ import { Mistake, readNumber, readNumbers, type Raw, type Table, type Values } f
 // Lengths are in mm at print size, so a drawing looks the same at any resolution.
 
 export const inkSettings = {
-  neck: [36, 10, 200, 'diameter of the neck on paper, which sets the size of the drawing'],
+  neck: [60, 10, 200, 'diameter of the neck on paper: the larger the drawing, the finer its lines next to the capital'],
   outline: [0.22, 0.05, 1, 'line where the capital meets the paper'],
   edge: [0.18, 0.05, 1, 'line where one thing stands in front of another; thinner as the gap closes'],
   lobe: [0.1, 0.03, 0.5, 'line between two lobes of a leaf'],
@@ -42,6 +42,8 @@ export interface View extends Values<typeof viewSettings> {
   show: (typeof shows)[number];
   /** Dots per inch of the finished page. If left out: 300, or enough for a good look at a detail. */
   dpi?: number;
+  /** Quick, but not as smooth. For a drawing that is about to change. */
+  draft?: boolean;
   /** Draw only this part of the page. */
   crop?: Box;
   /** Draw only around the parts whose names start with this, such as `rings.1/leaf-03`. */
@@ -58,12 +60,13 @@ export interface Box {
 
 export function readView(raw: Raw = {}): View {
   const problems: string[] = [];
-  const angles = readNumbers('view.', raw, viewSettings, problems, ['show', 'dpi', 'crop', 'at']);
-  const { show = 'ink', dpi, crop, at } = raw as Partial<View>;
+  const angles = readNumbers('view.', raw, viewSettings, problems, ['show', 'dpi', 'draft', 'crop', 'at']);
+  const { show = 'ink', dpi, draft, crop, at } = raw as Partial<View> & Raw;
   if (!shows.includes(show)) problems.push(`view.show: there is no view called ${show}. There are ${shows.join(', ')}`);
   if (dpi !== undefined) readNumber('view.dpi', dpi, [300, 20, 4800, ''], problems);
-  if (crop !== undefined && !(crop?.x1 > crop?.x0 && crop?.y1 > crop?.y0)) problems.push('view.crop: expected x0,y0,x1,y1 in neck radii, from the lower left to the upper right');
+  const [x0, y0, x1, y1] = Array.isArray(crop) ? (crop as number[]) : [];
+  if (crop !== undefined && !(x1 > x0 && y1 > y0)) problems.push('view.crop: expected [x0,y0,x1,y1] in neck radii, from the lower left to the upper right');
   if (at !== undefined && typeof at !== 'string') problems.push('view.at: expected the start of a part name, such as rings.1/leaf-03');
   if (problems.length) throw new Mistake(problems.join('\n'));
-  return { ...angles, show, dpi, crop, at };
+  return { ...angles, show, dpi, draft, crop: crop && { x0, y0, x1, y1 }, at };
 }

@@ -18,8 +18,7 @@ a {
 }
 
 /* Drawings are ink on white, so multiplied they lie on the paper. */
-canvas,
-img {
+canvas {
   display: block;
   mix-blend-mode: multiply;
 }
@@ -47,7 +46,7 @@ img {
   text-decoration: underline;
 }
 
-.sheet img {
+.sheet canvas {
   width: calc(var(--mm, 57) * 1mm * var(--zoom));
 }
 
@@ -101,7 +100,10 @@ img {
 }
 
 .editor section {
-  overflow: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   padding: 1.25rem 2rem;
 }
 
@@ -123,21 +125,48 @@ img {
   font-style: italic;
 }
 
-.editor canvas {
-  max-width: 100%;
-  max-height: 68vh;
-  margin: 1rem auto;
+.editor .drawing {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  margin: 1rem 0;
+  overflow: hidden;
   cursor: crosshair;
+  touch-action: none; /* fingers move and zoom the drawing, not the page */
 }
 
 .editor pre {
-  margin: 0 0 0.75rem;
+  margin: 0;
   white-space: pre-wrap;
-  font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* Lies on the paper beside the shaft, so that a long answer does not push the drawing about. */
+.editor .answer {
+  position: absolute;
+  left: 2rem;
+  bottom: 5.25rem;
+  padding: 0.25rem 0.5rem 0.25rem 0;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.editor footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3rem;
+}
+
+.editor .findings {
+  flex: 1;
+  max-height: 100%;
+  margin-left: 1rem;
+  overflow: auto;
 }
 
 .editor button {
-  margin-right: 0.5rem;
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--ink);
   border-radius: 2px;
@@ -176,6 +205,10 @@ img {
   .editor {
     grid-template-columns: 1fr;
     height: auto;
+  }
+  .editor .drawing {
+    flex: none;
+    height: 70vh;
   }
   .editor aside {
     border: 0;

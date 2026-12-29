@@ -15,15 +15,19 @@ declare global {
 }
 window.orders = orders;
 
+let left = new AbortController(); // tells a view that the visitor has moved on
+
 function show() {
+  left.abort();
+  left = new AbortController();
   const address = decodeURIComponent(location.hash.slice(1));
   if (address === 'tools') return;
   const main = document.querySelector('main')!;
   main.replaceChildren();
   const [name, ...changes] = address.split('&');
-  if (!orders.presets[name]) return void showSheet(main);
+  if (!orders.presets[name]) return void showSheet(main, left.signal);
   try {
-    showEditor(main, name, changes);
+    showEditor(main, name, changes, left.signal);
   } catch (error) {
     // A broken preset, or an address that changes something the preset does not have.
     if (!(error instanceof Mistake)) throw error;

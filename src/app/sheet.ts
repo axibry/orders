@@ -1,35 +1,50 @@
-// The contact sheet: every preset, drawn at print size. Printing the page puts it on one A4 sheet at that size.
-import { pictureOf, presets } from './api.ts';
+// The contact sheet: every preset, drawn for the screen it is shown on. Printing the page puts it on one A4 sheet.
+import { canvas, draw, presets, PRINTER } from './api.ts';
 
-const DPI = 600; // for the printer; a screen needs less
+const NECK = 36; // mm on paper
 
-export async function showSheet(main: HTMLElement) {
+/** `left` is aborted when the visitor moves on. */
+export async function showSheet(main: HTMLElement, left: AbortSignal) {
   main.className = 'sheet';
   document.title = 'Capitals';
   const places = Object.entries(presets).map(([name, preset]) => {
     const link = document.createElement('a');
     link.href = `#${name}`;
+    const picture = document.createElement('canvas');
     const caption = document.createElement('span');
     caption.textContent = String(preset.title ?? name);
-    const picture = document.createElement('img');
-    picture.alt = '';
     link.append(picture, caption);
     main.append(link);
     return { preset, picture, caption };
   });
   const hint = document.createElement('p');
-  hint.textContent = 'Choose a capital to change it. Print this page to get the sheet at true size.';
+  hint.textContent = 'Choose a capital to see it large and to change it.';
   main.append(hint);
 
-  for (const { preset, picture, caption } of places) {
-    await new Promise(requestAnimationFrame); // show each one as soon as it is done
-    if (!picture.isConnected) return; // the visitor has moved on
+  const paint = ({ preset, picture, caption }: (typeof places)[number], dpi: number) => {
     try {
-      picture.src = URL.createObjectURL(await pictureOf({ preset, view: { dpi: DPI } }));
-      await picture.decode();
-      picture.style.setProperty('--mm', String((picture.naturalWidth / DPI) * 25.4));
+      const { width, height } = draw({ preset, ink: { neck: NECK }, view: { dpi } });
+      Object.assign(picture, { width, height });
+      picture.getContext('2d')!.drawImage(canvas(), 0, 0);
+      picture.style.setProperty('--mm', String((width / dpi) * 25.4));
     } catch (error) {
-      caption.textContent += `: ${(error as Error).message}`;
+      caption.textContent = (error as Error).message;
     }
-  }
+  };
+
+  // One pixel of the drawing for each pixel of the screen. The style sheet says how much larger than on paper it is shown.
+  const forScreen = () => 96 * Number(getComputedStyle(main).getPropertyValue('--zoom')) * devicePixelRatio;
+  let dpi = 0;
+  const paintAll = async () => {
+    const mine = (dpi = forScreen());
+    for (const place of places) {
+      await new Promise(requestAnimationFrame); // show each one as soon as it is done
+      if (left.aborted || dpi !== mine) return;
+      paint(place, mine);
+    }
+  };
+  addEventListener('resize', () => dpi !== forScreen() && paintAll(), { signal: left });
+  addEventListener('beforeprint', () => places.forEach((place) => paint(place, PRINTER)), { signal: left });
+  addEventListener('afterprint', paintAll, { signal: left });
+  await paintAll();
 }

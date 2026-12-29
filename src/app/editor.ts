@@ -1,15 +1,17 @@
-// One capital with sliders. The settings tables decide which sliders there are, so a new setting shows up by itself.
+// One capital, drawn as large as the window allows, with sliders. The settings tables decide which sliders there are, so a
+// new setting shows up by itself.
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { inkSettings, readInk, readView, shows, viewSettings } from '../ink/settings.ts';
 import { abacusSettings, beadSettings, bellSettings, moldingSettings, readPreset, ringSettings } from '../model/preset.ts';
 import { Mistake, whole, type Raw, type Table } from '../model/settings.ts';
-import { canvas, draw, inspect, pictureOf, presets, probe } from './api.ts';
+import { canvas, draw, frameOf, inspect, pictureOf, presets, PRINTER, probe } from './api.ts';
 import { change, parsed, type Recipe } from './recipe.ts';
 import { explain, problems } from './words.ts';
 
-const DPI = 600;
+const CLOSEST = 0.15; // the smallest area to zoom in on, in neck radii
 
-export function showEditor(main: HTMLElement, name: string, given: string[]) {
+/** `left` is aborted when the visitor moves on. */
+export function showEditor(main: HTMLElement, name: string, given: string[], left: AbortSignal) {
   const changes = new Map(given.map((each) => [each.slice(0, each.indexOf('=')), parsed(each.slice(each.indexOf('=') + 1))]));
   const changed = (recipe: Recipe) => [...changes].reduce((r, [path, value]) => change(r, path, value), recipe);
   // With every default spelled out, each slider has a value to start from.
@@ -21,33 +23,46 @@ export function showEditor(main: HTMLElement, name: string, given: string[]) {
     <section>
       <header><a href="#">All capitals</a><h1></h1><p></p></header>
       <div class="drawing"></div>
-      <pre class="answer">Click the drawing to ask what is there and why it is inked.</pre>
-      <pre class="findings"></pre>
-      <footer></footer>
+      <pre class="answer">Scroll to look closer. Drag to move.\nClick to ask what is there and why it is inked.</pre>
+      <footer><pre class="findings"></pre></footer>
     </section>
     <aside></aside>`;
   const part = (selector: string) => main.querySelector<HTMLElement>(selector)!;
   part('h1').textContent = document.title;
   part('header p').textContent = String(presets[name].note ?? '');
+  const room = part('.drawing');
 
   // ---- Drawing ----
 
+  /** What the room shows: the point in its middle, and how much of the drawing one of its pixels covers, in neck radii. */
+  let scene = { x: 0, y: 0, perPixel: 1 };
   let next = 0;
   let resting = 0;
+  /** Draw now, quickly. Once nothing has changed for a moment, draw it again with care, and check what was built. */
   const redraw = () => {
     cancelAnimationFrame(next);
+    clearTimeout(resting);
     next = requestAnimationFrame(() => {
-      if (!main.contains(part('.findings'))) return;
+      if (left.aborted) return;
       const recipe = changed(original);
-      history.replaceState(null, '', `#${[name, ...[...changes].map(([path, value]) => `${path}=${value}`)].join('&')}`);
-      told(() => {
-        draw({ ...recipe, view: { ...recipe.view, dpi: DPI } });
-        part('.drawing').replaceChildren(canvas());
-      });
-      // Checking takes longer than drawing, so it waits until the slider rests.
-      clearTimeout(resting);
-      resting = window.setTimeout(() => told(() => problems(inspect(recipe.preset)).join('\n') || 'Nothing to report.'), 250);
+      told(() => fill(recipe, true));
+      resting = window.setTimeout(() => {
+        if (left.aborted) return;
+        const address = [...changes].map(([path, value]) => `${path}=${typeof value === 'object' ? JSON.stringify(value) : value}`);
+        history.replaceState(null, '', `#${[name, ...address].join('&')}`);
+        told(() => fill(recipe, false));
+        told(() => problems(inspect(recipe.preset)).join('\n') || 'Nothing to report.');
+      }, 250);
     });
+  };
+  /** Make the drawing as large as fits, with one of its pixels for each pixel of the screen. */
+  const fill = (recipe: Recipe, draft: boolean) => {
+    const { x0, y0, x1, y1 } = frameOf(recipe);
+    scene = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, perPixel: Math.max((x1 - x0) / room.clientWidth, (y1 - y0) / room.clientHeight) };
+    const perMm = 2 / Number(recipe.ink!.neck);
+    draw({ ...recipe, view: { ...recipe.view, draft, dpi: (devicePixelRatio / scene.perPixel) * perMm * 25.4 } });
+    canvas().style.width = `${canvas().width / devicePixelRatio}px`;
+    if (canvas().parentElement !== room) room.replaceChildren(canvas());
   };
   /** Show the outcome under the drawing. A setting that cannot work is explained there too. */
   const told = (work: () => string | void) => {
@@ -59,12 +74,61 @@ export function showEditor(main: HTMLElement, name: string, given: string[]) {
       part('.findings').textContent = error.message;
     }
   };
+  new ResizeObserver(redraw).observe(room);
 
-  part('.drawing').onclick = ({ target, clientX, clientY }) => {
-    if (!(target instanceof HTMLCanvasElement)) return;
-    const box = target.getBoundingClientRect();
-    const [x, y] = [Math.floor(((clientX - box.left) / box.width) * target.width), Math.floor(((clientY - box.top) / box.height) * target.height)];
-    part('.answer').textContent = [`At ${x},${y}:`, ...explain(probe(x, y))].join('\n');
+  // ---- Looking closer ----
+
+  /** Show another part of the drawing. Asked for more than there is, show all of it. */
+  const look = (x: number, y: number, perPixel: number) => {
+    const all = frameOf(change(change(changed(original), 'view.crop', undefined), 'view.at', undefined));
+    const [wide, high] = [room.clientWidth, room.clientHeight];
+    perPixel = Math.max(perPixel, CLOSEST / Math.min(wide, high));
+    changes.delete('view.at');
+    if (wide * perPixel >= all.x1 - all.x0 && high * perPixel >= all.y1 - all.y0) changes.delete('view.crop');
+    else {
+      changes.set('view.crop', [x - (wide / 2) * perPixel, y - (high / 2) * perPixel, x + (wide / 2) * perPixel, y + (high / 2) * perPixel].map((v) => Number(v.toFixed(4))));
+      scene = { x, y, perPixel };
+    }
+    redraw();
+  };
+  /** Come closer by a factor, while the point under the pointer stays where it is. */
+  const zoom = ({ clientX, clientY }: MouseEvent, factor: number) => {
+    const box = room.getBoundingClientRect();
+    const [right, up] = [clientX - box.left - box.width / 2, box.top + box.height / 2 - clientY];
+    const less = scene.perPixel * (1 - 1 / factor);
+    look(scene.x + right * less, scene.y + up * less, scene.perPixel / factor);
+  };
+  room.onwheel = (event) => {
+    event.preventDefault();
+    zoom(event, Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002) * (event.deltaMode ? 30 : 1)));
+  };
+
+  // One finger or the mouse moves the drawing. A second finger zooms.
+  const held = new Map<number, PointerEvent>();
+  let clicking = false;
+  room.onpointerdown = (event) => {
+    room.setPointerCapture(event.pointerId);
+    held.set(event.pointerId, event);
+    clicking = held.size === 1;
+  };
+  room.onpointermove = (event) => {
+    const before = held.get(event.pointerId);
+    if (!before) return;
+    const [right, down] = [event.clientX - before.clientX, event.clientY - before.clientY];
+    if (clicking && Math.hypot(right, down) < 4) return; // a click with an unsteady hand
+    clicking = false;
+    held.set(event.pointerId, event);
+    const other = [...held.values()].find((each) => each !== event);
+    const apart = (from: PointerEvent) => Math.hypot(from.clientX - other!.clientX, from.clientY - other!.clientY);
+    if (other) zoom(other, apart(event) / Math.max(1, apart(before)));
+    else if (changes.has('view.crop')) look(scene.x - right * scene.perPixel, scene.y + down * scene.perPixel, scene.perPixel);
+  };
+  room.onpointerup = room.onpointercancel = ({ pointerId, type, clientX, clientY }) => {
+    held.delete(pointerId);
+    if (!clicking || type !== 'pointerup') return;
+    const box = canvas().getBoundingClientRect();
+    const [x, y] = [Math.floor((clientX - box.left) * devicePixelRatio), Math.floor((clientY - box.top) * devicePixelRatio)];
+    if (x >= 0 && y >= 0 && x < canvas().width && y < canvas().height) part('.answer').textContent = [`At ${x},${y}:`, ...explain(probe(x, y))].join('\n');
   };
 
   // ---- Sliders ----
@@ -108,19 +172,18 @@ export function showEditor(main: HTMLElement, name: string, given: string[]) {
       made.textContent = 'Done';
       setTimeout(() => (made.textContent = label), 1200);
     };
-    part('footer').append(made);
+    part('.findings').before(made);
   };
+  const quoted = (value: unknown) => (typeof value === 'object' ? `'${JSON.stringify(value)}'` : value);
   button('Copy preset', () => navigator.clipboard.writeText(JSON.stringify(changed({ preset: presets[name] }).preset, null, 2)));
-  button('Copy command', () => navigator.clipboard.writeText(['npm run orders -- shot', name, ...[...changes].map(([path, value]) => `--set ${path}=${value}`)].join(' ')));
+  button('Copy command', () => navigator.clipboard.writeText(['npm run orders -- shot', name, ...[...changes].map(([path, value]) => `--set ${path}=${quoted(value)}`)].join(' ')));
   button('Save picture', async () => {
-    const recipe = changed({ preset: presets[name] });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(await pictureOf({ ...recipe, view: { ...recipe.view, dpi: DPI } }));
+    link.href = URL.createObjectURL(await pictureOf(change(changed({ preset: presets[name] }), 'view.dpi', PRINTER)));
     link.download = `${name}.png`;
     link.click();
     URL.revokeObjectURL(link.href);
+    redraw();
   });
   button('Undo all changes', async () => void (location.hash = name));
-
-  redraw();
 }

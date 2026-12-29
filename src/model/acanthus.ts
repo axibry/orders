@@ -111,7 +111,7 @@ export function layout({ slot, look, spine, row }: LeafShape): Strip[] {
     const [foot, x] = [edge(0) * mix(0.74, 0.28, share), edge(y) * mix(0.6, 0.27, share)];
     // On the way up the pipes draw in toward the stem, the upper ones most.
     const waist = min(look.waist * wide * smooth(0, 0.55, share), 0.6 * min(foot, x));
-    return { x, y, at: (h) => mix(foot, x, h / y) - 4 * waist * (h / y) * (1 - h / y), hole: { wide: min(0.1 * step, 0.09 * wide), high: 0.36 * step } };
+    return { x, y, at: (h) => mix(foot, x, h / y) - 4 * waist * (h / y) * (1 - h / y), hole: { wide: min(0.06 * step, 0.055 * wide), high: 0.36 * step } };
   });
 
   /** Cut a fan into leaflets. Each hangs together with the next up to `web`. `lift` is the shape of the lobe as a whole. */
@@ -265,14 +265,14 @@ function closing(piece: Piece, passes: number, { low, high, line, gap }: Eye, li
   };
 }
 
-/** A pipe: a ridge that comes up out of the dark of its eye, as wide as the eye, and tapers down to the foot. It stands on `ground`. */
+/** A pipe: a ridge that comes up out of the dark of its eye and tapers down to the foot. It stands on `ground`. */
 function pipeOf({ x, y, at, hole }: Pipe, { line }: Eye, height: number, ground: number): Piece {
   const end = y + 0.35 * hole.high; // it starts inside the eye, below the floor
   return {
     name: 'pipe',
     laid: true,
     rows: [...Array.from({ length: 24 }, (_, j) => (j / 24) * 0.88), ...Array.from({ length: 11 }, (_, j) => mix(0.88, 1, j / 10))],
-    at: (a, t) => { const h = t * end; return [(h < y ? at(h) : x + line(h) - line(y)) + a * 0.6 * hole.wide * mix(0.35, 1, t ** 3), h]; },
+    at: (a, t) => { const h = t * end; return [(h < y ? at(h) : x + line(h) - line(y)) + a * hole.wide * mix(0.35, 1, t ** 3), h]; },
     relief: (a, t) => {
       const sunk = smooth(0, 0.35, (t * end - y) / hole.high + 0.25 * a * a);
       return mix(ground * mix(BROAD, 1, smooth(0.35, 0.9, t)) + height * mix(0.5, 1, t) * sqrt(1 - a * a), 1.6 * FLOOR, sunk);

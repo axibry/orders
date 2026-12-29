@@ -3,7 +3,7 @@
 uniform float unitsPerPixel, pixelsPerMm;
 uniform int coreGroups;
 uniform float outline, edge, lobe, seam, finest; // line widths in mm
-layout(location = 0) out vec4 line;        // x, y = which way is out; z = 1; w = kind + width
+layout(location = 0) out vec4 line;        // x, y = across the line, outward if there is an outside; z = 1, or 2 if there is none; w = kind + width
 
 // The place a little way into the group that p belongs to. Right at an edge, depth depends on how the pixels fall.
 float depthInside(ivec2 p, ivec2 step) {
@@ -32,6 +32,7 @@ void main() {
   if (here.w == 0.) return;
 
   int kind = 0;
+  bool between = false;
   float gap = 0.;
   vec2 outward = vec2(0.);
   for (int k = 0; k < 4; k++) {
@@ -39,7 +40,8 @@ void main() {
     vec4 there = place(p + step);
     vec4 facing2 = face(p + step);
     float behind = here.z - there.z;
-    bool first = k < 2; // picks one side where both are equally near
+    bool first = k < 2;  // picks one side where both are equally near
+    bool level = false;  // neither side stands in front of the other
     int found = 0;
 
     if (there.w == 0.) found = OUTLINE;
@@ -53,19 +55,26 @@ void main() {
       // On one smooth surface, depth changes about as fast as the surface slopes. Where it changes much faster,
       // the thing folds over itself.
       float jump = abs(behind) - 2. * unitsPerPixel * max(slope(p - step, step), slope(p + step, step));
-      if (there.w != here.w && partOf(there).x != partOf(here).x) found = (jump > .003 ? behind > 0. : first) ? LOBE : 0;
+      if (there.w != here.w && partOf(there).x != partOf(here).x) {
+        level = jump <= .003;
+        found = (level ? first : behind > 0.) ? LOBE : 0;
+      }
       else if (jump > .01) found = behind > 0. ? FOLD : 0;
-      else if (there.w != here.w) found = first && (facing.w <= float(coreGroups) || abs(jump) > .003 || dot(facing.xyz, facing2.xyz) < .95) ? SEAM : 0;
+      else if (there.w != here.w) {
+        level = true;
+        found = first && (facing.w <= float(coreGroups) || abs(jump) > .003 || dot(facing.xyz, facing2.xyz) < .95) ? SEAM : 0;
+      }
       else if (first && jump < .003 && isCrease(p, step)) found = CREASE;
     }
     if (found == 0) continue;
+    if (found >= kind) between = level;
     kind = max(kind, found);
-    outward += vec2(step);
+    outward += level && there.w < here.w ? -vec2(step) : vec2(step); // the same way all along the line
     gap = max(gap, there.w == 0. ? 1. : behind);
   }
   if (kind == 0) return;
 
   // A fold starts out as fine as can be, because it fades into the surface.
   float width = kind == OUTLINE ? outline : kind >= LOBE ? mix(kind == FOLD ? finest : lobe, edge, smoothstep(0., .3, gap)) : seam;
-  line = vec4(outward, 1., float(kind) + clamp(width, finest, .99));
+  line = vec4(outward, between ? 2. : 1., float(kind) + clamp(width, finest, .99));
 }

@@ -201,8 +201,7 @@ function load(name: string | undefined, changed = true): Recipe {
     }
     const { show, at, yaw, tilt, dpi, crop } = options;
     for (const [key, text] of Object.entries({ show, at, yaw, tilt, dpi })) if (text !== undefined) recipe = change(recipe, `view.${key}`, parsed(text));
-    const [x0, y0, x1, y1] = crop?.split(',').map(Number) ?? [];
-    if (crop) recipe = change(recipe, 'view.crop', { x0, y0, x1, y1 });
+    if (crop) recipe = change(recipe, 'view.crop', crop.split(',').map(Number));
   }
   return verified(recipe);
 }
