@@ -1,14 +1,27 @@
 // Find where lines start: every point whose neighbour belongs to something else.
 // Of two neighbours, the nearer one gets the line, because the line is its outline.
-uniform float unitsPerPixel;
+uniform float unitsPerPixel, pixelsPerMm;
+uniform int coreGroups;
 uniform float outline, edge, seam, finest; // line widths in mm
 layout(location = 0) out vec4 line;        // x, y = which way is out; z = 1; w = kind + width
 
+// The place a little way into the group that p belongs to. Right at an edge, depth depends on how the pixels fall.
+float depthInside(ivec2 p, ivec2 step) {
+  ivec2 q = p + step * int(round(.25 * pixelsPerMm));
+  return face(q).w == face(p).w ? place(q).z : place(p).z;
+}
+
+// How steeply the surface falls away from the viewer along a step.
+float slope(ivec2 p, ivec2 step) {
+  vec3 normal = face(p).xyz;
+  return abs(dot(normal.xy, vec2(step))) / max(normal.z, .02);
+}
+
 // A hard edge: the surface bends sharply between two points, but not just before or after them.
-// Rounded edges bend by some 20 degrees from one mesh face to the next, so the limit is above that.
+// Only the core has any. On a leaf a sharp bend is just its rounded rim, seen from far away.
 bool isCrease(ivec2 p, ivec2 step) {
   vec3 a = face(p - step).xyz, b = face(p).xyz, c = face(p + step).xyz, d = face(p + 2 * step).xyz;
-  return dot(b, c) < .85 && dot(a, b) > .985 && dot(c, d) > .985;
+  return face(p).w <= float(coreGroups) && dot(b, c) < .85 && dot(a, b) > .985 && dot(c, d) > .985;
 }
 
 void main() {
@@ -25,19 +38,24 @@ void main() {
     ivec2 step = ivec2[](ivec2(1, 0), ivec2(0, 1), ivec2(-1, 0), ivec2(0, -1))[k];
     vec4 there = place(p + step);
     vec4 facing2 = face(p + step);
-    vec3 apart = there.xyz - here.xyz;
-    float behind = -apart.z;
+    float behind = here.z - there.z;
     bool first = k < 2; // picks one side where both are equally near
     int found = 0;
 
     if (there.w == 0.) found = OUTLINE;
-    else if (facing2.w != facing.w) found = behind > 0. || (behind == 0. && first) ? EDGE : 0;
+    else if (facing2.w != facing.w) {
+      // Where two things touch, the one built later is in front, because rings are built from back to front.
+      behind = depthInside(p, -step) - depthInside(p + step, step);
+      bool inFront = abs(behind) < .03 ? facing.w > facing2.w : behind > 0.;
+      found = inFront ? EDGE : 0;
+    }
     else {
-      // Two points on one smooth surface lie in each other's tangent plane, however steeply it is seen.
-      float jump = min(abs(dot(facing.xyz, apart)), abs(dot(facing2.xyz, apart)));
-      if (jump > .012 + 2. * unitsPerPixel) found = behind > 0. ? FOLD : 0;
+      // On one smooth surface, depth changes about as fast as the surface slopes. Where it changes much faster,
+      // the thing folds over itself.
+      float jump = abs(behind) - 2. * unitsPerPixel * max(slope(p - step, step), slope(p + step, step));
+      if (jump > .01) found = behind > 0. ? FOLD : 0;
       else if (there.w != here.w) found = first ? SEAM : 0;
-      else if (first && isCrease(p, step)) found = CREASE;
+      else if (first && jump < .003 && isCrease(p, step)) found = CREASE;
     }
     if (found == 0) continue;
     kind = max(kind, found);
@@ -46,6 +64,7 @@ void main() {
   }
   if (kind == 0) return;
 
-  float width = kind == OUTLINE ? outline : kind >= FOLD ? mix(seam, edge, smoothstep(0., .16, gap)) : seam;
+  // A fold starts out as fine as can be, because it fades into the surface.
+  float width = kind == OUTLINE ? outline : kind >= FOLD ? mix(kind == FOLD ? finest : seam, edge, smoothstep(0., .3, gap)) : seam;
   line = vec4(outward, 1., float(kind) + clamp(width, finest, .99));
 }

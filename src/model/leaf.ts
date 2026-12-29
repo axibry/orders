@@ -193,11 +193,14 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     return Math.max(0, 1 - x ** mix(1.25, 2.8, look.tip)) ** mix(1, 0.5, look.tip);
   };
 
+  /** Radius of the face where the leaf starts to lift. */
+  const lifted = sample(spine.r, turnStart) + look.thick + Math.max(0, look.hollow);
+
   const row = (s: number): Row => {
     const [r, y, width] = [sample(spine.r, s), sample(spine.y, s), outline(s)];
     const free = smooth(turnStart - 0.02, turnStart + 0.12, s);
     const curl = ((sample(spine.lean, s + 0.01) - sample(spine.lean, s - 0.01)) / (0.02 * length)) * free;
-    return {
+    const flat: Row = {
       s,
       r,
       y,
@@ -209,6 +212,9 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       sheet: Math.max(look.thick * thinning((s - turnStart) / (1 - turnStart)), look.thick - 0.6 * Math.max(0, r - slot.seat(y))),
       room: curl > 0.05 ? 0.7 / curl : Infinity,
     };
+    // A leaf that leans out keeps its width, not its angle, or it would fan out as it leaves the surface.
+    const [edge] = at(flat, 1, 1);
+    return { ...flat, spread: flat.spread * mix(1, Math.min(1, lifted / edge), free) };
   };
 
   const at = ({ s, r, y, lean, spread, width, free, sheet, room }: Row, u: number, side: 1 | -1, lift = 0): RZ => {
@@ -219,10 +225,11 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       const eased = levelOff(x, room);
       return [r + eased * cos, y - eased * sin];
     };
-    // Hollow below 0 bulges in the middle, above 0 it lifts the edges. Past the turn the edges droop instead.
+    // Hollow below 0 bulges in the middle, above 0 it lifts the edges. As the leaf turns over, its edges droop instead.
     // All of it flattens as the leaf narrows, so the curve across the leaf stays the same up to the tip.
     const { hollow, arch } = look;
-    const cup = (v: number) => width * width * mix(hollow > 0 ? hollow * v * v : -hollow * (1 - v * v), (Math.max(hollow, 0) + arch * slot.halfAngle * r) * v * v, free);
+    const droop = arch * slot.halfAngle * r * smooth(0.2, 1.4, lean);
+    const cup = (v: number) => width * width * (hollow > 0 ? hollow * v * v : -hollow * (1 - v * v) * (1 - free)) + width * width * droop * v * v;
     const face = (v: number) => offset(sheet + cup(v) + lift);
     // Bury the back sideways, not along the leaf's own normal: at the crest of a curl that would push it up past the slot.
     const back = (v: number) => between([Math.min(r, slot.core(y) - BURY), y], offset(cup(v)), free);
@@ -312,7 +319,7 @@ function lengthwise({ y, turnStart, length }: Spine) {
   const nose = EDGE / length;
   const swelling = Math.min(turnStart / 2, y.findIndex((h) => h >= SWELL) / STEPS);
   const foot = Array.from({ length: 10 }, (_, i) => (swelling * i) / 10);
-  const lower = Array.from({ length: 12 }, (_, i) => mix(swelling, turnStart, i / 12));
+  const lower = Array.from({ length: 24 }, (_, i) => mix(swelling, turnStart, i / 24));
   const turn = Array.from({ length: 36 }, (_, i) => mix(turnStart, 1 - nose, 1 - (1 - i / 36) ** 1.4));
   return [...foot, ...lower, ...turn, ...ARC.map((d) => 1 - d * nose).reverse()];
 }

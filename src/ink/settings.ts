@@ -7,7 +7,7 @@ export const inkSettings = {
   edge: [0.24, 0.05, 1, 'line where one thing stands in front of another; thinner as the gap closes'],
   seam: [0.1, 0.03, 0.5, 'line along ribs, joints and creases'],
   weight: [0.5, 0, 1, 'how much heavier lines get toward the lower right, away from the light'],
-  thinning: [0.6, 0, 1, 'how much lines thin where they crowd together'],
+  white: [0.12, 0, 0.5, 'gap kept between lines that run side by side; they thin to make room for it'],
   finest: [0.07, 0.02, 0.3, 'thinnest line that still prints'],
   pitch: [0.42, 0.2, 2, 'distance between hatch lines'],
   shade: [0.5, 0, 1, 'share of the paper that hatching covers in shadow'],

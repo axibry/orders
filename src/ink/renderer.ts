@@ -92,10 +92,10 @@ export function createInk() {
   const seen = target(THREE.FloatType, { count: 2, depthBuffer: true });
   seen.textures[1].type = THREE.HalfFloatType;
   const fromLight = target(THREE.FloatType, { format: THREE.RedFormat, depthBuffer: true });
-  const found = target(THREE.HalfFloatType, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  const found = target(THREE.HalfFloatType);
   let seeds = target(THREE.HalfFloatType);
   let spare = target(THREE.HalfFloatType);
-  const tone = target(THREE.HalfFloatType, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter });
+  const tone = target(THREE.HalfFloatType, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
   const plate = target(THREE.UnsignedByteType);
   const shadowSize = Math.min(4096, largest);
   fromLight.setSize(shadowSize, shadowSize);
@@ -163,6 +163,7 @@ export function createInk() {
       mmPerUnit,
       origin: new THREE.Vector2(frame.x0, frame.y0),
       far: reach,
+      coreGroups: capital.core.solids.length,
       toLight: TO_LIGHT,
       toLightView: light.matrixWorldInverse.clone().multiply(viewer.matrixWorld),
       lightProjection: light.projectionMatrix,

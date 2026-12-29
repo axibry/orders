@@ -1,8 +1,23 @@
-// Give each line its weight: heavier toward the lower right, lighter in a crowd.
+// Give each line its weight: heavier toward the lower right, thinner where another line runs close beside it.
 uniform sampler2D tLines;
 uniform float pixelsPerMm;
-uniform float weight, thinning, finest;
+uniform float weight, white, finest;
 out vec4 seed; // x, y = way to the line, z = half its width in pixels, w = kind
+
+// How far is the next line on one side, in mm? Only lines that run the same way count, not those that end here.
+float nextLine(ivec2 p, vec2 across) {
+  ivec2 beside = abs(across.x) > abs(across.y) ? ivec2(0, 1) : ivec2(1, 0); // or the walk could slip through a slanted line
+  bool away = false;
+  for (float k = 1.; k <= .7 * pixelsPerMm; k++) {
+    ivec2 q = p + ivec2(round(k * across));
+    vec4 there = texelFetch(tLines, onPlate(q), 0);
+    if (there.z == 0.) there = texelFetch(tLines, onPlate(q + beside), 0);
+    bool hit = there.z > 0. && abs(dot(there.xy, across)) > .5 * length(there.xy);
+    if (hit && away) return k / pixelsPerMm;
+    if (!hit) away = true;
+  }
+  return 1e3;
+}
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -14,7 +29,7 @@ void main() {
   // Average along the line, so that its weight changes smoothly.
   vec2 outward = vec2(0.);
   float width = 0., count = 0.;
-  for (int y = -6; y <= 6; y++) for (int x = -6; x <= 6; x++) {
+  for (int y = -8; y <= 8; y++) for (int x = -8; x <= 8; x++) {
     ivec2 q = onPlate(p + ivec2(x, y));
     vec4 there = texelFetch(tLines, q, 0);
     if (there.z == 0. || face(q).w != group || abs(floor(there.w) - floor(here.w)) > 1.) continue;
@@ -22,16 +37,13 @@ void main() {
     width += fract(there.w);
     count++;
   }
-  if (count < 8.) return; // a stray dot, not a line
+  if (count < 12.) return; // a stray dot, not a line
   width /= count;
+  outward /= max(length(outward), 1e-4);
+  width *= 1. + weight * (1.6 * smoothstep(-1., 1., dot(outward, vec2(.7071, -.7071))) - .5);
 
-  float away = dot(outward, vec2(.7071, -.7071)) / max(length(outward), 1e-4);
-  width *= 1. + weight * smoothstep(-1., 1., away) * 1.6 - weight * .5;
-
-  // How many lines run through the half millimetre around this one?
-  float level = max(0., log2(.5 * pixelsPerMm));
-  float crowd = textureLod(tLines, (vec2(p) + .5) / vec2(textureSize(tLines, 0)), level).z * exp2(level) / .75;
-  width *= pow(max(1., crowd), -thinning);
-
-  seed = vec4(0., 0., .5 * max(width, finest) * pixelsPerMm, floor(here.w));
+  // Two lines side by side thin to keep some white between them. Closer than that, together they make up one line.
+  float apart = min(nextLine(p, outward), nextLine(p, -outward));
+  width = max(finest, min(width, max(apart - white, width - apart)));
+  seed = vec4(0., 0., .5 * width * pixelsPerMm, floor(here.w));
 }
