@@ -8,6 +8,9 @@ export const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** Follows x while it is small, then levels off below `most`. Larger x always gives a larger result. */
+export const levelOff = (x: number, most: number) => (x > 0 ? x / (1 + (x / most) ** 4) ** 0.25 : x);
+
 /** The point where `ok` flips from false to true. Assumes it flips once between lo and hi. */
 export function firstOk(lo: number, hi: number, ok: (x: number) => boolean, steps = 22) {
   if (ok(lo)) return lo;

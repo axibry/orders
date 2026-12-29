@@ -1,7 +1,7 @@
 // Turn a preset into a capital: build the core, hand out slots for leaves, and let the leaf function fill them.
 import { buildCore, type Core, type Solid } from './core.ts';
-import { fitLeaf, LATEST_TURN, leaf, overlap, section, shapeAt, turnsAt, type Fit, type LeafShape, type Slot } from './leaf.ts';
-import { mix, type RZ } from './math.ts';
+import { fitLeaf, LATEST_TURN, leaf, overlap, section, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './leaf.ts';
+import { mix, smooth, type RZ } from './math.ts';
 import type { Part } from './mesh.ts';
 import { readPreset, type Preset, type RawPreset, type Ring } from './preset.ts';
 
@@ -47,8 +47,13 @@ export function assemble(preset: Preset): Capital {
   // From front to back, turn each tip so that it clears the rings in front of it.
   for (let i = rings.length - 2; i >= 0; i--) {
     const behind = rings[i];
-    const inFront = rings.slice(i + 1).flatMap((front) => someGaps(behind.slots, front.slots).map((gap) => ({ front: front.fit.shape, gap })));
-    behind.fit = fitLeaf(behind.slots[0], behind.ring, inFront);
+    const inFront = rings.slice(i + 1).flatMap((front) => gaps(behind.slots, front.slots).map((gap) => ({ front: front.fit.shape, gap })));
+    // Rings with unlike counts meet at many angles. Fit by a few of them, then add any that still touch and fit again.
+    let tried: InFront = spread(inFront, 7);
+    for (let missed = tried; missed.length; tried = [...tried, ...missed]) {
+      behind.fit = fitLeaf(behind.slots[0], behind.ring, tried);
+      missed = behind.fit.ok ? inFront.filter(({ front, gap }) => touches(behind.fit.shape, front, gap)) : [];
+    }
   }
 
   const parts: Part[] = [];
@@ -68,10 +73,12 @@ export function assemble(preset: Preset): Capital {
   return { preset, core, rings, parts };
 }
 
+/** How far the face of a leaf can stand off the surface it lies against. */
+const relief = ({ thick, hollow, rib }: Ring) => thick + Math.abs(hollow) + rib;
+
 /** Divide a ring into slots, one for each leaf. `out` moves the whole ring away from the bell. */
 function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: number): Slot[] {
   const { height } = preset.bell;
-  const relief = ring.thick + Math.abs(ring.hollow) + ring.rib;
   const seat = (y: number) => core.bell(y) + out;
 
   // How far may a tip project? The usual rule for leaves on a capital: up to a straight line from the bead to the edge
@@ -80,7 +87,13 @@ function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: n
   const line = (y: number) => mix(low[0], high[0], (y - low[1]) / (high[1] - low[1]));
   // Whatever the rule says, leave room for the leaf itself. Where the bell leans out, its thickness measures more across than through.
   const steep = (y: number) => Math.hypot(1, (seat(y + 1e-3) - seat(y - 1e-3)) / 2e-3);
-  const limit = (y: number) => Math.max(core.bell(y) + ring.reach * (line(y) - core.bell(y)), seat(y) + (relief + 0.03) * steep(y));
+  const limit = (y: number) => Math.max(core.bell(y) + ring.reach * (line(y) - core.bell(y)), seat(y) + (relief(ring) + 0.03) * steep(y));
+
+  // Leaves grow from behind the bead. If all rings together are too thick for it to hide, they are pressed in at the foot.
+  // Every ring is pressed by the same share, which keeps them in order.
+  const pile = preset.rings.reduce((sum, other) => sum + relief(other) + other.standoff + GAP, 0);
+  const pressed = preset.bead ? Math.min(1, (core.collar[0] - 0.01 - core.bell(0)) / pile) : 1;
+  const press = (y: number) => mix(pressed, 1, smooth(0, SWELL, y));
 
   return Array.from({ length: ring.count }, (_, i) => ({
     name: `rings.${index}/leaf-${String(i).padStart(2, '0')}`,
@@ -92,7 +105,7 @@ function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: n
     seat,
     core: core.bell,
     limit,
-    collar: preset.bead ? core.collar[0] : Infinity,
+    press,
   }));
 }
 
@@ -109,11 +122,8 @@ export function gaps(from: Slot[], to: Slot[]) {
   return [...found].sort((a, b) => a - b);
 }
 
-/** Rings with unlike counts meet at many angles. A spread of them is enough to fit by; `check` looks at them all. */
-function someGaps(from: Slot[], to: Slot[], most = 7) {
-  const all = gaps(from, to);
-  return all.length <= most ? all : Array.from({ length: most }, (_, i) => all[Math.round((i / (most - 1)) * (all.length - 1))]);
-}
+/** At most `most` items, spread evenly over a list. */
+const spread = <T>(list: T[], most: number) => (list.length <= most ? list : Array.from({ length: most }, (_, i) => list[Math.round((i / (most - 1)) * (list.length - 1))]));
 
 /** How far out a ring has to stand for its leaves to cover the faces of those behind. */
 function nest(shape: LeafShape, slots: Slot[], behind: BuiltRing[]) {
@@ -123,15 +133,16 @@ function nest(shape: LeafShape, slots: Slot[], behind: BuiltRing[]) {
       const [mine, other] = [section(shape, angle), section(theirs, angle - gap)];
       if (!mine || !other) continue;
       for (let k = 1; k <= 16; k++) {
-        const [a, b] = [radiusAt(mine.face, (k / 16) * upTo), radiusAt(other.face, (k / 16) * upTo)];
-        if (a && b) out = Math.max(out, b - a + GAP);
+        const y = (k / 16) * upTo;
+        const [a, b] = [radiusAt(mine.face, y), radiusAt(other.face, y)];
+        if (a && b) out = Math.max(out, (b - a) / shape.slot.press(y) + GAP);
       }
     }
   };
   for (const { slots: theirSlots, ring, fit } of behind) {
     // The leaf behind may have to turn later to clear this one, so cover it as it is now and as it would be then.
     const later = shapeAt(theirSlots[0], ring, LATEST_TURN);
-    for (const gap of someGaps(slots, theirSlots)) {
+    for (const gap of spread(gaps(slots, theirSlots), 15)) {
       cover(fit.shape, gap, Math.min(turnsAt(shape), turnsAt(fit.shape)));
       cover(later, gap, Math.min(shape.slot.top, turnsAt(later)));
     }
