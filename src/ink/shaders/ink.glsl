@@ -15,6 +15,7 @@ float lines(ivec2 p) {
 }
 
 const float STEP = .05; // mm between looks along a hatch line
+const float MOST = .52; // share of the paper that lines in one direction may cover, so that shadows never clot
 
 // Read the tone averaged over one step, or some looks would fall into a narrow gap that others miss, and break the line
 // into dashes. Shadow edges are just as risky: they run along the hatch lines, because the light falls at the same angle.
@@ -27,7 +28,7 @@ float toneAt(vec2 mm) {
 float wanted(vec2 mm, float group, bool crossing) {
   if (face(pixelAt(mm)).w != group) return -1.;
   float tone = toneAt(mm);
-  return pitch * (crossing ? max(0., 1. - (1. - tone) / .48) : min(tone, .52));
+  return pitch * min(MOST, crossing ? 1. - (1. - tone) / (1. - MOST) : tone);
 }
 
 // Ruled lines across `across`. Each point looks along the middle of its own line. That way a line narrows and ends
@@ -36,6 +37,7 @@ float ruled(ivec2 p, vec2 across, bool crossing) {
   vec2 mm = mmAt(vec2(p) + .5);
   float line = floor(dot(mm, across) / pitch);
   float off = dot(mm, across) - (line + .5) * pitch;
+  if (abs(off) > .5 * MOST * pitch + 1. / pixelsPerMm) return 0.; // no line is ever that wide
   vec2 middle = mm - off * across, along = vec2(-across.y, across.x);
   float group = face(p).w;
   // A stroke lasts as long as it wants at least this. The limit differs from line to line, as it would by hand,

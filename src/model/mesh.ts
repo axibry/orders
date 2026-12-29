@@ -126,6 +126,72 @@ export function inspectMesh({ positions, normals, indices }: Mesh) {
   return { openEdges: edges.size, badVertices, volume };
 }
 
+/** Where does one surface cut through another? Gives the points where an edge of either passes through a triangle of the other. */
+export function cuts(a: Mesh, b: Mesh): Point[] {
+  // Sort the triangles of b into upright columns, so that each triangle of a is only compared with those near it.
+  const CELL = 0.04;
+  const boxes = [a, b].map(boxesOf);
+  const cells = new Map<number, number[]>();
+  const each = (box: Float32Array, t: number, visit: (key: number) => void) => {
+    for (let x = Math.floor(box[6 * t] / CELL); x * CELL <= box[6 * t + 3]; x++) for (let y = Math.floor(box[6 * t + 1] / CELL); y * CELL <= box[6 * t + 4]; y++) visit(x * 4096 + y);
+  };
+  for (let t = 0; t < b.indices.length / 3; t++) each(boxes[1], t, (key) => (cells.get(key) ?? cells.set(key, []).get(key)!).push(t));
+
+  const points: Point[] = [];
+  const pierce = (from: Mesh, t: number, into: Mesh, u: number) => {
+    for (let e = 0; e < 3; e++) {
+      const point = pierced(from.positions, from.indices[3 * t + e], from.indices[3 * t + ((e + 1) % 3)], into.positions, into.indices, 3 * u);
+      if (point) points.push(point);
+    }
+  };
+  const seen = new Int32Array(b.indices.length / 3).fill(-1);
+  for (let t = 0; t < a.indices.length / 3; t++) {
+    each(boxes[0], t, (key) => {
+      for (const u of cells.get(key) ?? []) {
+        if (seen[u] === t) continue;
+        seen[u] = t;
+        let apart = false;
+        for (let q = 0; q < 3; q++) apart ||= boxes[0][6 * t + q] > boxes[1][6 * u + 3 + q] || boxes[1][6 * u + q] > boxes[0][6 * t + 3 + q];
+        if (!apart) pierce(a, t, b, u), pierce(b, u, a, t);
+      }
+    });
+  }
+  return points;
+}
+
+/** Lowest and highest x, y and z of every triangle. */
+function boxesOf({ positions, indices }: Mesh) {
+  const box = new Float32Array(indices.length * 2);
+  for (let t = 0; t < indices.length / 3; t++) {
+    for (let q = 0; q < 3; q++) {
+      const [x, y, z] = [positions[3 * indices[3 * t] + q], positions[3 * indices[3 * t + 1] + q], positions[3 * indices[3 * t + 2] + q]];
+      box[6 * t + q] = Math.min(x, y, z);
+      box[6 * t + 3 + q] = Math.max(x, y, z);
+    }
+  }
+  return box;
+}
+
+/** The point where the segment from vertex i to vertex j passes through a triangle, if it does. */
+function pierced(from: Float32Array, i: number, j: number, p: Float32Array, indices: Uint32Array, k: number): Point | undefined {
+  const [ox, oy, oz] = [from[3 * i], from[3 * i + 1], from[3 * i + 2]];
+  const [dx, dy, dz] = [from[3 * j] - ox, from[3 * j + 1] - oy, from[3 * j + 2] - oz];
+  const [a, b, c] = [3 * indices[k], 3 * indices[k + 1], 3 * indices[k + 2]];
+  const [ux, uy, uz] = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]];
+  const [vx, vy, vz] = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
+  const [hx, hy, hz] = [dy * vz - dz * vy, dz * vx - dx * vz, dx * vy - dy * vx];
+  const det = ux * hx + uy * hy + uz * hz;
+  if (Math.abs(det) < 1e-14) return undefined; // in line with the triangle
+  const [sx, sy, sz] = [ox - p[a], oy - p[a + 1], oz - p[a + 2]];
+  const u = (sx * hx + sy * hy + sz * hz) / det;
+  if (u < 0 || u > 1) return undefined;
+  const [qx, qy, qz] = [sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux];
+  const v = (dx * qx + dy * qy + dz * qz) / det;
+  if (v < 0 || u + v > 1) return undefined;
+  const t = (vx * qx + vy * qy + vz * qz) / det;
+  return t >= 0 && t <= 1 ? [ox + t * dx, oy + t * dy, oz + t * dz] : undefined;
+}
+
 /** For each vertex, the first vertex at exactly the same position. */
 function welded(positions: Float32Array) {
   const count = positions.length / 3;

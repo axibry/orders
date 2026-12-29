@@ -1,6 +1,6 @@
 // Turn a preset into a capital: build the core, hand out slots for leaves, and let the leaf function fill them.
 import { buildCore, type Core, type Solid } from './core.ts';
-import { fitLeaf, LATEST_TURN, leaf, overlap, section, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './leaf.ts';
+import { faceAt, fitLeaf, LATEST_TURN, leaf, ridges, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './leaf.ts';
 import { mix, smooth, type RZ } from './math.ts';
 import type { Part } from './mesh.ts';
 import { readPreset, type Preset, type Ring } from './preset.ts';
@@ -129,32 +129,22 @@ const spread = <T>(list: T[], most: number) => (list.length <= most ? list : Arr
 /** How far out a ring has to stand for its leaves to cover the faces of those behind. */
 function nest(shape: LeafShape, slots: Slot[], behind: BuiltRing[]) {
   let out = 0;
-  const cover = (theirs: LeafShape, gap: number, upTo: number) => {
-    for (const angle of overlap(slots[0], theirs.slot, gap)) {
-      const [mine, other] = [section(shape, angle), section(theirs, angle - gap)];
-      if (!mine || !other) continue;
-      for (let k = 1; k <= 16; k++) {
-        const y = (k / 16) * upTo;
-        const [a, b] = [radiusAt(mine.face, y), radiusAt(other.face, y)];
-        if (a && b) out = Math.max(out, (b - a) / shape.slot.press(y) + GAP);
-      }
+  const cover = (theirs: LeafShape, gap: number) => {
+    const top = Math.min(turnsAt(shape), turnsAt(theirs));
+    // Look from each leaf at the other, because the highest point of either can lie under or over any part of its neighbour.
+    for (const [angle, y, r] of ridges(theirs, top)) {
+      const mine = faceAt(shape, angle + gap, y);
+      if (mine) out = Math.max(out, (r - mine) / shape.slot.press(y) + GAP);
+    }
+    for (const [angle, y, r] of ridges(shape, top)) {
+      const other = faceAt(theirs, angle - gap, y);
+      if (other) out = Math.max(out, (other - r) / shape.slot.press(y) + GAP);
     }
   };
   for (const { slots: theirSlots, ring, fit } of behind) {
     // The leaf behind may have to turn later to clear this one, so cover it as it is now and as it would be then.
     const later = shapeAt(theirSlots[0], ring, LATEST_TURN);
-    for (const gap of spread(gaps(slots, theirSlots), 15)) {
-      cover(fit.shape, gap, Math.min(turnsAt(shape), turnsAt(fit.shape)));
-      cover(later, gap, Math.min(shape.slot.top, turnsAt(later)));
-    }
+    for (const gap of spread(gaps(slots, theirSlots), 15)) for (const sign of gap ? [1, -1] : [1]) cover(fit.shape, sign * gap), cover(later, sign * gap);
   }
   return out;
-}
-
-/** Radius of a section line where it first passes a height. Undefined if the leaf is too narrow there to be cut. */
-function radiusAt(line: RZ[], y: number) {
-  const i = line.findIndex((p) => p[1] >= y);
-  if (i < 1) return undefined;
-  const [a, b] = [line[i - 1], line[i]];
-  return mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]));
 }

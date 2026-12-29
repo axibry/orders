@@ -1,8 +1,8 @@
 // Does the capital hold together? Everything here is measured from the finished meshes, not taken from the solver,
 // so a mistake in the solver shows up as a finding.
 import { gaps, type Capital } from './assemble.ts';
-import { touches } from './leaf.ts';
-import { inspectMesh } from './mesh.ts';
+import { skin, solidsOf } from './leaf.ts';
+import { cuts, inspectMesh, turned } from './mesh.ts';
 
 export interface Finding {
   /** error: broken. warning: builds, but will probably look wrong. note: something was adjusted for you. */
@@ -79,8 +79,13 @@ export function check(capital: Capital, deep = true): Report {
     };
   });
 
+  // Leaves that vary only hold back from the common shape, so comparing the common shapes covers them too.
   for (const [behind, front] of pairs(capital.rings)) {
-    if (gaps(behind.slots, front.slots).some((gap) => touches(behind.fit.shape, front.fit.shape, gap))) find('error', 'rings-collide', `rings.${behind.index}`, `leaves run through rings.${front.index}; raise the standoff of rings.${front.index} or change the rise of either ring`);
+    const face = skin(front.fit.shape);
+    const points = gaps(behind.slots, front.slots).flatMap((gap) => solidsOf(behind.fit).flatMap(({ mesh }) => cuts(mesh, turned(face, gap))));
+    if (!points.length) continue;
+    const heights = points.map(([, y]) => y);
+    find('error', 'rings-collide', `rings.${front.index}.standoff`, `rings.${behind.index} pokes through rings.${front.index} at heights ${f(Math.min(...heights))} to ${f(Math.max(...heights))}; raise this standoff, or change the rise of either ring`);
   }
 
   const tallest = capital.rings[0];

@@ -2,7 +2,7 @@
 // The side profile is solved so that the leaf fills its slot exactly, whatever the look.
 import type { Solid } from './core.ts';
 import { clamp, cross, levelOff, mix, random, smooth, whereReaches, type RZ } from './math.ts';
-import { merge, patch, turned, type Point } from './mesh.ts';
+import { merge, patch, turned, type Mesh, type Point } from './mesh.ts';
 import type { Ring } from './preset.ts';
 
 type Radius = (y: number) => number;
@@ -114,7 +114,7 @@ export function fitLeaf(slot: Slot, look: Look, inFront: InFront = []): Fit {
   // The furthest point is on the back, the face, the midrib or the raised edge, depending on how far the leaf has turned.
   const inReach = ({ rows, spine, at }: LeafShape) =>
     rows.every((row) => {
-      const hanging = row.lean > Math.PI * 0.6;
+      const hanging = hangs(row);
       return row.s < spine.turnStart || ([1, -1] as const).every((side) => inside(at(row, 0, side, look.rib), hanging) && inside(at(row, shoulder(row), side), hanging) && inside(at(row, 1, side), hanging));
     });
   const isClear = (shape: LeafShape) => inFront.every(({ front, gap }) => turnsAt(shape) >= turnsAt(front) && !touches(shape, front, gap));
@@ -164,6 +164,8 @@ export interface Row {
   free: number;
   /** Thickness away from the edges. */
   sheet: number;
+  /** Share of a bulging face's bulge that is left here. */
+  bulge: number;
   /** Most the leaf can stand off its spine: small inside a tight curl. */
   room: number;
 }
@@ -199,6 +201,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
   const row = (s: number): Row => {
     const [r, y, width] = [sample(spine.r, s), sample(spine.y, s), outline(s)];
     const free = smooth(turnStart - 0.02, turnStart + 0.12, s);
+    const lift = Math.max(0, r - slot.seat(y));
     const curl = ((sample(spine.lean, s + 0.01) - sample(spine.lean, s - 0.01)) / (0.02 * length)) * free;
     const flat: Row = {
       s,
@@ -208,8 +211,9 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       spread: slot.halfAngle * width,
       width,
       free,
-      // The leaf thins toward its tip, but only as fast as it lifts, so its face never sinks into what lies behind.
-      sheet: Math.max(look.thick * thinning((s - turnStart) / (1 - turnStart)), look.thick - 0.6 * Math.max(0, r - slot.seat(y))),
+      // The leaf thins and flattens toward its tip, but only as fast as it lifts, so its face never sinks into what lies behind.
+      sheet: Math.max(look.thick * thinning((s - turnStart) / (1 - turnStart)), look.thick - 0.5 * lift),
+      bulge: look.hollow < 0 ? clamp(1 + (0.4 * lift) / look.hollow) : 0,
       room: curl > 0.05 ? 0.7 / curl : Infinity,
     };
     // A leaf that leans out keeps its width, not its angle, or it would fan out as it leaves the surface.
@@ -217,7 +221,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     return { ...flat, spread: flat.spread * mix(1, Math.min(1, lifted / edge), free) };
   };
 
-  const at = ({ s, r, y, lean, spread, width, free, sheet, room }: Row, u: number, side: 1 | -1, lift = 0): RZ => {
+  const at = ({ s, r, y, lean, spread, width, free, sheet, bulge, room }: Row, u: number, side: 1 | -1, lift = 0): RZ => {
     const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
     // Offsets are measured off the spine, toward the outside of an upright leaf, which is the inside of its curl.
     // They level off as they near the room there is, so that a face never folds through itself.
@@ -229,7 +233,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     // All of it flattens as the leaf narrows, so the curve across the leaf stays the same up to the tip.
     const { hollow, arch } = look;
     const droop = arch * slot.halfAngle * r * smooth(0.2, 1.4, lean);
-    const cup = (v: number) => width * width * (hollow > 0 ? hollow * v * v : -hollow * (1 - v * v) * (1 - free)) + width * width * droop * v * v;
+    const cup = (v: number) => width * width * (hollow > 0 ? hollow * v * v : -hollow * (1 - v * v) * bulge) + width * width * droop * v * v;
     const face = (v: number) => offset(sheet + cup(v) + lift);
     // Bury the back sideways, not along the leaf's own normal: at the crest of a curl that would push it up past the slot.
     const back = (v: number) => between([Math.min(r, slot.core(y) - BURY), y], offset(cup(v)), free);
@@ -246,8 +250,39 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
 /** Height at which a leaf leaves the surface it lies against. */
 export const turnsAt = ({ spine }: LeafShape) => spine.y[Math.floor(spine.turnStart * STEPS)];
 
+/** Points where the face stands out most, up to a height: the midrib, both rims, and halfway between them. */
+export function ridges({ rows, look, at }: LeafShape, top: number): [angle: number, y: number, r: number][] {
+  return rows.flatMap((row) => {
+    if (row.y > top) return [];
+    return [-1, -0.5, 0, 0.5, 1].map((share): [number, number, number] => {
+      const u = share * shoulder(row);
+      const [r, y] = at(row, u, 1, share ? 0 : look.rib);
+      return [u * row.spread, y, r];
+    });
+  });
+}
+
+/** Radius of the face at a height, `angle` away from the centre line, while the leaf still lies on its seat. Undefined outside it. */
+export function faceAt({ rows, spine, at }: LeafShape, angle: number, y: number) {
+  const point = (i: number) => at(rows[i], clamp(angle / rows[i].spread, -1, 1), 1);
+  const covers = (i: number) => Math.abs(angle) <= shoulder(rows[i]) * rows[i].spread;
+  let [low, high] = [0, rows.findIndex(({ s }) => s >= spine.turnStart)];
+  if (point(low)[1] > y || point(high)[1] < y) return undefined;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (point(middle)[1] > y) high = middle;
+    else low = middle;
+  }
+  if (!covers(low) || !covers(high)) return undefined;
+  const [a, b] = [point(low), point(high)];
+  return mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]));
+}
+
 /** How far across a row the leaf keeps its full thickness, before its edge rounds off. */
 const shoulder = ({ spread, r }: Row) => (spread ? 1 - Math.min(EDGE / (spread * r), 0.5) : 0);
+
+/** Does the leaf hang in the open here, past its crest? */
+const hangs = ({ lean }: Row) => lean > Math.PI * 0.6;
 
 const between = (a: RZ, b: RZ, t: number): RZ => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 
@@ -269,7 +304,7 @@ export function section(shape: LeafShape, angle: number, from = 0, to = 1) {
   for (const row of shape.rows) {
     if (row.s < from || row.s > end || (row.spread - Math.abs(angle)) * row.r < EDGE) continue; // in the rounded edge, or past it
     const u = angle / row.spread;
-    face.push(shape.at(row, u, 1));
+    face.push(shape.at(row, u, 1, angle ? 0 : shape.look.rib));
     back.push(shape.at(row, u, -1));
     if (row.lean > Math.PI * 0.45 && row.free > 0.98) lip.push(back.at(-1)!);
   }
@@ -343,8 +378,27 @@ function shell(rows: Row[], spread: (row: Row) => number, face: (row: Row, u: nu
 
 /** Fill a slot with a leaf, and a midrib if the look asks for one. */
 export function leaf(slot: Slot, look: Look, seed: number, fit = fitLeaf(slot, look)): Solid[] {
-  const solids = look.vary ? grow(varied(slot, look, seed, fit.shape)) : (fit.solids ??= grow(fit.shape));
+  const solids = look.vary ? grow(varied(slot, look, seed, fit.shape)) : solidsOf(fit);
   return solids.map(({ name, mesh }) => ({ name: slot.name + name, source: slot.source, mesh: turned(mesh, slot.azimuth) }));
+}
+
+/** The finished leaf of a whole ring, before it is turned to its place. */
+export const solidsOf = (fit: Fit) => (fit.solids ??= grow(fit.shape));
+
+/**
+ * The part of a leaf's surface that nothing behind it may cut: its face, and its back too where it hangs in the open.
+ * Its edge and the rest of its back do run into what lies behind, because that is how a leaf stays attached.
+ */
+export function skin({ rows, at }: LeafShape): Mesh {
+  const sheet = (some: Row[], side: 1 | -1) =>
+    patch(12, some.length - 1, (i, j): Point => {
+      const u = (i / 6 - 1) * shoulder(some[j]);
+      const [r, y] = at(some[j], u, side);
+      return [r * Math.sin(u * some[j].spread), y, r * Math.cos(u * some[j].spread)];
+    });
+  const body = rows.filter(({ s }) => s < rows.at(-ARC.length)!.s);
+  const hanging = body.filter(hangs);
+  return merge([sheet(body, 1), ...(hanging.length > 1 ? [sheet(hanging, -1)] : [])]);
 }
 
 /** Build the leaf as if it faced the viewer. */
