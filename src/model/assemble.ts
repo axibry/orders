@@ -3,7 +3,8 @@ import { buildCore, type Core, type Solid } from './core.ts';
 import { fitLeaf, LATEST_TURN, leaf, overlap, section, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './leaf.ts';
 import { mix, smooth, type RZ } from './math.ts';
 import type { Part } from './mesh.ts';
-import { readPreset, type Preset, type RawPreset, type Ring } from './preset.ts';
+import { readPreset, type Preset, type Ring } from './preset.ts';
+import type { Raw } from './settings.ts';
 
 /** One ring after fitting. Checks and debug views use it to compare what was asked for with what was built. */
 export interface BuiltRing {
@@ -28,7 +29,7 @@ export interface Capital {
 
 const GAP = 0.012; // clear space between the faces of two rings
 
-export const build = (raw: RawPreset) => assemble(readPreset(raw));
+export const build = (raw: Raw) => assemble(readPreset(raw));
 
 export function assemble(preset: Preset): Capital {
   const core = buildCore(preset.bell, preset.bead, preset.abacus);

@@ -1,7 +1,7 @@
 // The one leaf function. A slot says where a leaf may go; a look says what kind of leaf it is.
 // The side profile is solved so that the leaf fills its slot exactly, whatever the look.
 import type { Solid } from './core.ts';
-import { clamp, cross, firstOk, levelOff, mix, random, smooth, type RZ } from './math.ts';
+import { clamp, cross, levelOff, mix, random, smooth, whereReaches, type RZ } from './math.ts';
 import { merge, patch, turned, type Point } from './mesh.ts';
 import type { Ring } from './preset.ts';
 
@@ -28,7 +28,7 @@ export interface Slot {
   press(y: number): number;
 }
 
-export type Look = Pick<Ring, 'base' | 'widest' | 'tip' | 'hollow' | 'rib' | 'thick' | 'turnStart' | 'turn' | 'tightness' | 'vary'>;
+export type Look = Pick<Ring, 'base' | 'widest' | 'tip' | 'hollow' | 'arch' | 'rib' | 'thick' | 'turnStart' | 'turn' | 'tightness' | 'vary'>;
 
 /** The centre line of the leaf's back, seen from the side. Index i stands for s = i / STEPS along the leaf. */
 export interface Spine {
@@ -45,7 +45,7 @@ export interface Spine {
 
 export const LATEST_TURN = 0.97;
 /** Height over which leaves swell out from behind the bead to their full thickness. */
-export const SWELL = 0.22;
+export const SWELL = 0.45;
 const STEPS = 160;
 const BURY = 0.04; // how far the back of a leaf sits inside the core
 const EDGE = 0.014; // radius of the rounded edge of a leaf
@@ -89,7 +89,7 @@ const tightest = (tightness: number) => Math.max(...[0.1, 0.3, 0.5, 0.7, 0.85, 1
 /** The leaf as it lies in its slot when it starts to turn at a given point. Its length is solved so that it reaches the top. */
 export function shapeAt(slot: Slot, look: Look, turnStart: number): LeafShape {
   const rise = slot.top - slot.foot;
-  const length = firstOk(rise * 0.9, rise * 4, (l) => trace(slot, look, turnStart, l).top >= slot.top);
+  const length = whereReaches(slot.top, rise * 0.9, rise * 4, (l) => trace(slot, look, turnStart, l).top);
   return bend(slot, look, trace(slot, look, turnStart, length));
 }
 
@@ -219,8 +219,10 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       const eased = levelOff(x, room);
       return [r + eased * cos, y - eased * sin];
     };
-    // The hollow flattens as the leaf narrows, so its curve stays the same all the way to the tip.
-    const cup = (v: number) => look.hollow * width * width * (look.hollow > 0 ? v * v : v * v - 1);
+    // Hollow below 0 bulges in the middle, above 0 it lifts the edges. Past the turn the edges droop instead.
+    // All of it flattens as the leaf narrows, so the curve across the leaf stays the same up to the tip.
+    const { hollow, arch } = look;
+    const cup = (v: number) => width * width * mix(hollow > 0 ? hollow * v * v : -hollow * (1 - v * v), (Math.max(hollow, 0) + arch * slot.halfAngle * r) * v * v, free);
     const face = (v: number) => offset(sheet + cup(v) + lift);
     // Bury the back sideways, not along the leaf's own normal: at the crest of a curl that would push it up past the slot.
     const back = (v: number) => between([Math.min(r, slot.core(y) - BURY), y], offset(cup(v)), free);
@@ -326,9 +328,9 @@ function shell(rows: Row[], spread: (row: Row) => number, face: (row: Row, u: nu
   const [front, rear] = [surface(face), surface(back)];
   const [nu, nv] = [across[0].length - 1, rows.length - 1];
   return merge([
-    patch(nu, nv, front, { facet: 0 }),
-    patch(nu, nv, rear, { facet: 1, flip: true }),
-    patch(nu, 1, (i, j) => (j ? front(i, 0) : rear(i, 0)), { facet: 2 }),
+    patch(nu, nv, front),
+    patch(nu, nv, rear, { flip: true }),
+    patch(nu, 1, (i, j) => (j ? front(i, 0) : rear(i, 0))),
   ]);
 }
 

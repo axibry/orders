@@ -1,10 +1,9 @@
 // A preset is a JSON file: which parts exist, plus the numbers that stretch them.
 // The tables below are the only list of settings. Defaults, validation, sliders and random presets all read them.
+import { mix, random } from './math.ts';
+import { isObject, readNumber, readNumbers, Mistake, unknownKeys, whole, type Raw, type Setting, type Table, type Values } from './settings.ts';
 
-/** Default, smallest, largest, and what the setting does. Lengths are in neck radii. */
-export type Setting = readonly [def: number, min: number, max: number, help: string];
-type Table = Record<string, Setting>;
-type Values<T extends Table> = { -readonly [K in keyof T]: number };
+// Lengths are in neck radii.
 
 export const bellSettings = {
   height: [1.75, 0.8, 3, 'height of the bell, from the bead to the abacus'],
@@ -32,6 +31,7 @@ export const ringSettings = {
   widest: [0.7, 0.1, 0.9, 'where along the leaf it is widest'],
   tip: [0.7, 0, 1, 'outline of the tip, from pointed (0) to round (1)'],
   hollow: [0, -0.12, 0.12, 'shape of the face: hollow above 0, bulging below'],
+  arch: [0.25, 0, 0.8, 'how far the sides droop where the leaf turns over, as a share of its half width'],
   rib: [0, 0, 0.08, 'height of the midrib; 0 leaves it out'],
   thick: [0.06, 0.02, 0.12, 'how far the leaf stands out from what it lies against'],
   turnStart: [0.75, 0.3, 0.97, 'where along the leaf the turn begins; delayed if the tip would not fit'],
@@ -49,9 +49,6 @@ export const moldingSettings = {
 export const abacusSettings = {
   half: [1.36, 0.9, 2, 'half the width of the square'],
 } as const satisfies Table;
-
-/** Settings that count things, so they must be whole numbers. */
-export const whole = new Set(['count', 'seed']);
 
 export const moldingTypes = ['flat', 'ovolo', 'cavetto'] as const;
 
@@ -72,8 +69,7 @@ export interface Preset {
   abacus: Abacus;
 }
 
-/** A preset as written in its file, before defaults. */
-export type RawPreset = { [key: string]: unknown };
+const seedSetting: Setting = [1, 0, 2 ** 31, 'picks the small differences that `vary` makes'];
 
 const defaultMoldings = [
   { type: 'flat', h: 0.13 },
@@ -81,48 +77,10 @@ const defaultMoldings = [
   { type: 'flat', h: 0.05, from: 0.09 },
 ];
 
-export class PresetError extends Error {
-  problems: string[];
-  constructor(problems: string[]) {
-    super(`This preset has ${problems.length} problem${problems.length > 1 ? 's' : ''}:\n  ${problems.join('\n  ')}`);
-    this.name = 'PresetError';
-    this.problems = problems;
-  }
-}
-
-/** Check a raw preset and fill in its defaults. Throws a PresetError that lists every problem, not only the first. */
-export function readPreset(raw: RawPreset): Preset {
+/** Check a raw preset and fill in its defaults. If something is wrong with it, throws a Mistake that lists every problem, not only the first. */
+export function readPreset(raw: Raw): Preset {
   const problems: string[] = [];
-  const isObject = (x: unknown): x is RawPreset => typeof x === 'object' && x !== null && !Array.isArray(x);
-
-  const known = (at: string, given: RawPreset, names: string[]) => {
-    for (const key of Object.keys(given)) {
-      if (names.includes(key)) continue;
-      const near = nearest(key, names);
-      problems.push(`${at}${key}: no such setting${near ? `; did you mean ${near}?` : `. Known here: ${names.join(', ')}`}`);
-    }
-  };
-
-  const numbers = <T extends Table>(at: string, given: unknown, table: T, others: string[] = []) => {
-    if (given !== undefined && !isObject(given)) problems.push(`${at.slice(0, -1)}: expected an object`);
-    const source = isObject(given) ? given : {};
-    known(at, source, [...Object.keys(table), ...others]);
-    const out: Record<string, number> = {};
-    for (const [key, setting] of Object.entries(table)) out[key] = number(at + key, source[key], setting);
-    return out as Values<T>;
-  };
-
-  const number = (at: string, value: unknown, [def, min, max]: Setting) => {
-    if (value === undefined) return def;
-    const integer = whole.has(at.split('.').at(-1)!);
-    if (typeof value !== 'number' || !Number.isFinite(value) || (integer && !Number.isInteger(value))) {
-      problems.push(`${at}: expected a ${integer ? 'whole ' : ''}number, got ${JSON.stringify(value)}`);
-    } else if (value < min || value > max) {
-      problems.push(`${at}: ${value} is outside ${min} to ${max}`);
-    } else return value;
-    return def;
-  };
-
+  const numbers = <T extends Table>(at: string, given: unknown, table: T, others?: string[]) => readNumbers(at, given, table, problems, others);
   const text = (at: string, value: unknown) => {
     if (value !== undefined && typeof value !== 'string') problems.push(`${at}: expected text`);
     return typeof value === 'string' ? value : '';
@@ -133,7 +91,7 @@ export function readPreset(raw: RawPreset): Preset {
     if (value !== undefined && value !== option) problems.push(`${at}: only ${JSON.stringify(option)} exists so far`);
   };
 
-  known('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'volutes', 'abacus']);
+  unknownKeys('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'volutes', 'abacus'], problems);
   only('core', raw.core, 'lathed');
   only('volutes', raw.volutes, null);
 
@@ -148,7 +106,7 @@ export function readPreset(raw: RawPreset): Preset {
   const preset: Preset = {
     title: text('title', raw.title),
     note: text('note', raw.note),
-    seed: number('seed', raw.seed, [1, 0, 2 ** 31, '']),
+    seed: readNumber('seed', raw.seed, seedSetting, problems),
     bell: numbers('bell.', raw.bell, bellSettings),
     bead: raw.bead === null ? null : numbers('bead.', raw.bead, beadSettings),
     rings: rings.map((ring, i) => numbers(`rings.${i}.`, ring, ringSettings)),
@@ -165,39 +123,14 @@ export function readPreset(raw: RawPreset): Preset {
       }),
     },
   };
-  if (problems.length) throw new PresetError(problems);
+  if (problems.length) throw new Mistake(problems.join('\n'));
   return preset;
 }
 
-/** Change one setting by its path, such as `rings.1.turnStart`. Returns a copy; the result still has to pass readPreset. */
-export function withSetting(raw: RawPreset, path: string, value: unknown): RawPreset {
-  const copy = structuredClone(raw);
-  const keys = path.split('.');
-  let at: any = copy;
-  for (const [i, key] of keys.slice(0, -1).entries()) {
-    // A shorthand such as "abacus": "square" has to become an object before a number can go inside it.
-    if (typeof at[key] === 'string' && key === 'abacus') at[key] = { plan: at[key] };
-    if (at[key] === undefined && !Array.isArray(at)) at[key] = {};
-    if (typeof at[key] !== 'object' || at[key] === null) {
-      const where = keys.slice(0, i + 1).join('.');
-      throw new PresetError([`${path}: there is no ${where}${Array.isArray(at) ? ` (the list has ${at.length})` : ''}`]);
-    }
-    at = at[key];
-  }
-  at[keys.at(-1)!] = value;
-  return copy;
-}
-
-function nearest(word: string, options: string[]) {
-  const distance = (a: string, b: string) => {
-    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i++) {
-      const next = [i];
-      for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      row = next;
-    }
-    return row[b.length];
-  };
-  const [best] = options.map((o) => ({ o, d: distance(word.toLowerCase(), o.toLowerCase()) })).sort((a, b) => a.d - b.d);
-  return best && best.d <= Math.max(2, word.length / 3) ? best.o : undefined;
+/** A preset with every number picked at random, however odd the result. For finding settings that break something. */
+export function randomPreset(seed: number): Raw {
+  const next = random(seed);
+  const pick = (table: Table) =>
+    Object.fromEntries(Object.entries(table).map(([key, [, min, max]]) => [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))]));
+  return { title: `Random ${seed}`, seed, bell: pick(bellSettings), rings: Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(ringSettings)) };
 }

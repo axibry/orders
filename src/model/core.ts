@@ -1,5 +1,5 @@
 // The body of the capital: a neck, a bead and a bell turned on a lathe, with a square abacus on top.
-import { mix, type RZ } from './math.ts';
+import { clamp, mix, type RZ } from './math.ts';
 import { merge, patch, type Mesh, type Point } from './mesh.ts';
 import type { Abacus, Bead, Bell, Molding } from './preset.ts';
 
@@ -20,24 +20,24 @@ const solid = (runs: Run[]): Run[] => {
 /** Spin an outline round the axis. */
 export const lathe = (runs: Run[]): Mesh =>
   merge(
-    solid(runs).map((run, facet) =>
+    solid(runs).map((run) =>
       patch(AROUND, run.length - 1, (i, j) => {
         const angle = ((i % AROUND) / AROUND) * 2 * PI;
         return [run[j][0] * sin(angle), run[j][1], run[j][0] * cos(angle)];
-      }, { facet, wrap: true }),
+      }, { wrap: true }),
     ),
   );
 
 /** Sweep an outline round a square, with mitred corners. */
 export const square = (runs: Run[]): Mesh =>
   merge(
-    solid(runs).flatMap((run, k, all) =>
+    solid(runs).flatMap((run) =>
       [0, 1, 2, 3].map((side) =>
         patch(1, run.length - 1, (i, j): Point => {
           const [half, y] = run[j];
           const x = (i * 2 - 1) * half;
           return [[x, y, half], [half, y, -x], [-x, y, -half], [-half, y, x]][side] as Point;
-        }, { facet: k === 0 || k === all.length - 1 ? k : 100 + k * 4 + side }),
+        }),
       ),
     ),
   );
@@ -45,6 +45,7 @@ export const square = (runs: Run[]): Mesh =>
 export type Solid = { name: string; source: string; mesh: Mesh };
 
 const NECK = 1;
+const SHAFT = 0.35; // a stretch of plain shaft below the neck, so that a drawing shows what the capital stands on
 
 export interface Core {
   solids: Solid[];
@@ -66,9 +67,12 @@ export function buildCore(bell: Bell, bead: Bead | null, abacus: Abacus): Core {
   const solids: Solid[] = [];
   const add = (name: string, source: string, mesh: Mesh) => solids.push({ name, source, mesh });
 
+  // The bell's outline. It is read from a table, because the leaves ask for it millions of times.
+  const outline = Float64Array.from({ length: 514 }, (_, i) => bell.neck + bell.taper * (i / 512) + bell.flare * (i / 512) ** bell.power);
   const radius = (y: number) => {
-    const t = Math.min(1, Math.max(0, y / bell.height));
-    return bell.neck + bell.taper * t + bell.flare * t ** bell.power;
+    const at = clamp(y / bell.height) * 512;
+    const i = Math.floor(at);
+    return mix(outline[i], outline[i + 1], at - i);
   };
 
   // Heights count from the foot of the bell, so the bead and the neck lie below 0.
@@ -87,12 +91,13 @@ export function buildCore(bell: Bell, bead: Bead | null, abacus: Abacus): Core {
     const [fillet, hollow] = [0.05, 0.12];
     const edge = NECK + 0.09;
     add('neck', 'bead', lathe([
+      [[NECK, y - fillet - hollow - SHAFT], [NECK, y - fillet - hollow]],
       curve(14, (t) => [mix(edge, NECK, cos((t * PI) / 2)), y - fillet - hollow + hollow * sin((t * PI) / 2)]),
       [[edge, y - fillet], [edge, y]],
     ]));
     y -= fillet + hollow;
   } else {
-    add('neck', 'bell', lathe([[[NECK, -0.1], [NECK, 0]]]));
+    add('neck', 'bell', lathe([[[NECK, -0.1 - SHAFT], [NECK, 0]]]));
     y = -0.1;
   }
   const neck = { y, diameter: NECK * 2 };

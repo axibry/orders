@@ -3,8 +3,6 @@ export type Point = [x: number, y: number, z: number];
 export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
-  /** For each vertex, which smooth face of the solid it is on. The ink draws a thin line where this changes. */
-  facets: Float32Array;
   indices: Uint32Array;
 }
 
@@ -24,7 +22,7 @@ export interface Part {
  * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
  * Shading is smooth inside the patch and has a hard edge at its border. `wrap` joins the left border to the right one.
  */
-export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { facet?: number; wrap?: boolean; flip?: boolean } = {}): Mesh {
+export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean } = {}): Mesh {
   const row = nu + 1;
   const positions = new Float32Array(row * (nv + 1) * 3);
   const normals = new Float32Array(positions.length);
@@ -63,7 +61,7 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     const length = Math.hypot(normals[k], normals[k + 1], normals[k + 2]) || 1;
     for (let q = 0; q < 3; q++) normals[k + q] /= length;
   }
-  return { positions, normals, facets: new Float32Array(positions.length / 3).fill(o.facet ?? 0), indices: Uint32Array.from(indices) };
+  return { positions, normals, indices: Uint32Array.from(indices) };
 }
 
 export function merge(meshes: Mesh[]): Mesh {
@@ -71,7 +69,6 @@ export function merge(meshes: Mesh[]): Mesh {
   const out: Mesh = {
     positions: new Float32Array(total((m) => m.positions)),
     normals: new Float32Array(total((m) => m.normals)),
-    facets: new Float32Array(total((m) => m.facets)),
     indices: new Uint32Array(total((m) => m.indices)),
   };
   let vertex = 0;
@@ -79,14 +76,13 @@ export function merge(meshes: Mesh[]): Mesh {
   for (const m of meshes) {
     out.positions.set(m.positions, vertex * 3);
     out.normals.set(m.normals, vertex * 3);
-    out.facets.set(m.facets, vertex);
     for (const i of m.indices) out.indices[index++] = i + vertex;
-    vertex += m.facets.length;
+    vertex += m.positions.length / 3;
   }
   return out;
 }
 
-/** Turn a mesh about the upright axis. Facets and indices are shared with the original. */
+/** Turn a mesh about the upright axis. Indices are shared with the original. */
 export function turned(mesh: Mesh, angle: number): Mesh {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const spin = (from: Float32Array) => {

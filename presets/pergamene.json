@@ -1,0 +1,9 @@
+{
+  "title": "Pergamene",
+  "bell": { "height": 1.75, "flare": 0.16 },
+  "rings": [
+    { "count": 22, "offset": 0.5, "share": 0.62, "rise": 0.985, "rib": 0.02, "turnStart": 0.86, "turn": 150, "base": 0.7, "widest": 0.5, "tip": 0.3 },
+    { "count": 22, "share": 0.95, "hollow": 0.06, "turnStart": 0.8, "turn": 150 }
+  ],
+  "abacus": "square"
+}

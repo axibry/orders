@@ -1,0 +1,108 @@
+// What the page can do, as plain functions. The page uses them itself, and tools reach them as `window.orders`.
+import { createInk, type Box, type Probe, type View } from '../ink/renderer.ts';
+import { readInk } from '../ink/settings.ts';
+import { assemble, type Capital } from '../model/assemble.ts';
+import { check, type Report } from '../model/check.ts';
+import { readPreset } from '../model/preset.ts';
+import { Mistake, type Raw } from '../model/settings.ts';
+
+/** Everything needed to make one drawing again. Pictures saved by the tools carry this inside them. */
+export interface Recipe {
+  preset: Raw;
+  ink?: Raw;
+  view?: Partial<View>;
+}
+
+export interface Drawing {
+  width: number;
+  height: number;
+  dpi: number;
+  /** The part of the page that is shown, in neck radii. */
+  frame: Box;
+  ms: { build: number; draw: number };
+}
+
+let ink: ReturnType<typeof createInk> | undefined;
+let last: { key: string; capital: Capital; ms: number } | undefined;
+
+/** Build a preset, or take it from last time if nothing changed. */
+function capitalFrom(preset: Raw) {
+  const key = JSON.stringify(preset);
+  if (last?.key !== key) {
+    const started = performance.now();
+    const capital = assemble(readPreset(preset));
+    last = { key, capital, ms: performance.now() - started };
+  }
+  return last;
+}
+
+/** Draw a recipe on `canvas()`. It stays there, ready for `probe`, until the next drawing. */
+export function draw(recipe: Recipe): Drawing {
+  const { capital, ms } = capitalFrom(recipe.preset);
+  const settings = readInk(recipe.ink);
+  const started = performance.now();
+  ink ??= createInk();
+  const { frame, dpi } = ink.draw(capital, settings, { show: 'ink', yaw: 0, tilt: 0, ...recipe.view });
+  return { width: ink.canvas.width, height: ink.canvas.height, dpi, frame, ms: { build: ms, draw: performance.now() - started } };
+}
+
+export const canvas = () => ink!.canvas;
+
+/** What is at a pixel of the last drawing, counted from its upper left corner, and why is there ink? */
+export const probe = (x: number, y: number): Probe => ink!.probe(x, y);
+
+/** Is anything wrong with this preset, and what did the solver change? */
+export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capital);
+
+/** Draw several recipes on one canvas, in rows, each with a caption. All stand on the same line. */
+export function montage(items: { recipe: Recipe; caption: string }[], columns: number, wash = '#f6f2e9') {
+  const shots = items.map(({ recipe, caption }) => {
+    const { width, height, dpi } = draw(recipe);
+    return { picture: copyOf(canvas()), width, height, dpi, caption };
+  });
+  const dpi = Math.max(...shots.map((s) => s.dpi));
+  const line = Math.max(16, Math.round(dpi / 14));
+  const cell = { width: Math.max(...shots.map((s) => s.width)), height: Math.max(...shots.map((s) => s.height)) + 2 * line };
+  const sheet = document.createElement('canvas');
+  sheet.width = cell.width * Math.min(columns, shots.length);
+  sheet.height = cell.height * Math.ceil(shots.length / columns);
+  const pen = sheet.getContext('2d')!;
+  pen.fillStyle = wash;
+  pen.fillRect(0, 0, sheet.width, sheet.height);
+  pen.fillStyle = '#1a1614';
+  pen.font = `${line}px Georgia, 'Times New Roman', serif`;
+  pen.textAlign = 'center';
+  shots.forEach(({ picture, width, height, caption }, i) => {
+    const [x, y] = [(i % columns) * cell.width, Math.floor(i / columns) * cell.height];
+    pen.drawImage(picture, x + Math.round((cell.width - width) / 2), y + cell.height - 2 * line - height);
+    pen.fillText(caption, x + cell.width / 2, y + cell.height - 0.75 * line);
+  });
+  return { sheet, dpi };
+}
+
+/** Show what changed between two pictures of the same size: ink that went in red, ink that came in blue. */
+export function compare(before: CanvasImageSource & { width: number; height: number }, after: HTMLCanvasElement) {
+  if (before.width !== after.width || before.height !== after.height) throw new Mistake(`Cannot compare: one picture is ${before.width} by ${before.height}, the other ${after.width} by ${after.height}`);
+  const out = copyOf(after);
+  const pen = out.getContext('2d')!;
+  const [a, b] = [copyOf(before), after].map((c) => copyOf(c).getContext('2d')!.getImageData(0, 0, out.width, out.height).data);
+  const image = pen.createImageData(out.width, out.height);
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const difference = b[i + 1] - a[i + 1];
+    const light = 255 - (255 - b[i + 1]) * 0.35;
+    const moved = Math.abs(difference) > 40;
+    if (moved) changed++;
+    image.data.set(!moved ? [light, light, light, 255] : difference > 0 ? [215, 40, 30, 255] : [30, 70, 215, 255], i);
+  }
+  pen.putImageData(image, 0, 0);
+  return { picture: out, changed: changed / (a.length / 4) };
+}
+
+function copyOf(source: CanvasImageSource & { width: number; height: number }) {
+  const copy = document.createElement('canvas');
+  copy.width = source.width;
+  copy.height = source.height;
+  copy.getContext('2d')!.drawImage(source, 0, 0);
+  return copy;
+}

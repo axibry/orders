@@ -9,15 +9,23 @@ export const smooth = (a: number, b: number, x: number) => {
 };
 
 /** Follows x while it is small, then levels off below `most`. Larger x always gives a larger result. */
-export const levelOff = (x: number, most: number) => (x > 0 ? x / (1 + (x / most) ** 4) ** 0.25 : x);
+export function levelOff(x: number, most: number) {
+  if (x <= 0) return x;
+  const q = (x / most) * (x / most);
+  return x / Math.sqrt(Math.sqrt(1 + q * q)); // roots are much faster than `**`, and this runs for every vertex
+}
 
-/** The point where `ok` flips from false to true. Assumes it flips once between lo and hi. */
-export function firstOk(lo: number, hi: number, ok: (x: number) => boolean, steps = 22) {
-  if (ok(lo)) return lo;
-  for (let i = 0; i < steps; i++) {
-    const middle = (lo + hi) / 2;
-    if (ok(middle)) hi = middle;
-    else lo = middle;
+/** Where a rising function reaches `goal`, between lo and hi. Uses false position: far fewer steps than halving on smooth functions. */
+export function whereReaches(goal: number, lo: number, hi: number, f: (x: number) => number, tolerance = 1e-5) {
+  let [below, above] = [f(lo) - goal, f(hi) - goal];
+  if (below >= 0) return lo;
+  for (let i = 0; i < 60 && above > 0; i++) {
+    const x = (lo * above - hi * below) / (above - below);
+    const off = f(x) - goal;
+    if (Math.abs(off) < tolerance) return x;
+    // Each time one end moves, weigh the other end less, or it would stay put and slow the search down.
+    if (off > 0) [hi, above, below] = [x, off, below / 2];
+    else [lo, below, above] = [x, off, above / 2];
   }
   return hi;
 }

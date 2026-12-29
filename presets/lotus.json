@@ -1,0 +1,1 @@
+{"title": "Lotus", "bell": {"taper": 0.18, "flare": 0.12, "power": 2}, "rings": [{"count": 12, "offset": 0.5, "base": 0.75, "widest": 0.4, "tip": 0, "hollow": -0.05, "turn": 35, "turnStart": 0.7, "rise": 0.97, "rib": 0.02}, {"count": 12, "base": 0.8, "widest": 0.35, "tip": 0, "turn": 40, "turnStart": 0.6, "rise": 0.72, "rib": 0.02}]}
