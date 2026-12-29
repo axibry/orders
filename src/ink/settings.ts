@@ -1,5 +1,7 @@
-// How the ink looks on paper. Lengths are in mm at print size, so a drawing looks the same at any resolution.
-import { readNumbers, Mistake, type Raw, type Table, type Values } from '../model/settings.ts';
+// How the ink looks on paper, and how the capital is looked at.
+import { Mistake, readNumber, readNumbers, type Raw, type Table, type Values } from '../model/settings.ts';
+
+// Lengths are in mm at print size, so a drawing looks the same at any resolution.
 
 export const inkSettings = {
   neck: [36, 10, 200, 'diameter of the neck on paper, which sets the size of the drawing'],
@@ -22,4 +24,42 @@ export function readInk(raw: Raw = {}): InkSettings {
   const values = readNumbers('ink.', raw, inkSettings, problems);
   if (problems.length) throw new Mistake(problems.join('\n'));
   return values;
+}
+
+/** What to show. The order matters: the shader knows them by number. */
+export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'groups', 'normals', 'depth', 'why'] as const;
+
+export const viewSettings = {
+  yaw: [0, -180, 180, 'turns the capital, in degrees; the light stays with the viewer'],
+  tilt: [0, -90, 90, 'looks from above, in degrees, or from below if less than 0'],
+} as const satisfies Table;
+
+export interface View extends Values<typeof viewSettings> {
+  show: (typeof shows)[number];
+  /** Dots per inch of the finished page. If left out: 300, or enough for a good look at a detail. */
+  dpi?: number;
+  /** Draw only this part of the page. */
+  crop?: Box;
+  /** Draw only around the parts whose names start with this, such as `rings.1/leaf-03`. */
+  at?: string;
+}
+
+/** A rectangle in neck radii: x from the axis, y from the foot of the bell. */
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export function readView(raw: Raw = {}): View {
+  const problems: string[] = [];
+  const angles = readNumbers('view.', raw, viewSettings, problems, ['show', 'dpi', 'crop', 'at']);
+  const { show = 'ink', dpi, crop, at } = raw as Partial<View>;
+  if (!shows.includes(show)) problems.push(`view.show: there is no view called ${show}. There are ${shows.join(', ')}`);
+  if (dpi !== undefined) readNumber('view.dpi', dpi, [300, 20, 4800, ''], problems);
+  if (crop !== undefined && !(crop?.x1 > crop?.x0 && crop?.y1 > crop?.y0)) problems.push('view.crop: expected x0,y0,x1,y1 in neck radii, from the lower left to the upper right');
+  if (at !== undefined && typeof at !== 'string') problems.push('view.at: expected the start of a part name, such as rings.1/leaf-03');
+  if (problems.length) throw new Mistake(problems.join('\n'));
+  return { ...angles, show, dpi, crop, at };
 }

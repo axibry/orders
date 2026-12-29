@@ -1,7 +1,6 @@
 // One capital with sliders. The settings tables decide which sliders there are, so a new setting shows up by itself.
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
-import { shows } from '../ink/renderer.ts';
-import { inkSettings, readInk } from '../ink/settings.ts';
+import { inkSettings, readInk, readView, shows, viewSettings } from '../ink/settings.ts';
 import { abacusSettings, beadSettings, bellSettings, moldingSettings, readPreset, ringSettings } from '../model/preset.ts';
 import { Mistake, whole, type Raw, type Table } from '../model/settings.ts';
 import { canvas, draw, inspect, pictureOf, presets, probe } from './api.ts';
@@ -14,7 +13,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[]) {
   const changes = new Map(given.map((each) => [each.slice(0, each.indexOf('=')), parsed(each.slice(each.indexOf('=') + 1))]));
   const changed = (recipe: Recipe) => [...changes].reduce((r, [path, value]) => change(r, path, value), recipe);
   // With every default spelled out, each slider has a value to start from.
-  const original = { preset: readPreset(presets[name]) as unknown as Raw, ink: readInk() as Raw, view: { show: 'ink', yaw: 0, tilt: 0 } } as const;
+  const original = { preset: readPreset(presets[name]) as unknown as Raw, ink: readInk() as Raw, view: readView() as unknown as Raw };
 
   main.className = 'editor';
   document.title = String(presets[name].title ?? name);
@@ -97,8 +96,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[]) {
   sliders(gui.addFolder('Ink, in mm on paper').close(), inkSettings, now.ink, 'ink.');
   const view = gui.addFolder('View').close();
   slider(view, now.view, 'show', 'view.show', shows);
-  slider(view, now.view, 'yaw', 'view.yaw', -180, 180, 1);
-  slider(view, now.view, 'tilt', 'view.tilt', -30, 60, 1);
+  sliders(view, viewSettings, now.view, 'view.');
 
   // ---- Taking it elsewhere ----
 

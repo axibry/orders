@@ -170,7 +170,7 @@ export interface Row {
   room: number;
 }
 
-/** A leaf bent into its slot. The mesh, the fit and the section view all ask this where the leaf is. */
+/** A leaf bent into its slot. The mesh, the fit and the checks all ask this where the leaf is. */
 export interface LeafShape {
   slot: Slot;
   look: Look;
@@ -296,7 +296,7 @@ function edgeProfile(u: number, s: number, halfWidth: number, length: number) {
 // ---- Sections ---------------------------------------------------------------------------------------------------
 
 /** Cut a leaf with an upright plane through the axis, `angle` away from the leaf's centre line. Undefined if the plane misses. */
-export function section(shape: LeafShape, angle: number, from = 0, to = 1) {
+function section(shape: LeafShape, angle: number, from = 0, to = 1) {
   const face: RZ[] = [];
   const back: RZ[] = [];
   const lip: RZ[] = [];
@@ -330,7 +330,7 @@ export function touches(behind: LeafShape, front: LeafShape, gap: number) {
  * Angles at which to compare two leaves that stand `gap` apart, measured from the first.
  * They crowd toward the sides, where hollow leaves are highest, and include both centre lines, where the tips are.
  */
-export function overlap(a: Slot, b: Slot, gap: number) {
+function overlap(a: Slot, b: Slot, gap: number) {
   const [from, to] = [Math.max(-a.halfAngle, gap - b.halfAngle), Math.min(a.halfAngle, gap + b.halfAngle)];
   if (from >= to) return [];
   const across = [0.02, 0.06, 0.14, 0.3, 0.5, 0.7, 0.86, 0.94, 0.98].map((t) => mix(from, to, t));

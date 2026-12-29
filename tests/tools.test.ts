@@ -1,0 +1,50 @@
+// The command line, run as a person or an agent would run it.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, expect, it } from 'vitest';
+import { recipeIn } from '../src/app/png.ts';
+
+const root = new URL('..', import.meta.url).pathname;
+const folder = mkdtempSync(join(tmpdir(), 'orders-'));
+afterAll(() => rmSync(folder, { recursive: true }));
+
+const orders = (...args: string[]) => {
+  try {
+    return { code: 0, said: execFileSync('node', ['--disable-warning=ExperimentalWarning', 'tools/orders.ts', ...args], { cwd: root, encoding: 'utf8', stdio: 'pipe' }) };
+  } catch (error) {
+    const { status, stdout, stderr } = error as { status: number; stdout: string; stderr: string };
+    return { code: status, said: stdout + stderr };
+  }
+};
+
+it('saves pictures that can be drawn again and questioned', () => {
+  const file = join(folder, 'shot.png');
+  expect(orders('shot', 'two-tiers', '--set', 'rings.1.turn=120', '--dpi', '100', '-o', file).code).toBe(0);
+  expect(recipeIn(readFileSync(file))).toMatchObject({ preset: { title: 'Two tiers' }, view: { dpi: 100 } });
+  expect(orders('probe', file, '112,100').said).toMatch(/part {4}rings\.1\/leaf-00/);
+});
+
+it('answers in JSON', () => {
+  const { rings, findings } = JSON.parse(orders('inspect', 'pergamene', '--json').said);
+  expect(rings).toHaveLength(2);
+  expect(findings).toEqual([]);
+});
+
+it('takes negative numbers for values, not for options', () => {
+  const { code, said } = orders('inspect', 'pergamene', '--yaw', '-30', '--set', 'rings.1.hollow=-0.02', '--json');
+  expect({ code, rings: JSON.parse(said).rings.length }).toEqual({ code: 0, rings: 2 });
+});
+
+it.each([
+  [['inspect', 'pergamene', '--set', 'rings.0.turnstart=0.5'], 'did you mean turnStart?'],
+  [['inspect', 'pergamon'], 'There is no preset called pergamon. There are crocket'],
+  [['shot', 'pergamene', '--show', 'colour'], 'There are ink, lines'],
+  [['shot', 'pergamene', '--yaw', 'left'], 'view.yaw: expected a number'],
+  [['shot', 'pergamene', '--jaw', '30'], "Unknown option '--jaw'"],
+])('explains %j without a stack trace', (args, hint) => {
+  const { code, said } = orders(...args);
+  expect({ code, said }).toEqual({ code: 1, said: expect.stringContaining(hint) });
+  expect(said).not.toContain('    at ');
+});

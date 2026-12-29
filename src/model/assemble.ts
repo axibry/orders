@@ -82,11 +82,11 @@ function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: n
   const { height } = preset.bell;
   const seat = (y: number) => core.bell(y) + out;
 
-  // How far may a tip project? The usual rule for leaves on a capital: up to a straight line from the bead to the edge
-  // of the abacus. Some capitals have a bell wider than their abacus, and there the line runs to just past the lip.
+  // How far may a tip project? The roadmap leaves that open. Here: up to a straight line from the bead to the edge of
+  // the abacus, which `reach` moves. Where a bell is wider than its abacus, the line runs to just past the lip instead.
   const [low, high]: RZ[] = [core.collar, [Math.max(core.cornice[0], core.bell(height) + 0.2), core.cornice[1]]];
   const line = (y: number) => mix(low[0], high[0], (y - low[1]) / (high[1] - low[1]));
-  // Whatever the rule says, leave room for the leaf itself. Where the bell leans out, its thickness measures more across than through.
+  // Whatever the line says, leave room for the leaf itself. Where the bell leans out, its thickness measures more across than through.
   const steep = (y: number) => Math.hypot(1, (seat(y + 1e-3) - seat(y - 1e-3)) / 2e-3);
   const limit = (y: number) => Math.max(core.bell(y) + ring.reach * (line(y) - core.bell(y)), seat(y) + (relief(ring) + 0.03) * steep(y));
 

@@ -37,8 +37,7 @@ export interface Report {
 
 const SLACK = 0.006;
 
-/** `deep` also walks every kind of mesh to see that it is closed, which takes longer. */
-export function check(capital: Capital, deep = true): Report {
+export function check(capital: Capital): Report {
   const { core, preset, parts } = capital;
   const findings: Finding[] = [];
   const find = (level: Finding['level'], code: string, at: string, message: string) => findings.push({ level, code, at, message });
@@ -94,15 +93,13 @@ export function check(capital: Capital, deep = true): Report {
   const lip = core.bell(preset.bell.height);
   if (lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
 
-  if (deep) {
-    // Leaves of a ring are turned copies, so one of each kind is enough unless they vary.
-    const kinds = capital.rings.flatMap(({ ring, parts: own }) => (ring.vary ? own : own.filter((p) => p.group === own[0].group)));
-    for (const part of [...parts.slice(0, core.solids.length), ...kinds]) {
-      const { openEdges, badVertices, volume } = inspectMesh(part.mesh);
-      if (badVertices) find('error', 'bad-vertices', part.source, `${part.name} has ${badVertices} vertices that are not numbers`);
-      if (openEdges) find('error', 'open-mesh', part.source, `${part.name} is not closed: ${openEdges} open edges`);
-      if (!(volume > 0)) find('error', 'inside-out', part.source, `${part.name} faces inward (volume ${f(volume)})`);
-    }
+  // Leaves of a ring are turned copies, so one of each kind is enough unless they vary.
+  const kinds = capital.rings.flatMap(({ ring, parts: own }) => (ring.vary ? own : own.filter((p) => p.group === own[0].group)));
+  for (const part of [...parts.slice(0, core.solids.length), ...kinds]) {
+    const { openEdges, badVertices, volume } = inspectMesh(part.mesh);
+    if (badVertices) find('error', 'bad-vertices', part.source, `${part.name} has ${badVertices} vertices that are not numbers`);
+    if (openEdges) find('error', 'open-mesh', part.source, `${part.name} is not closed: ${openEdges} open edges`);
+    if (!(volume > 0)) find('error', 'inside-out', part.source, `${part.name} faces inward (volume ${f(volume)})`);
   }
 
   const rank = { error: 0, warning: 1, note: 2 };

@@ -1,6 +1,6 @@
 // What the page can do, as plain functions. The page uses them itself, and tools reach them as `window.orders`.
-import { createInk, type Box, type Probe } from '../ink/renderer.ts';
-import { readInk } from '../ink/settings.ts';
+import { createInk, type Probe } from '../ink/renderer.ts';
+import { readInk, readView, type Box } from '../ink/settings.ts';
 import { assemble, type Capital } from '../model/assemble.ts';
 import { check, type Report } from '../model/check.ts';
 import { readPreset } from '../model/preset.ts';
@@ -39,10 +39,10 @@ function capitalFrom(preset: Raw) {
 /** Draw a recipe on `canvas()`. It stays there, ready for `probe`, until the next drawing. */
 export function draw(recipe: Recipe): Drawing {
   const { capital, ms } = capitalFrom(recipe.preset);
-  const settings = readInk(recipe.ink);
+  const [settings, view] = [readInk(recipe.ink), readView(recipe.view)];
   const started = performance.now();
   ink ??= createInk();
-  const { frame, dpi } = ink.draw(capital, settings, { show: 'ink', yaw: 0, tilt: 0, ...recipe.view });
+  const { frame, dpi } = ink.draw(capital, settings, view);
   return { width: ink.canvas.width, height: ink.canvas.height, dpi, frame, ms: { build: ms, draw: performance.now() - started } };
 }
 

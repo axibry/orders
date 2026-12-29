@@ -6,7 +6,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Capital } from '../model/assemble.ts';
 import type { Part } from '../model/mesh.ts';
 import { Mistake } from '../model/settings.ts';
-import type { InkSettings } from './settings.ts';
+import { shows, type Box, type InkSettings, type View } from './settings.ts';
 import common from './shaders/common.glsl?raw';
 import findLines from './shaders/find.glsl?raw';
 import putInk from './shaders/ink.glsl?raw';
@@ -18,33 +18,8 @@ import surface from './shaders/surface.glsl?raw';
 import findTone from './shaders/tone.glsl?raw';
 import weighLines from './shaders/weigh.glsl?raw';
 
-/** What to show. The order matters: the shader knows them by number. */
-export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'groups', 'normals', 'depth', 'why'] as const;
-export type Show = (typeof shows)[number];
-
 /** Kinds of line, as numbered in common.glsl. */
 export const lineKinds = ['none', 'crease', 'seam', 'fold', 'edge', 'outline'] as const;
-
-export interface View {
-  show: Show;
-  /** Turn the capital, or look at it from above, in degrees. The light stays with the viewer. */
-  yaw: number;
-  tilt: number;
-  /** Dots per inch of the finished page. If left out: 300, or enough for a good look at a detail. */
-  dpi?: number;
-  /** Draw only this part of the page. */
-  crop?: Box;
-  /** Draw only around the parts whose names start with this, such as `rings.1/leaf-03`. */
-  at?: string;
-}
-
-/** A rectangle in neck radii: x from the axis, y from the foot of the bell. */
-export interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
 
 /** What is at one point of the drawing. */
 export interface Probe {

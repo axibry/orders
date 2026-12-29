@@ -12,31 +12,14 @@ import { recipeIn, stamp } from '../src/app/png.ts';
 import { change, parsed, type Recipe } from '../src/app/recipe.ts';
 import { explain, problems } from '../src/app/words.ts';
 import type { Probe } from '../src/ink/renderer.ts';
-import { inkSettings } from '../src/ink/settings.ts';
+import { inkSettings, readInk, readView, shows, viewSettings } from '../src/ink/settings.ts';
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
-import { abacusSettings, beadSettings, bellSettings, moldingSettings, randomPreset, ringSettings } from '../src/model/preset.ts';
-import { Mistake, type Raw, type Table } from '../src/model/settings.ts';
+import { abacusSettings, beadSettings, bellSettings, moldingSettings, randomPreset, readPreset, ringSettings } from '../src/model/preset.ts';
+import { Mistake, whole, type Raw, type Table } from '../src/model/settings.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SHOWS = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'groups', 'normals', 'depth', 'why'] as const;
-
-const { values: options, positionals } = parseArgs({
-  args: isMainThread ? process.argv.slice(2) : [],
-  allowPositionals: true,
-  options: {
-    set: { type: 'string', multiple: true, default: [] },
-    show: { type: 'string' },
-    at: { type: 'string' },
-    crop: { type: 'string' },
-    yaw: { type: 'string' },
-    tilt: { type: 'string' },
-    dpi: { type: 'string' },
-    columns: { type: 'string' },
-    out: { type: 'string', short: 'o' },
-    json: { type: 'boolean', default: false },
-  },
-});
+const { options, positionals } = readOptions(isMainThread ? process.argv.slice(2) : []);
 
 interface Command {
   use: string;
@@ -63,7 +46,7 @@ const commands: Record<string, Command> = {
     use: '',
     help: 'every setting: its path, default, range, and what it does',
     run() {
-      const tables: [string, Table][] = [['bell.', bellSettings], ['bead.', beadSettings], ['rings.0.', ringSettings], ['abacus.', abacusSettings], ['abacus.moldings.0.', moldingSettings], ['ink.', inkSettings]];
+      const tables: [string, Table][] = [['bell.', bellSettings], ['bead.', beadSettings], ['rings.0.', ringSettings], ['abacus.', abacusSettings], ['abacus.moldings.0.', moldingSettings], ['ink.', inkSettings], ['view.', viewSettings]];
       const rows = tables.flatMap(([at, table]) => Object.entries(table).map(([key, [def, min, max, help]]) => ({ path: at + key, default: def, min, max, help })));
       return print(rows, () => columns(rows));
     },
@@ -84,8 +67,9 @@ const commands: Record<string, Command> = {
     help: 'one drawing',
     async run([name]) {
       const recipe = load(name);
+      const { at, show } = readView(recipe.view);
       const { drawing, png, report } = await withPage((page) => draw(page, recipe));
-      const file = save(stamp(png, drawing.dpi, recipe), nameFor(name, [recipe.view?.at?.replaceAll('/', '-'), recipe.view?.show ?? 'ink'].filter(Boolean).join('-')));
+      const file = save(stamp(png, drawing.dpi, recipe), nameFor(name, [at?.replaceAll('/', '-'), show].filter(Boolean).join('-')));
       flag(report);
       return print({ file, ...drawing, report }, () => [`${file}  ${drawing.width} x ${drawing.height} at ${Math.round(drawing.dpi)} dpi`, ...problems(report)].join('\n'));
     },
@@ -96,7 +80,7 @@ const commands: Record<string, Command> = {
     help: 'one drawing in every view: ink, lines, hatching, tone, shadow, parts, normals, depth, and why each line is there',
     async run([name]) {
       const recipe = load(name);
-      return montage(SHOWS.map((show) => ({ caption: show, recipe: { ...recipe, view: { dpi: 150, ...recipe.view, show } } })), 4, nameFor(name, 'views'));
+      return montage(shows.map((show) => ({ caption: show, recipe: { ...recipe, view: { dpi: 150, ...recipe.view, show } } })), 4, nameFor(name, 'views'));
     },
   },
 
@@ -105,10 +89,8 @@ const commands: Record<string, Command> = {
     help: 'the same preset with one setting at several values, side by side',
     async run([name, path, range]) {
       if (!path || !range) fail('sweep needs a preset, a path and values, such as: sweep pergamene rings.1.turnStart 0.6..0.9');
-      const [from, to] = range.split('..').map(Number);
-      const values = range.includes('..') ? Array.from({ length: 6 }, (_, i) => Number((from + ((to - from) * i) / 5).toFixed(4))) : range.split(',').map(parsed);
       const recipe = load(name);
-      const items = values.map((value) => ({ caption: `${path} ${value}`, recipe: change({ ...recipe, view: { dpi: 200, ...recipe.view } }, path, value) }));
+      const items = valuesOf(path, range).map((value) => ({ caption: `${path} ${value}`, recipe: verified(change({ ...recipe, view: { dpi: 200, ...recipe.view } }, path, value)) }));
       return montage(items, 3, nameFor(name, path));
     },
   },
@@ -130,7 +112,7 @@ const commands: Record<string, Command> = {
     help: 'what is at a pixel: which part, made by which setting, how dark, and why there is ink',
     async run([name, ...points]) {
       if (!points.length) fail('probe needs at least one pixel, such as: probe out/pergamene-ink.png 412,233');
-      const at = points.map((p) => p.split(',').map(Number) as [number, number]);
+      const at = points.map((point) => (/^\d+,\d+$/.test(point) ? point.split(',').map(Number) : fail(`${point} is not a pixel. Write x,y, counted from the upper left corner, such as 412,233`)));
       const recipe = load(name);
       const found = await withPage((page) =>
         page.evaluate(([recipe, at]) => {
@@ -183,7 +165,7 @@ const commands: Record<string, Command> = {
     use: '[count] [first seed]',
     help: 'build random presets and look for broken ones; then use random:<seed> as a preset name',
     async run([count = '100', first = '1']) {
-      const seeds = Array.from({ length: Number(count) }, (_, i) => Number(first) + i);
+      const seeds = Array.from({ length: number(count) }, (_, i) => number(first) + i);
       const jobs = Math.min(availableParallelism(), 8);
       const shares = Array.from({ length: jobs }, (_, j) => seeds.filter((_, i) => i % jobs === j));
       const broken = (await Promise.all(shares.map(tryAll))).flat().sort((a, b) => a.seed - b.seed);
@@ -203,7 +185,7 @@ function load(name: string | undefined, changed = true): Recipe {
   let recipe: Recipe;
   if (name.endsWith('.png')) {
     recipe = recipeIn(readFileSync(name)) ?? fail(`${name} has no recipe in it, so it was not made by \`shot\``);
-  } else if (name.startsWith('random:')) recipe = { preset: randomPreset(Number(name.slice(7))) };
+  } else if (name.startsWith('random:')) recipe = { preset: randomPreset(number(name.slice(7))) };
   else {
     const file = name.endsWith('.json') ? name : presetNames().includes(name) ? `${root}presets/${name}.json` : fail(`There is no preset called ${name}. There are ${presetNames().join(', ')}`);
     try {
@@ -212,17 +194,36 @@ function load(name: string | undefined, changed = true): Recipe {
       fail(`${file}: ${(error as Error).message}`);
     }
   }
-  if (!changed) return recipe;
-  for (const each of options.set) {
-    const [, path, value] = /^([^=]+)=(.*)$/.exec(each) ?? fail(`--set needs path=value, not ${each}`);
-    recipe = change(recipe, path, parsed(value));
+  if (changed) {
+    for (const each of options.set) {
+      const [, path, value] = /^([^=]+)=([^]*)$/.exec(each) ?? fail(`--set needs path=value, not ${each}`);
+      recipe = change(recipe, path, parsed(value));
+    }
+    const { show, at, yaw, tilt, dpi, crop } = options;
+    for (const [key, text] of Object.entries({ show, at, yaw, tilt, dpi })) if (text !== undefined) recipe = change(recipe, `view.${key}`, parsed(text));
+    const [x0, y0, x1, y1] = crop?.split(',').map(Number) ?? [];
+    if (crop) recipe = change(recipe, 'view.crop', { x0, y0, x1, y1 });
   }
-  const number = (text?: string) => (text === undefined ? undefined : Number(text));
-  if (options.show && !SHOWS.includes(options.show as never)) fail(`There is no view called ${options.show}. There are ${SHOWS.join(', ')}`);
-  const [x0, y0, x1, y1] = options.crop?.split(',').map(Number) ?? [];
-  const view = { show: options.show, at: options.at, yaw: number(options.yaw), tilt: number(options.tilt), dpi: number(options.dpi), crop: options.crop && { x0, y0, x1, y1 } };
-  return { ...recipe, view: { ...recipe.view, ...Object.fromEntries(Object.entries(view).filter(([, v]) => v !== undefined)) } };
+  return verified(recipe);
 }
+
+/** Complain about mistakes now, not after a browser has started. */
+function verified(recipe: Recipe) {
+  readPreset(recipe.preset);
+  readInk(recipe.ink);
+  readView(recipe.view);
+  return recipe;
+}
+
+/** The values to sweep over: a list, or six steps from one number to another. */
+function valuesOf(path: string, range: string) {
+  if (!range.includes('..')) return range.split(',').map(parsed);
+  const [from, to] = range.split('..').map(number);
+  const steps = Array.from({ length: 6 }, (_, i) => from + ((to - from) * i) / 5);
+  return [...new Set(steps.map((x) => (whole.has(path.split('.').at(-1)!) ? Math.round(x) : Number(x.toFixed(4)))))];
+}
+
+const number = (text: string) => (text.trim() && Number.isFinite(Number(text)) ? Number(text) : fail(`Expected a number, not ${text || 'nothing'}`));
 
 // ---- Drawing ------------------------------------------------------------------------------------------------------
 
@@ -244,7 +245,7 @@ async function montage(items: { caption: string; recipe: Recipe }[], across: num
     page.evaluate(([items, across]) => {
       const { sheet, dpi } = window.orders.montage(items, across);
       return { url: sheet.toDataURL(), dpi, width: sheet.width, height: sheet.height };
-    }, [items, Number(options.columns ?? across)] as const),
+    }, [items, options.columns ? number(options.columns) : across] as const),
   );
   const file = save(stamp(decode(url), dpi), name);
   return print({ file, width, height, dpi }, () => `${file}  ${width} x ${height} at ${Math.round(dpi)} dpi`);
@@ -258,6 +259,36 @@ function save(png: Uint8Array, name: string) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, png);
   return file;
+}
+
+// ---- The command line ---------------------------------------------------------------------------------------------
+
+/** parseArgs takes whatever starts with a minus for an option, so negative numbers pass through it in disguise. */
+function readOptions(args: string[]) {
+  const MINUS = '\uE000';
+  const undisguised = <T>(x: T): T => JSON.parse(JSON.stringify(x).replaceAll(MINUS, '-'));
+  try {
+    const { values, positionals } = parseArgs({
+      args: args.map((arg) => arg.replace(/^-(?=[\d.])/, MINUS)),
+      allowPositionals: true,
+      options: {
+        set: { type: 'string', multiple: true, default: [] },
+        show: { type: 'string' },
+        at: { type: 'string' },
+        crop: { type: 'string' },
+        yaw: { type: 'string' },
+        tilt: { type: 'string' },
+        dpi: { type: 'string' },
+        columns: { type: 'string' },
+        out: { type: 'string', short: 'o' },
+        json: { type: 'boolean', default: false },
+      },
+    });
+    return { options: undisguised(values), positionals: undisguised(positionals) };
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exit(1);
+  }
 }
 
 // ---- Words --------------------------------------------------------------------------------------------------------
@@ -336,7 +367,8 @@ else {
 ${Object.entries(commands).map(([name, { use, help }]) => `  ${`${name} ${use}`.padEnd(46)}${help}`).join('\n')}\n
 A preset is a name in presets/, a JSON file, a picture made by \`shot\`, or random:<seed>.\n
   --set path=value   change a setting, as often as you like; \`settings\` lists the paths
-  --show view        ${SHOWS.join(', ')}
+  --show view        ${shows.join(', ')}
+                     (why: outlines black, edges blue, folds red, seams green, creases orange)
   --at part          look closely at one part, such as rings.1/leaf-03
   --crop x0,y0,x1,y1 look closely at an area, in neck radii: x from the axis, y from the foot of the bell
   --yaw, --tilt      turn the capital, or look from above, in degrees
