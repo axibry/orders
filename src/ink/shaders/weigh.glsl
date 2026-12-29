@@ -4,15 +4,16 @@ uniform float pixelsPerMm;
 uniform float weight, white, finest;
 out vec4 seed; // x, y = way to the line, z = half its width in pixels, w = kind
 
-// How far is the next line on one side, in mm? Only lines that run the same way count, not those that end here.
-float nextLine(ivec2 p, vec2 across) {
+// How far is the next line on one side, in mm? Only lines that run the same way count, not those that end here,
+// and only those of at least the same kind: a rib gives way to an outline, never the reverse.
+float nextLine(ivec2 p, vec2 across, float kind) {
   ivec2 beside = abs(across.x) > abs(across.y) ? ivec2(0, 1) : ivec2(1, 0); // or the walk could slip through a slanted line
   bool away = false;
   for (float k = 1.; k <= .7 * pixelsPerMm; k++) {
     ivec2 q = p + ivec2(round(k * across));
     vec4 there = texelFetch(tLines, onPlate(q), 0);
     if (there.z == 0.) there = texelFetch(tLines, onPlate(q + beside), 0);
-    bool hit = there.z > 0. && abs(dot(there.xy, across)) > .5 * length(there.xy);
+    bool hit = there.w >= kind && abs(dot(there.xy, across)) > .5 * length(there.xy);
     if (hit && away) return k / pixelsPerMm;
     if (!hit) away = true;
   }
@@ -43,7 +44,7 @@ void main() {
   width *= 1. + weight * (1.6 * smoothstep(-1., 1., dot(outward, vec2(.7071, -.7071))) - .5);
 
   // Two lines side by side thin to keep some white between them. Closer than that, together they make up one line.
-  float apart = min(nextLine(p, outward), nextLine(p, -outward));
+  float kind = floor(here.w), apart = min(nextLine(p, outward, kind), nextLine(p, -outward, kind));
   width = max(finest, min(width, max(apart - white, width - apart)));
-  seed = vec4(0., 0., .5 * width * pixelsPerMm, floor(here.w));
+  seed = vec4(0., 0., .5 * width * pixelsPerMm, kind);
 }

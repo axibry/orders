@@ -1,1 +1,19 @@
-{"title": "Palm", "bell": {"taper": 0, "flare": 0.1}, "rings": [{"count": 10, "share": 0.99, "base": 0.42, "widest": 0.84, "hollow": -0.03, "rib": 0.045, "turn": 100, "turnStart": 0.5, "tightness": 1.7, "rise": 0.965}]}
+{
+  "title": "Palm",
+  "note": "Eight broad fronds that lean out together at the top, with five bands and a small block, as on Egyptian columns.",
+  "bell": { "height": 2.1, "taper": 0.05, "flare": 0.2, "power": 3 },
+  "bead": { "size": 0.1, "count": 5 },
+  "rings": [
+    {
+      "count": 8, "offset": 0.5, "share": 0.98, "rise": 0.985, "reach": 1.5,
+      "base": 0.45, "widest": 0.8, "tip": 0.6, "hollow": -0.04, "arch": 0.35, "rib": 0.05, "turnStart": 0.75, "turn": 140
+    }
+  ],
+  "abacus": {
+    "plan": "square",
+    "half": 0.92,
+    "moldings": [
+      { "type": "flat", "h": 0.34 }
+    ]
+  }
+}

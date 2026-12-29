@@ -1,1 +1,20 @@
-{"title": "32 flutes", "bell": {"taper": 0.02, "flare": 0.24, "power": 3}, "rings": [{"count": 32, "hollow": 0.045, "turnStart": 0.82, "turn": 120, "rise": 0.95}]}
+{
+  "title": "Flutes",
+  "note": "One ring of hollow leaves so close that they read as flutes.",
+  "bell": { "height": 1.6, "taper": 0.02, "flare": 0.3, "power": 3 },
+  "bead": { "size": 0.12 },
+  "rings": [
+    {
+      "count": 28, "rise": 0.96, "reach": 1.1,
+      "base": 1, "tip": 0.85, "hollow": 0.05, "turnStart": 0.84, "turn": 130
+    }
+  ],
+  "abacus": {
+    "plan": "square",
+    "half": 1.4,
+    "moldings": [
+      { "type": "flat", "h": 0.2 },
+      { "type": "flat", "h": 0.05, "from": 0.05 }
+    ]
+  }
+}

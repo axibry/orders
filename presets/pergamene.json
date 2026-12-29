@@ -1,9 +1,24 @@
 {
   "title": "Pergamene",
-  "bell": { "height": 1.75, "flare": 0.16 },
+  "note": "Tall hollow leaves with curled tips, and smaller leaves showing between them. The first target in the roadmap.",
+  "bell": { "height": 1.8, "taper": 0.06, "flare": 0.2 },
   "rings": [
-    { "count": 22, "offset": 0.5, "share": 0.62, "rise": 0.985, "rib": 0.02, "turnStart": 0.86, "turn": 150, "base": 0.7, "widest": 0.5, "tip": 0.3 },
-    { "count": 22, "share": 0.95, "hollow": 0.06, "turnStart": 0.8, "turn": 150 }
+    {
+      "count": 22, "offset": 0.5, "share": 0.7, "rise": 0.98, "reach": 1.2,
+      "base": 0.7, "widest": 0.6, "tip": 0.5, "hollow": 0.03, "turnStart": 0.84, "turn": 170
+    },
+    {
+      "count": 22, "share": 0.98, "rise": 0.86, "reach": 1.3,
+      "tip": 0.8, "hollow": 0.07, "arch": 0.4, "turnStart": 0.76, "turn": 200
+    }
   ],
-  "abacus": "square"
+  "abacus": {
+    "plan": "square",
+    "half": 1.36,
+    "moldings": [
+      { "type": "flat", "h": 0.15 },
+      { "type": "ovolo", "h": 0.11, "from": 0, "to": 0.08 },
+      { "type": "flat", "h": 0.04, "from": 0.09 }
+    ]
+  }
 }

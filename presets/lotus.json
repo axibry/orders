@@ -1,1 +1,27 @@
-{"title": "Lotus", "bell": {"taper": 0.18, "flare": 0.12, "power": 2}, "rings": [{"count": 12, "offset": 0.5, "base": 0.75, "widest": 0.4, "tip": 0, "hollow": -0.05, "turn": 35, "turnStart": 0.7, "rise": 0.97, "rib": 0.02}, {"count": 12, "base": 0.8, "widest": 0.35, "tip": 0, "turn": 40, "turnStart": 0.6, "rise": 0.72, "rib": 0.02}]}
+{
+  "title": "Lotus",
+  "note": "Three rings of pointed leaves on a wide bell, with five bands and a small block, as on Egyptian columns.",
+  "bell": { "height": 2, "taper": 0.05, "flare": 0.55, "power": 3 },
+  "bead": { "size": 0.1, "count": 5 },
+  "rings": [
+    {
+      "count": 16, "offset": 0.5, "rise": 0.98,
+      "base": 0.8, "widest": 0.5, "tip": 0.05, "hollow": -0.03, "rib": 0.015, "turnStart": 0.8, "turn": 80
+    },
+    {
+      "count": 16, "rise": 0.7,
+      "base": 0.85, "widest": 0.42, "tip": 0.05, "hollow": -0.03, "rib": 0.015, "turnStart": 0.75, "turn": 60
+    },
+    {
+      "count": 16, "offset": 0.5, "rise": 0.42,
+      "base": 0.9, "widest": 0.35, "tip": 0.05, "hollow": -0.03, "rib": 0.015, "turnStart": 0.7, "turn": 50
+    }
+  ],
+  "abacus": {
+    "plan": "square",
+    "half": 0.92,
+    "moldings": [
+      { "type": "flat", "h": 0.34 }
+    ]
+  }
+}

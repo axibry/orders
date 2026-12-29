@@ -1,1 +1,24 @@
-{"title": "Two tiers", "rings": [{"count": 8, "offset": 0.5, "hollow": -0.02, "base": 0.8, "widest": 0.6, "turn": 155, "turnStart": 0.74, "rise": 0.95, "rib": 0.02}, {"count": 8, "widest": 0.45, "tip": 0.74, "turn": 150, "turnStart": 0.62, "rise": 0.55}]}
+{
+  "title": "Two tiers",
+  "note": "The Corinthian arrangement with plain leaves: eight behind, eight in front, no volutes yet.",
+  "bell": { "height": 2.05, "taper": 0.06, "flare": 0.2 },
+  "rings": [
+    {
+      "count": 8, "offset": 0.5, "rise": 0.95, "reach": 1.45,
+      "base": 0.8, "widest": 0.6, "hollow": -0.02, "rib": 0.025, "turnStart": 0.7, "turn": 185, "tightness": 1.3
+    },
+    {
+      "count": 8, "rise": 0.52, "reach": 1.35,
+      "widest": 0.5, "tip": 0.72, "hollow": -0.02, "rib": 0.025, "turnStart": 0.6, "turn": 185, "tightness": 1.3
+    }
+  ],
+  "abacus": {
+    "plan": "square",
+    "half": 1.36,
+    "moldings": [
+      { "type": "cavetto", "h": 0.13, "from": -0.06, "to": 0.04 },
+      { "type": "flat", "h": 0.03, "from": 0.05 },
+      { "type": "ovolo", "h": 0.09, "from": 0.05, "to": 0.12 }
+    ]
+  }
+}
