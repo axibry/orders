@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-The page opens on a contact sheet of every preset. Printed at 100%, it fills one A4 page at true size, with necks 36 mm wide.
+The page opens on a contact sheet of every preset. Printed at 100%, it fits on one A4 page at true size, with necks 36 mm wide.
 
 Choose a capital to change it with sliders. The address of the page holds your changes, so you can keep or send a link. Click the drawing to ask what is there and why it is inked. A saved picture remembers how it was made.
 
