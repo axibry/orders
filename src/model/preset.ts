@@ -47,7 +47,7 @@ export const moldingSettings = {
 } as const satisfies Table;
 
 export const abacusSettings = {
-  half: [1.36, 0.9, 2, 'half the width of the square'],
+  half: [1.36, 0.7, 2, 'half the width of the square'],
 } as const satisfies Table;
 
 export const moldingTypes = ['flat', 'ovolo', 'cavetto'] as const;

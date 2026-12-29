@@ -11,7 +11,7 @@
   ],
   "abacus": {
     "plan": "square",
-    "half": 0.92,
+    "half": 0.8,
     "moldings": [
       { "type": "flat", "h": 0.34 }
     ]

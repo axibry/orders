@@ -1,0 +1,57 @@
+# Changing the code
+
+The [README](README.md) says what this is and how to run it.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `presets/` | The capitals on the contact sheet. A file's name is the preset's name. |
+| `src/model/preset.ts` | The tables of settings. Defaults, validation, sliders, random presets and help all read them. |
+| `src/model/core.ts` | Neck, bead, bell and abacus. |
+| `src/model/assemble.ts` | Divides rings into slots and lays each ring on those behind it. |
+| `src/model/leaf.ts` | The one leaf function. |
+| `src/model/check.ts` | Measures the finished meshes. |
+| `src/ink/` | Turns solids into a drawing with WebGL 2. `shaders/` has one file for each pass; `draw` in `renderer.ts` shows their order. |
+| `src/app/` | The page. `api.ts` is also `window.orders`, which the tools call, so tools and page draw with the same code. |
+| `tools/orders.ts` | The command line. |
+
+## Look, don't guess
+
+| Question | Command, after `npm run orders --` |
+|---|---|
+| Is every preset sound? | `list` |
+| What did the solver change, and what is wrong? | `inspect pergamene` (numbers only, no browser) |
+| What does it look like, close up? | `shot pergamene --at rings.1/leaf-00`, or `--crop -1.1,0.9,0,1.9` |
+| What is this mark, and which setting made it? | `probe out/pergamene-ink.png 300,200` |
+| Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
+| What does this setting do? | `sweep pergamene rings.1.turn 60..260` |
+| What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
+| Does the leaf still fit everywhere? | `fuzz 300`, then use `random:<seed>` as a preset |
+
+- Every command takes `--set path=value`, and `--json` for output that is easy to read by program. It exits with 1 if something is broken.
+- Parts are named after the preset path that made them. `rings.1/leaf-03` comes from `rings.1`.
+- Pictures go to `out/`. A picture made by `shot` holds its recipe, so `probe` and `diff` work on it later.
+- Without a graphics card, a drawing takes two or three seconds.
+
+## Rules
+
+- In the model, 1 is the neck's radius, y is up from the foot of the bell, and azimuth 0 faces the viewer. Ink is in mm on paper.
+- `src/model/` stays free of three.js and the browser.
+- Parts overlap and are never fused. Lines are found where the part number changes. Where two parts touch, the one built later is in front, so the order of `parts` matters.
+- `check.ts` measures meshes and must not take the solver's word for anything. When it sampled leaves the way the solver does, it saw one broken preset where there were 15.
+- A new setting is one row in a table, with a default that leaves the existing presets as they are.
+- Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
+- Judge drawings at print size. A flaw that only shows at 1200 dpi is not worth much code.
+
+## Before you finish
+
+1. `npm test` takes about 20 seconds.
+2. `npm run orders -- fuzz 300` takes about a minute on four cores. Seven extreme presets are known to fail, because a leaf pokes through the ring in front: 50, 150, 154, 187, 215, 222 and 245. The list should not get longer.
+3. Look at `npm run orders -- sheet`.
+
+Playwright is pinned to the version whose browser comes with Claude Code's cloud sessions. Elsewhere, run `npx playwright install chromium` once.
+
+## Scope
+
+v0 is the plain leaf on a bell, and it ends with the contact sheet. Nested acanthus leaves (v0.5) wait until the sheet has been approved. Don't build ahead for later milestones.
