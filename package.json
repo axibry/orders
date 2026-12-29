@@ -1,0 +1,26 @@
+{
+  "name": "orders",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "orders": "node --disable-warning=ExperimentalWarning tools/orders.ts"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.188.0",
+    "playwright": "1.63.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

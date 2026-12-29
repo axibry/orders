@@ -1,0 +1,129 @@
+// The body of the capital: a neck, a bead and a bell turned on a lathe, with a square abacus on top.
+import { mix, type RZ } from './math.ts';
+import { merge, patch, type Mesh, type Point } from './mesh.ts';
+import type { Abacus, Bead, Bell, Molding } from './preset.ts';
+
+/** One smooth stretch of an outline, from the bottom up. Two stretches meet in a hard edge. */
+type Run = RZ[];
+
+const AROUND = 192;
+const { PI, sin, cos } = Math;
+
+const curve = (steps: number, f: (t: number) => RZ): Run => Array.from({ length: steps + 1 }, (_, k) => f(k / steps));
+
+/** Close an outline with flat lids, so that it becomes a solid. */
+const solid = (runs: Run[]): Run[] => {
+  const [first, last] = [runs[0][0], runs.at(-1)!.at(-1)!];
+  return [[[0, first[1]], first], ...runs, [last, [0, last[1]]]];
+};
+
+/** Spin an outline round the axis. */
+export const lathe = (runs: Run[]): Mesh =>
+  merge(
+    solid(runs).map((run, facet) =>
+      patch(AROUND, run.length - 1, (i, j) => {
+        const angle = ((i % AROUND) / AROUND) * 2 * PI;
+        return [run[j][0] * sin(angle), run[j][1], run[j][0] * cos(angle)];
+      }, { facet, wrap: true }),
+    ),
+  );
+
+/** Sweep an outline round a square, with mitred corners. */
+export const square = (runs: Run[]): Mesh =>
+  merge(
+    solid(runs).flatMap((run, k, all) =>
+      [0, 1, 2, 3].map((side) =>
+        patch(1, run.length - 1, (i, j): Point => {
+          const [half, y] = run[j];
+          const x = (i * 2 - 1) * half;
+          return [[x, y, half], [half, y, -x], [-x, y, -half], [-half, y, x]][side] as Point;
+        }, { facet: k === 0 || k === all.length - 1 ? k : 100 + k * 4 + side }),
+      ),
+    ),
+  );
+
+export type Solid = { name: string; source: string; mesh: Mesh };
+
+const NECK = 1;
+
+export interface Core {
+  solids: Solid[];
+  /** Radius of the bell at a height. */
+  bell: (y: number) => number;
+  /** The plane the capital sits on, and how wide the shaft is there. */
+  neck: { y: number; diameter: number };
+  /** The flat top that carries the beam. */
+  bearing: { y: number; half: number };
+  /** Widest point of the bead. Leaves must rise from behind it. */
+  collar: RZ;
+  /** Furthest edge of the abacus. */
+  cornice: RZ;
+  /** Underside of the abacus. */
+  soffit: { y: number; half: number };
+}
+
+export function buildCore(bell: Bell, bead: Bead | null, abacus: Abacus): Core {
+  const solids: Solid[] = [];
+  const add = (name: string, source: string, mesh: Mesh) => solids.push({ name, source, mesh });
+
+  const radius = (y: number) => {
+    const t = Math.min(1, Math.max(0, y / bell.height));
+    return bell.neck + bell.taper * t + bell.flare * t ** bell.power;
+  };
+
+  // Heights count from the foot of the bell, so the bead and the neck lie below 0.
+  let y = 0;
+  let collar: RZ = [NECK, 0];
+  if (bead) {
+    const bulge = bead.size / 2;
+    for (let k = 0; k < bead.count; k++, y -= bead.size) {
+      const middle = y - bulge;
+      collar = k === 0 ? [NECK + 0.045 + bulge, middle] : collar;
+      add(bead.count > 1 ? `bead-${k + 1}` : 'bead', 'bead', lathe([
+        curve(20, (t) => [NECK + 0.045 + bulge * cos((t - 0.5) * PI), middle + bulge * sin((t - 0.5) * PI)]),
+      ]));
+    }
+    // A fillet, then a hollow that eases into the shaft.
+    const [fillet, hollow] = [0.05, 0.12];
+    const edge = NECK + 0.09;
+    add('neck', 'bead', lathe([
+      curve(14, (t) => [mix(edge, NECK, cos((t * PI) / 2)), y - fillet - hollow + hollow * sin((t * PI) / 2)]),
+      [[edge, y - fillet], [edge, y]],
+    ]));
+    y -= fillet + hollow;
+  } else {
+    add('neck', 'bell', lathe([[[NECK, -0.1], [NECK, 0]]]));
+    y = -0.1;
+  }
+  const neck = { y, diameter: NECK * 2 };
+
+  const foot = -Math.min(0.05, (bead?.size ?? 0.1) / 2);
+  add('bell', 'bell', lathe([curve(64, (t) => [radius(mix(foot, bell.height, t)), mix(foot, bell.height, t)])]));
+
+  let top = bell.height;
+  let cornice: RZ = [0, top];
+  abacus.moldings.forEach((molding, i) => {
+    const run = moldingRun(molding, abacus.half, top);
+    add(`abacus/${molding.type}-${i + 1}`, `abacus.moldings.${i}`, square([run]));
+    for (const point of run) if (point[0] > cornice[0]) cornice = point;
+    top += molding.h;
+  });
+  const last = abacus.moldings.at(-1)!;
+  return {
+    solids,
+    bell: radius,
+    neck,
+    bearing: { y: top, half: abacus.half + last.to },
+    collar,
+    cornice,
+    soffit: { y: bell.height, half: abacus.half + abacus.moldings[0].from },
+  };
+}
+
+/** The outline of one molding: straight, bulging out (ovolo) or hollowed in (cavetto). */
+function moldingRun({ type, h, from, to }: Molding, half: number, y: number): Run {
+  const quarter = PI / 2;
+  if (type === 'ovolo') return curve(16, (t) => [half + mix(from, to, sin(t * quarter)), y + h * (1 - cos(t * quarter))]);
+  if (type === 'cavetto') return curve(16, (t) => [half + mix(to, from, cos(t * quarter)), y + h * sin(t * quarter)]);
+  return [[half + from, y], [half + to, y + h]];
+}

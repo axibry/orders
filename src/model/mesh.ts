@@ -1,0 +1,153 @@
+export type Point = [x: number, y: number, z: number];
+
+export interface Mesh {
+  positions: Float32Array;
+  normals: Float32Array;
+  /** For each vertex, which smooth face of the solid it is on. The ink draws a thin line where this changes. */
+  facets: Float32Array;
+  indices: Uint32Array;
+}
+
+/** A closed solid. Parts overlap and are never fused: the ink finds its lines where the id changes. */
+export interface Part {
+  id: number;
+  /** Shared by parts that read as one thing, such as a leaf and its midrib. */
+  group: number;
+  /** What it is, such as `rings.1/leaf-07`. */
+  name: string;
+  /** The preset path that made it, so a mark on the page leads back to a setting. */
+  source: string;
+  mesh: Mesh;
+}
+
+/**
+ * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
+ * Shading is smooth inside the patch and has a hard edge at its border. `wrap` joins the left border to the right one.
+ */
+export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { facet?: number; wrap?: boolean; flip?: boolean } = {}): Mesh {
+  const row = nu + 1;
+  const positions = new Float32Array(row * (nv + 1) * 3);
+  const normals = new Float32Array(positions.length);
+  const indices: number[] = [];
+  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) positions.set(f(i, j), k);
+
+  const triangle = (a: number, b: number, c: number) => {
+    const [p, q, r] = [3 * a, 3 * b, 3 * c];
+    const ux = positions[q] - positions[p], uy = positions[q + 1] - positions[p + 1], uz = positions[q + 2] - positions[p + 2];
+    const vx = positions[r] - positions[p], vy = positions[r + 1] - positions[p + 1], vz = positions[r + 2] - positions[p + 2];
+    const wx = positions[r] - positions[q], wy = positions[r + 1] - positions[q + 1], wz = positions[r + 2] - positions[q + 2];
+    // A leaf narrows to one point at its tip, so some triangles there have two corners in the same place.
+    if ((!ux && !uy && !uz) || (!vx && !vy && !vz) || (!wx && !wy && !wz)) return;
+    indices.push(a, b, c);
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const at of [p, q, r]) {
+      normals[at] += nx;
+      normals[at + 1] += ny;
+      normals[at + 2] += nz;
+    }
+  };
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
+      if (o.flip) triangle(a, c, b), triangle(b, c, d);
+      else triangle(a, b, c), triangle(b, d, c);
+    }
+  }
+  if (o.wrap) {
+    for (let j = 0; j <= nv; j++) {
+      const [left, right] = [3 * j * row, 3 * (j * row + nu)];
+      for (let q = 0; q < 3; q++) normals[left + q] = normals[right + q] = normals[left + q] + normals[right + q];
+    }
+  }
+  for (let k = 0; k < normals.length; k += 3) {
+    const length = Math.hypot(normals[k], normals[k + 1], normals[k + 2]) || 1;
+    for (let q = 0; q < 3; q++) normals[k + q] /= length;
+  }
+  return { positions, normals, facets: new Float32Array(positions.length / 3).fill(o.facet ?? 0), indices: Uint32Array.from(indices) };
+}
+
+export function merge(meshes: Mesh[]): Mesh {
+  const total = (pick: (m: Mesh) => ArrayLike<number>) => meshes.reduce((n, m) => n + pick(m).length, 0);
+  const out: Mesh = {
+    positions: new Float32Array(total((m) => m.positions)),
+    normals: new Float32Array(total((m) => m.normals)),
+    facets: new Float32Array(total((m) => m.facets)),
+    indices: new Uint32Array(total((m) => m.indices)),
+  };
+  let vertex = 0;
+  let index = 0;
+  for (const m of meshes) {
+    out.positions.set(m.positions, vertex * 3);
+    out.normals.set(m.normals, vertex * 3);
+    out.facets.set(m.facets, vertex);
+    for (const i of m.indices) out.indices[index++] = i + vertex;
+    vertex += m.facets.length;
+  }
+  return out;
+}
+
+/** Turn a mesh about the upright axis. Facets and indices are shared with the original. */
+export function turned(mesh: Mesh, angle: number): Mesh {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const spin = (from: Float32Array) => {
+    const to = new Float32Array(from.length);
+    for (let k = 0; k < from.length; k += 3) {
+      to[k] = from[k] * c + from[k + 2] * s;
+      to[k + 1] = from[k + 1];
+      to[k + 2] = from[k + 2] * c - from[k] * s;
+    }
+    return to;
+  };
+  return { ...mesh, positions: spin(mesh.positions), normals: spin(mesh.normals) };
+}
+
+/** Is the mesh one watertight solid, facing outward? Vertices that share a position count as one. */
+export function inspectMesh({ positions, normals, indices }: Mesh) {
+  const weld = welded(positions);
+  let badVertices = 0;
+  for (let k = 0; k < positions.length; k += 3) {
+    const sum = positions[k] + positions[k + 1] + positions[k + 2] + normals[k] + normals[k + 1] + normals[k + 2];
+    if (!Number.isFinite(sum)) badVertices++;
+  }
+  // Every edge has to be walked once in each direction, by the two triangles that share it.
+  const edges = new Map<number, number>();
+  let volume = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      const [from, to] = [weld[p], weld[q]];
+      if (from === to) continue; // a sliver whose ends round to the same point leaves no hole
+      const key = Math.min(from, to) * weld.length + Math.max(from, to);
+      const count = (edges.get(key) ?? 0) + (from < to ? 1 : -1);
+      if (count) edges.set(key, count);
+      else edges.delete(key);
+    }
+    const [ax, ay, az] = [positions[3 * a], positions[3 * a + 1], positions[3 * a + 2]];
+    const [bx, by, bz] = [positions[3 * b], positions[3 * b + 1], positions[3 * b + 2]];
+    const [cx, cy, cz] = [positions[3 * c], positions[3 * c + 1], positions[3 * c + 2]];
+    volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6;
+  }
+  return { openEdges: edges.size, badVertices, volume };
+}
+
+/** For each vertex, the first vertex at exactly the same position. */
+function welded(positions: Float32Array) {
+  const count = positions.length / 3;
+  const bits = new Int32Array(positions.map((x) => x + 0).buffer); // adding 0 turns -0 into 0
+  const size = 2 ** Math.ceil(Math.log2(count * 2 + 1));
+  const table = new Int32Array(size).fill(-1);
+  const weld = new Uint32Array(count);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = [bits[3 * i], bits[3 * i + 1], bits[3 * i + 2]];
+    let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
+    for (slot = (slot ^ (slot >>> 15)) & (size - 1); ; slot = (slot + 1) & (size - 1)) {
+      const j = table[slot];
+      if (j < 0) table[slot] = i;
+      if (j < 0 || (bits[3 * j] === x && bits[3 * j + 1] === y && bits[3 * j + 2] === z)) {
+        weld[i] = j < 0 ? i : j;
+        break;
+      }
+    }
+  }
+  return weld;
+}
