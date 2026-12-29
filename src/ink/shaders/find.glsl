@@ -2,7 +2,7 @@
 // Of two neighbours, the nearer one gets the line, because the line is its outline.
 uniform float unitsPerPixel, pixelsPerMm;
 uniform int coreGroups;
-uniform float outline, edge, seam, finest; // line widths in mm
+uniform float outline, edge, lobe, seam, finest; // line widths in mm
 layout(location = 0) out vec4 line;        // x, y = which way is out; z = 1; w = kind + width
 
 // The place a little way into the group that p belongs to. Right at an edge, depth depends on how the pixels fall.
@@ -53,8 +53,9 @@ void main() {
       // On one smooth surface, depth changes about as fast as the surface slopes. Where it changes much faster,
       // the thing folds over itself.
       float jump = abs(behind) - 2. * unitsPerPixel * max(slope(p - step, step), slope(p + step, step));
-      if (jump > .01) found = behind > 0. ? FOLD : 0;
-      else if (there.w != here.w) found = first ? SEAM : 0;
+      if (there.w != here.w && partOf(there).x != partOf(here).x) found = (jump > .003 ? behind > 0. : first) ? LOBE : 0;
+      else if (jump > .01) found = behind > 0. ? FOLD : 0;
+      else if (there.w != here.w) found = first && (facing.w <= float(coreGroups) || abs(jump) > .003 || dot(facing.xyz, facing2.xyz) < .95) ? SEAM : 0;
       else if (first && jump < .003 && isCrease(p, step)) found = CREASE;
     }
     if (found == 0) continue;
@@ -65,6 +66,6 @@ void main() {
   if (kind == 0) return;
 
   // A fold starts out as fine as can be, because it fades into the surface.
-  float width = kind == OUTLINE ? outline : kind >= FOLD ? mix(kind == FOLD ? finest : seam, edge, smoothstep(0., .3, gap)) : seam;
+  float width = kind == OUTLINE ? outline : kind >= LOBE ? mix(kind == FOLD ? finest : lobe, edge, smoothstep(0., .3, gap)) : seam;
   line = vec4(outward, 1., float(kind) + clamp(width, finest, .99));
 }

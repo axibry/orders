@@ -19,7 +19,7 @@ import findTone from './shaders/tone.glsl?raw';
 import weighLines from './shaders/weigh.glsl?raw';
 
 /** Kinds of line, as numbered in common.glsl. */
-export const lineKinds = ['none', 'crease', 'seam', 'fold', 'edge', 'outline'] as const;
+export const lineKinds = ['none', 'crease', 'seam', 'lobe', 'fold', 'edge', 'outline'] as const;
 
 /** What is at one point of the drawing. */
 export interface Probe {
@@ -35,7 +35,6 @@ export interface Probe {
 
 const PLATE_DPI = 900; // at least, and at least twice the page
 const MARGIN = 2.5; // mm
-const TO_LIGHT = new THREE.Vector3(-1, 1, 1).normalize(); // over the viewer's left shoulder: a cube's diagonal
 const INK = new THREE.Vector3(0.1, 0.085, 0.075);
 
 type Uniforms = Record<string, unknown>;
@@ -86,6 +85,7 @@ export function createInk() {
   };
 
   const mesh = new THREE.Mesh(new THREE.BufferGeometry());
+  let parts = new THREE.DataTexture();
   mesh.frustumCulled = false;
   const viewer = new THREE.OrthographicCamera();
   const light = new THREE.OrthographicCamera();
@@ -96,6 +96,8 @@ export function createInk() {
     if (drawn?.capital !== capital) {
       mesh.geometry.dispose();
       mesh.geometry = oneGeometry(capital.parts);
+      parts.dispose();
+      parts = tableOf(capital.parts);
     }
     // Seen straight on, the viewer's x and y are the capital's own, and z counts from the axis toward the viewer.
     viewer.rotation.set(THREE.MathUtils.degToRad(-view.tilt), THREE.MathUtils.degToRad(-view.yaw), 0, 'YXZ');
@@ -120,6 +122,8 @@ export function createInk() {
     const frame = { x0, y0, x1: x0 + size[0] * unitsPerPixel, y1: y0 + size[1] * unitsPerPixel };
     for (const each of [seen, found, seeds, spare, tone, plate]) each.setSize(...size);
 
+    // The light stays with the viewer. It comes over the left shoulder.
+    const toLight = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - settings.lightHeight), THREE.MathUtils.degToRad(-settings.lightSide));
     const reach = bounds.getSize(new THREE.Vector3()).length() / 2 + 0.1;
     Object.assign(viewer, { left: frame.x0, right: frame.x1, bottom: frame.y0, top: frame.y1, near: -10, far: 10 });
     viewer.updateProjectionMatrix();
@@ -127,7 +131,7 @@ export function createInk() {
     light.updateProjectionMatrix();
     bounds.getCenter(light.position);
     light.position.applyMatrix4(viewer.matrixWorld);
-    light.lookAt(light.position.clone().sub(TO_LIGHT.clone().transformDirection(viewer.matrixWorld)));
+    light.lookAt(light.position.clone().sub(toLight.clone().transformDirection(viewer.matrixWorld)));
     light.updateMatrixWorld();
 
     set({
@@ -138,7 +142,7 @@ export function createInk() {
       origin: new THREE.Vector2(frame.x0, frame.y0),
       far: reach,
       coreGroups: capital.core.solids.length,
-      toLight: TO_LIGHT,
+      toLight,
       toLightView: light.matrixWorldInverse.clone().multiply(viewer.matrixWorld),
       lightProjection: light.projectionMatrix,
       show: shows.indexOf(view.show),
@@ -147,6 +151,7 @@ export function createInk() {
       ink: INK,
       tPlace: seen.textures[0],
       tFace: seen.textures[1],
+      tParts: parts,
       tShadow: fromLight.texture,
       tLines: found.texture,
       tTone: tone.texture,
@@ -165,7 +170,8 @@ export function createInk() {
     capitalTo(passes.shadow, fromLight, light);
     passes.find(found);
     passes.weigh(seeds);
-    const widest = 0.5 * Math.max(settings.outline, settings.edge) * (1 + 1.1 * settings.weight) / (unitsPerPixel * mmPerUnit) + 2;
+    // Shading lines look for contours as far away as they are wide themselves, and leave some white.
+    const widest = (0.5 * Math.max(settings.outline, settings.edge) * (1 + 1.1 * settings.weight) + settings.white + settings.pitch) / (unitsPerPixel * mmPerUnit) + 2;
     for (let stride = 2 ** Math.floor(Math.log2(widest)); stride >= 1; stride /= 2) {
       set({ tSeeds: seeds.texture, stride });
       passes.spread(spare);
@@ -195,7 +201,8 @@ export function createInk() {
     const partAt = (px: number, py: number) => capital.parts[read(seen, px, py)[3] - 1] as Part | undefined;
 
     const [px, py] = [Math.floor((x + 0.5) * plateScale), Math.floor((page.height - y - 0.5) * plateScale)];
-    const [vx, vy, vz] = read(seen, px, py);
+    const [, , vz] = read(seen, px, py);
+    const [vx, vy] = [drawn.frame.x0 + (px + 0.5) * (uniforms.unitsPerPixel.value as number), drawn.frame.y0 + (py + 0.5) * (uniforms.unitsPerPixel.value as number)];
     const [nx, ny, nz] = read(seen, px, py, 1);
     const [dark, inShadow, recess] = read(tone, px, py);
     const [dx, dy, half, kind] = read(seeds, px, py);
@@ -222,11 +229,13 @@ function oneGeometry(parts: Part[]) {
   const normal = new Float32Array(vertices * 3);
   const part = new Float32Array(vertices);
   const group = new Float32Array(vertices);
+  const ruling = new Float32Array(vertices * 2);
   const index = new Uint32Array(parts.reduce((n, { mesh }) => n + mesh.indices.length, 0));
   let [v, k] = [0, 0];
   for (const { id, group: own, mesh } of parts) {
     position.set(mesh.positions, v * 3);
     normal.set(mesh.normals, v * 3);
+    ruling.set(mesh.rulings, v * 2);
     for (const i of mesh.indices) index[k++] = i + v;
     const end = v + mesh.positions.length / 3;
     part.fill(id, v, end);
@@ -238,8 +247,19 @@ function oneGeometry(parts: Part[]) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   geometry.setAttribute('part', new THREE.BufferAttribute(part, 1));
   geometry.setAttribute('group', new THREE.BufferAttribute(group, 1));
+  geometry.setAttribute('ruling', new THREE.BufferAttribute(ruling, 2));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   return geometry;
+}
+
+/** What the shaders need to know about each part, by number. */
+function tableOf(parts: Part[]) {
+  const width = 512;
+  const table = new Float32Array(width * Math.ceil(parts.length / width) * 4);
+  for (const { id, lobe, black } of parts) table.set([lobe, black ? 1 : 0], (id - 1) * 4);
+  const texture = new THREE.DataTexture(table, width, table.length / width / 4, THREE.RGBAFormat, THREE.FloatType);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** The box around some parts, along the viewer's own axes. */

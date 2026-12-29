@@ -4,8 +4,9 @@ uniform mat4 toLightView;
 uniform mat4 lightProjection;
 uniform float far;
 uniform vec3 toLight;
+uniform vec2 origin;
 uniform float unitsPerPixel;
-uniform float shade, halftone, recess;
+uniform float lit, halftone, shade, recess;
 out vec4 tone;
 
 float inShadow(vec3 point, vec3 normal) {
@@ -19,13 +20,13 @@ float inShadow(vec3 point, vec3 normal) {
   return covered / 9.;
 }
 
-float depthBetween(ivec2 p, vec3 point) {
+float depthBetween(ivec2 p, float near) {
   float nearer = 0.;
   for (int k = 0; k < 24; k++) {
     float angle = float(k) * 2.39996; // golden angle: spreads the samples evenly
     float radius = .16 * sqrt((float(k) + .5) / 24.);
     vec4 there = place(p + ivec2(round(radius / unitsPerPixel * vec2(cos(angle), sin(angle)))));
-    if (there.w > 0.) nearer += smoothstep(.03, .1, there.z - point.z);
+    if (there.w > 0.) nearer += smoothstep(.03, .1, there.z - near);
   }
   return smoothstep(.35, .85, nearer / 24.);
 }
@@ -37,10 +38,11 @@ void main() {
   if (here.w == 0.) return;
   vec3 normal = face(p).xyz;
   float light = dot(normal, toLight);
-  float dark = max(inShadow(here.xyz, normal), smoothstep(.06, -.02, light));
+  vec3 point = vec3(origin + gl_FragCoord.xy * unitsPerPixel, here.z);
+  float dark = max(inShadow(point, normal), smoothstep(.06, -.02, light));
 
-  // Surfaces in shadow get darker the further they turn from the light, which keeps their shape readable.
-  float deep = depthBetween(p, here.xyz);
-  float shaded = shade * mix(.8, 1.4, smoothstep(.3, -.7, light)) + recess * deep;
-  tone = vec4(mix(halftone * smoothstep(.6, 0., light), shaded, dark), dark, deep, 1.);
+  // Shadow is darkest where it begins. Beyond that, light thrown back from behind keeps the shape of things readable.
+  float deep = depthBetween(p, here.z);
+  float shaded = shade * (1. - .3 * smoothstep(-.1, -.9, light)) + recess * deep;
+  tone = vec4(mix(mix(lit, halftone, pow(1. - max(light, 0.), 2.5)), shaded, dark), dark, deep, 1.);
 }

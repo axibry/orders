@@ -5,16 +5,20 @@ import { Mistake, readNumber, readNumbers, type Raw, type Table, type Values } f
 
 export const inkSettings = {
   neck: [36, 10, 200, 'diameter of the neck on paper, which sets the size of the drawing'],
-  outline: [0.3, 0.05, 1, 'line where the capital meets the paper'],
-  edge: [0.24, 0.05, 1, 'line where one thing stands in front of another; thinner as the gap closes'],
-  seam: [0.1, 0.03, 0.5, 'line along ribs, joints and creases'],
+  outline: [0.22, 0.05, 1, 'line where the capital meets the paper'],
+  edge: [0.18, 0.05, 1, 'line where one thing stands in front of another; thinner as the gap closes'],
+  lobe: [0.1, 0.03, 0.5, 'line between two lobes of a leaf'],
+  seam: [0.07, 0.03, 0.5, 'line along ribs, joints and creases, and between the leaflets of a lobe'],
   weight: [0.5, 0, 1, 'how much heavier lines get toward the lower right, away from the light'],
   white: [0.12, 0, 0.5, 'gap kept between lines that run side by side; they thin to make room for it'],
-  finest: [0.07, 0.02, 0.3, 'thinnest line that still prints'],
-  pitch: [0.42, 0.2, 2, 'distance between hatch lines'],
-  shade: [0.5, 0, 1, 'share of the paper that hatching covers in shadow'],
-  halftone: [0.26, 0, 1, 'the same where light grazes a surface; fades out as it faces the light'],
-  recess: [0.35, 0, 1, 'extra darkness deep between things'],
+  finest: [0.04, 0.02, 0.3, 'thinnest line that still prints'],
+  pitch: [0.42, 0.2, 2, 'distance between shading lines'],
+  lightSide: [50, -90, 90, 'how far to the left of the viewer the light comes from, in degrees'],
+  lightHeight: [35, 0, 90, 'how high the light stands, in degrees'],
+  lit: [0.04, 0, 1, 'share of the paper that shading covers where the light falls straight on a surface'],
+  halftone: [0.72, 0, 1, 'the same where the light only grazes a surface'],
+  shade: [0.82, 0, 1, 'the same in shadow'],
+  recess: [0.25, 0, 1, 'extra darkness deep between things'],
 } as const satisfies Table;
 
 export type InkSettings = Values<typeof inkSettings>;
@@ -27,7 +31,7 @@ export function readInk(raw: Raw = {}): InkSettings {
 }
 
 /** What to show. The order matters: the shader knows them by number. */
-export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'groups', 'normals', 'depth', 'why'] as const;
+export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why'] as const;
 
 export const viewSettings = {
   yaw: [0, -180, 180, 'turns the capital, in degrees; the light stays with the viewer'],

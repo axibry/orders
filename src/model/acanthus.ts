@@ -2,10 +2,10 @@
 // would have, then bent into place by the plain leaf's own curve.
 //
 // Every leaflet starts at the foot, runs up beside the stem and turns out to its tip. Where two lobes part there is an
-// eye, a hole as if made with a drill, and from each eye a pipe runs down to the foot. The proportions are those of a leaf
-// from the Tower of the Winds: fig. 151 in James Ward, The Principles of Ornament.
+// eye, a gap that closes again above, and out of each eye a pipe runs down to the foot. The proportions are those of the
+// capitals of the Tower of the Winds: James Stuart and Nicholas Revett, The Antiquities of Athens, vol. 1, ch. 3, pl. 7.
 import type { Solid } from './core.ts';
-import { clamp, levelOff, mix, smooth } from './math.ts';
+import { clamp, levelOff, mix, smooth, whereReaches } from './math.ts';
 import { merge, patch, type Mesh, type Point } from './mesh.ts';
 import { narrowing, RELIEF, type LeafShape } from './shape.ts';
 
@@ -16,19 +16,24 @@ type Flat = [x: number, y: number];
 type Fan = (q: number, t: number) => Flat;
 
 /** One piece of the leaf, from its lower end (t = 0) to its upper one (t = 1), and from its left edge (a = -1) to its right one (1). */
-interface Strip {
+interface Piece {
   name: string;
-  /** Which lobe it belongs to. 0 is the top one. */
-  lobe: number;
   /** The values of t at which the mesh has a row. */
   rows: number[];
   at(a: number, t: number): Flat;
   /** Height above the face of the leaf. */
   relief(a: number, t: number): number;
-  /** Lies on top like a rib. All other strips go right through the leaf. */
+  /** How far along its free end you are: 0 up to where a leaflet parts from the next, 1 at its tip. */
+  free?(t: number): number;
+  /** Lies on the leaf, like a rib. */
   laid?: boolean;
   /** Drawn solid black, like the bottom of a deep hole. */
   black?: boolean;
+}
+
+/** A piece and the lobe it belongs to. Lobe 0 is the top one. */
+export interface Strip extends Piece {
+  lobe: number;
 }
 
 const ACROSS = 8; // cells across a strip
@@ -36,46 +41,81 @@ const { PI, abs, cos, exp, floor, hypot, max, min, sign, sin, sqrt } = Math;
 const degrees = PI / 180;
 
 /** The solids of a nested leaf, as if it faced the viewer. */
-export const acanthus = (shape: LeafShape): Solid[] => layout(shape).map((strip) => ({ name: `/${strip.name}`, source: '', lobe: strip.lobe, black: strip.black, mesh: solidOf(shape, strip) }));
+export function acanthus(shape: LeafShape): Solid[] {
+  const strips = layout(shape);
+  const solids = strips.map((strip) => ({ name: `/${strip.name}`, source: '', lobe: strip.lobe, black: strip.black, mesh: solidOf(shape, strip) }));
+  // Rule the leaflets of a lobe as if they were one surface, or each would have to find room for a line of its own.
+  for (const lobe of new Set(strips.map((strip) => strip.lobe))) {
+    const own = strips.flatMap((strip, i) => (strip.lobe === lobe && !strip.laid ? [{ x: strip.at(0, 0)[0], rulings: solids[i].mesh.rulings }] : [])).sort((a, b) => a.x - b.x);
+    const widths = own.map(({ rulings }) => rulings[2 * ACROSS] - rulings[0]);
+    let left = -widths.reduce((sum, width) => sum + width, 0) / 2;
+    own.forEach(({ rulings }, j) => {
+      const move = left - rulings[0];
+      for (let k = 0; k < rulings.length; k += 2) rulings[k] += move;
+      left += widths[j];
+    });
+  }
+  return solids;
+}
 
 /** The face of a nested leaf without its edges, for checks. */
-export const faceOf = (shape: LeafShape): Mesh => merge(layout(shape).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j, 1))));
+export const faceOf = (shape: LeafShape): Mesh =>
+  merge(layout(shape).filter(({ black }) => !black).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j, 1))));
 
 // ---- The flat leaf ----------------------------------------------------------------------------------------------
 
-/** An eye, and the line its pipe follows down to the foot. */
-interface Eye {
+/** The line down the middle of a pipe, from the foot up to its eye. */
+interface Pipe {
   x: number;
   y: number;
-  /** Where the middle of the pipe is at a height. */
-  pipe(h: number): number;
+  at(h: number): number;
+  /** The size of its eye. */
+  hole: { wide: number; high: number };
 }
 
-function layout({ slot, look, spine, row }: LeafShape): Strip[] {
+/** The gap where two lobes part. */
+interface Eye {
+  low: number;
+  high: number;
+  /** Where the middle of it is at a height. */
+  line(y: number): number;
+  /** How wide it is at a height. */
+  gap(y: number): number;
+}
+
+const SIDES = 0.82; // share of the leaf, up to where it turns over, that belongs to the side lobes
+const SHRINK = 0.9; // size of each side lobe next to the one below it
+const MAIN = 34 * degrees; // direction of the longest leaflet of a side lobe, up from level
+const SPREAD = 78 * degrees; // how far to either side the leaflets of the top lobe spread
+const FLOOR = -0.012; // how far the dark floor of an eye lies below the face
+
+/** The pieces of the leaf, laid out flat. Lobes further down lie over those further up. */
+export function layout({ slot, look, spine, row }: LeafShape): Strip[] {
   const { length } = spine;
   const wide = halfWidth(slot.halfAngle, spine, look.thick);
   const edge = (y: number) => wide * row(clamp(y / length)).width;
   // Heights count from where the leaf comes out from behind the bead to where it turns over.
   const [low, crest] = [max(0, -slot.foot), length * turnsOver(spine.lean)];
   const rise = crest - low;
-
-  const step = (0.885 * rise) / look.lobes; // from one eye to the next
-  const hole = { wide: min(0.085 * step, 0.07 * wide), high: 0.18 * step };
-  const eyes = Array.from({ length: look.lobes }, (_, i): Eye => {
-    const y = low + step * (i + 0.75);
-    const share = (y - low) / rise;
-    const [foot, x] = [edge(0) * mix(0.74, 0.28, share), edge(y) * mix(0.66, 0.3, share)];
-    // Between foot and eye the pipes draw in toward the stem, the upper ones most.
-    const waist = min(look.waist * wide * smooth(0, 0.55, share), 0.6 * min(foot, x));
-    return { x, y, pipe: (h) => mix(foot, x, h / y) - 4 * waist * (h / y) * (1 - h / y) };
-  });
-
   const small = min(1, wide / 0.3); // a narrow leaf has lower relief
   const overlap = RELIEF.overlap * small;
 
-  /** Cut a fan into leaflets. `web` is how far up they hang together, `turn` is -1 if the fan runs from right to left. */
-  const leaflets = (fan: Fan, count: number, turn: 1 | -1, web: number, lift: (q: number, t: number) => number, rows: number) =>
-    Array.from({ length: count }, (_, j): Omit<Strip, 'lobe'> => {
+  const sizes = Array.from({ length: look.lobes }, (_, i) => SHRINK ** i);
+  const total = sizes.reduce((sum, size) => sum + size);
+  const steps = sizes.map((size) => (SIDES * rise * size) / total);
+  const feet = steps.map((_, i) => low + steps.slice(0, i).reduce((sum, step) => sum + step, 0));
+  const pipes = steps.map((step, i): Pipe => {
+    const y = feet[i] + 0.5 * step;
+    const share = (y - low) / rise;
+    const [foot, x] = [edge(0) * mix(0.74, 0.28, share), edge(y) * mix(0.6, 0.27, share)];
+    // On the way up the pipes draw in toward the stem, the upper ones most.
+    const waist = min(look.waist * wide * smooth(0, 0.55, share), 0.6 * min(foot, x));
+    return { x, y, at: (h) => mix(foot, x, h / y) - 4 * waist * (h / y) * (1 - h / y), hole: { wide: min(0.1 * step, 0.09 * wide), high: 0.36 * step } };
+  });
+
+  /** Cut a fan into leaflets. Each hangs together with the next up to `web`. */
+  const leaflets = (fan: Fan, count: number, web: number, rows: number, lift: (q: number, t: number) => number = () => 0) =>
+    Array.from({ length: count }, (_, j): Piece => {
       const middle = (j + 0.5) / count;
       const half = (t: number) => (0.5 / count) * (t <= web ? 1 : narrowing((t - web) / (1 - web), look.leafletTip));
       // Leaflets are hollow, and meet in ridges. Both sides of a ridge take its height from the same place on the fan.
@@ -87,8 +127,9 @@ function layout({ slot, look, spine, row }: LeafShape): Strip[] {
       return {
         name: `leaflet-${j}`,
         rows: [...Array.from({ length: rows }, (_, k) => (web * k) / rows), ...Array.from({ length: 13 }, (_, k) => mix(web, 1, 1 - (1 - k / 12) ** 1.6))],
-        at: (a, t) => fan(middle + turn * a * half(t), t),
-        relief: (a, t) => lift(middle + turn * a * half(t), t) + (a ? ridge(middle + turn * sign(a) * half(t), t) * abs(a) ** groove : 0),
+        at: (a, t) => fan(middle + a * half(t), t),
+        relief: (a, t) => lift(middle + a * half(t), t) + (a ? ridge(middle + sign(a) * half(t), t) * abs(a) ** groove : 0),
+        free: (t) => clamp((t - web) / (1 - web)),
       };
     });
 
@@ -106,7 +147,7 @@ function layout({ slot, look, spine, row }: LeafShape): Strip[] {
       const [leave, arrive] = [(0.42 * reach) / hypot(slope, 1), (0.4 * reach) / hypot(...way)];
       return curve(from, [from[0] + leave * slope, from[1] + leave], [at[0] - arrive * way[0], at[1] - arrive * way[1]], at, (t - passes) / (1 - passes));
     };
-    return { fan, web: 1 - look.cut * (1 - passes) };
+    return { fan, passes, web: 1 - look.cut * (1 - passes) };
   };
 
   /** How long leaflets can be before they pass the outline of the leaf: a share of `most`, which says how long they would like to be. */
@@ -123,30 +164,32 @@ function layout({ slot, look, spine, row }: LeafShape): Strip[] {
       return from;
     });
 
-  // The top lobe goes on where the stem ends, and turns over.
-  const last = eyes.at(-1)!;
-  const centre = low + 0.93 * rise;
-  const aside = (q: number) => mix(-88, 88, q) * degrees;
-  const hanging = (q: number, share: number): Flat => [share * 0.74 * wide * sin(aside(q)), centre + share * (length - centre) * cos(aside(q))];
-  const drop = longest(() => 1, hanging);
+  // The top lobe goes on where the stem ends, and turns over. Its leaflets spread from a point on the front of the
+  // turned-over tip, so that all of them show from there.
+  const last = pipes.at(-1)!;
+  const centre = max(low + 0.93 * rise, length * min(0.88, turnsPast(spine.lean, 122 * degrees)));
+  const aside = (q: number) => mix(-SPREAD, SPREAD, q);
+  const hanging = (q: number, share: number): Flat => [share * 0.78 * wide * sin(aside(q)), centre + share * (length - centre) * cos(aside(q))];
+  const hangs = longest((q) => 1 - 0.3 * (2 * q - 1) ** 4, hanging);
   const top = flow(
-    (q, h) => (2 * q - 1) * last.pipe(h),
-    () => 0.92 * last.y,
-    (q) => ({ at: hanging(q, drop(q)), way: [sin(aside(q)), cos(aside(q))] }),
+    (q, h) => (2 * q - 1) * last.at(h),
+    (q) => last.y - 0.4 * steps.at(-1)! * (2 * q - 1) ** 2,
+    (q) => ({ at: hanging(q, hangs(q)), way: [sin(aside(q)), cos(aside(q))] }),
   );
 
-  // Side lobes fan out above the eye below them, and lie over the lobe above them.
+  // Side lobes fan out above the eye below them, and lie over the lobe above them. They are laid out for the right half.
+  // q runs from the highest leaflet, which bends round the eye and closes it with its tip, to the lowest.
   const side = (i: number) => {
-    const [eye, below] = [eyes[i], eyes[i - 1] as Eye | undefined];
-    const [tall, middle] = [0.78 * step, eye.y - 0.25 * step];
-    const from = eye.x + min(0.2 * step, 0.3 * (edge(eye.y) - eye.x));
+    const [pipe, below, step] = [pipes[i], pipes[i - 1] as Pipe | undefined, steps[i]];
+    const [tall, middle] = [0.7 * step, feet[i] + 0.5 * step];
+    const from = pipe.x + min(0.2 * step, 0.3 * (edge(pipe.y) - pipe.x));
     const broad = max(0.1 * wide, (edge(middle + tall * sin(MAIN)) - from) / cos(MAIN));
-    const angle = (q: number) => mix(-45, 118, q) * degrees;
+    const angle = (q: number) => mix(118, below ? -45 : -30, q) * degrees;
     const tip = (q: number, share: number): Flat => [from + broad * share * cos(angle(q)), soften(middle + tall * share * sin(angle(q)), low + 0.05 * step, low + 0.2 * step)];
     const long = longest((q) => (angle(q) < MAIN ? 1 - 0.18 * smooth(MAIN, -0.1, angle(q)) : 1 - 0.45 * ((angle(q) - MAIN) / 1.31) ** 2), tip);
     return flow(
-      (q, h) => mix(below ? below.pipe(h) : edge(h) * 0.97, eye.pipe(h), q),
-      (q) => mix(below ? 0.8 * below.y : 0.2 * eye.y, 0.8 * eye.y, q ** 2), // the highest leaflet stays with the pipe, almost to the eye
+      (q, h) => mix(pipe.at(h), below ? below.at(h) : mix(pipe.at(h), edge(h), 0.74), q),
+      (q) => mix(below ? below.y + 0.45 * below.hole.high : 0.05 * pipe.y, pipe.y, (1 - q) ** 2), // the lowest one follows the eye below for a while
       (q) => {
         // Leaflets point more upward than straight away from the middle of the fan.
         const points = angle(q) + 0.47 * max(0, 1 - angle(q) / 1.31) ** 1.6;
@@ -156,27 +199,96 @@ function layout({ slot, look, spine, row }: LeafShape): Strip[] {
   };
 
   const strips: Strip[] = [];
-  const add = (lobe: number, name: string, some: Omit<Strip, 'lobe'>[]) => strips.push(...some.map((strip) => ({ ...strip, lobe, name: `${name}/${strip.name}` })));
-  // An odd number, so that one leaflet hangs in the middle.
-  add(0, 'top', leaflets(top.fan, 2 * floor(look.leaflets / 2) + 3, 1, top.web, () => 0, 48));
-  if (look.rib) add(0, 'top', [stem(min(0.35 * wide, 0.9 * last.pipe(0)), 0.075 * wide, crest, look.rib)]);
+  const add = (lobe: number, name: string, pieces: Piece[]) => strips.push(...pieces.map((piece) => ({ ...piece, lobe, name: `${name}/${piece.name}` })));
+  // Each lobe is fitted to the edge of the one above it, with an eye between them.
+  let above = leaflets(top.fan, 2 * floor(look.leaflets / 2) + 5, mix(top.web, 1, 0.3), 48); // an odd number, so that one hangs in the middle
+  let eye = eyeAlong(above.at(-1)!, last);
+  add(0, 'top', above.map((piece, j) => (j === 0 ? mirrored(passing(mirrored(piece), eye)) : j === above.length - 1 ? passing(piece, eye) : piece)));
+  if (look.rib) add(0, 'top', [stem(min(0.35 * wide, 0.9 * last.at(0)), 0.075 * wide, crest, look.rib)]);
   for (let i = look.lobes - 1; i >= 0; i--) {
-    const { fan, web } = side(i);
-    for (const hand of [-1, 1] as const) {
-      const [lobe, name] = [1 + 2 * i + (hand > 0 ? 1 : 0), `${hand < 0 ? 'left' : 'right'}-${i}`];
-      const own: Fan = (q, t) => { const [x, y] = fan(q, t); return [hand * x, y]; };
-      add(lobe, name, leaflets(own, look.leaflets, -hand as 1 | -1, web, (q, t) => overlap * smooth(0.3, 1, q) * smooth(0.3, 0.75, t), 20));
-      add(lobe, name, pipe(eyes[i], hole, look.pipes, overlap, hand));
+    const { fan, passes, web } = side(i);
+    const inner = eye;
+    above = leaflets(fan, look.leaflets, web, 20, (q, t) => overlap * smooth(0.7, 0, q) * smooth(0.3, 0.75, t));
+    const own = [closing(above[0], passes, inner, 0.015 * small), ...above.slice(1)];
+    if (i) {
+      eye = eyeAlong(above.at(-1)!, pipes[i - 1]);
+      own.push(passing(own.pop()!, eye));
     }
+    const all = [...own, ...(look.pipes ? [pipeOf(pipes[i], inner, look.pipes, overlap)] : []), floorOf(inner)];
+    add(1 + 2 * i, `left-${i}`, all.map(mirrored));
+    add(2 + 2 * i, `right-${i}`, all);
   }
   return strips;
 }
 
-/** The direction of a lobe's longest leaflet. */
-const MAIN = 34 * degrees;
+/** Where a mesh that borders on an eye has its rows, from the eye's lower end to its upper one. */
+const EYE = [0, 0.01, 0.04, 0.09, 0.16, 0.25, 0.36, 0.5, 0.65, 0.8, 0.95, 1];
+
+/** Open an eye along the right edge of a leaflet, from the end of a pipe up: a slit, pointed at both ends. */
+const eyeAlong = (leaflet: Piece, { y, hole }: Pipe): Eye => ({
+  low: y,
+  high: y + hole.high,
+  line: upright((t) => leaflet.at(1, t)),
+  gap: (h) => { const u = clamp((h - y) / hole.high); return hole.wide * 3.6 * u ** 0.8 * (1 - u); },
+});
+
+/** Bend the right edge of a leaflet round an eye, with enough rows there to follow its shape. */
+const passing = (piece: Piece, { low, high, gap }: Eye): Piece => ({
+  ...piece,
+  rows: [...new Set([...piece.rows, ...EYE.map((u) => whereReaches(mix(low, high, u), 0, 1, (t) => piece.at(1, t)[1]))])].sort((s, t) => s - t),
+  at: (a, t) => { const [x, y] = piece.at(a, t); return [x - (gap(y) / 2) * ((1 + a) / 2), y]; },
+});
+
+/** The highest leaflet of a lobe bends round the eye above it, and closes it with its tip, which lies `lift` above the next leaflet. */
+function closing(piece: Piece, passes: number, { low, high, line, gap }: Eye, lift: number): Piece {
+  const top = mix(low, high, 1.3);
+  const tip: Flat = [line(top), top];
+  const [from, before] = [piece.at(1, passes), piece.at(1, passes * 0.98)];
+  const reach = hypot(tip[0] - from[0], tip[1] - from[1]);
+  const way: Flat = [from[0] - before[0], from[1] - before[1]];
+  const leave = (0.4 * reach) / hypot(...way);
+  const outer = (u: number) => curve(from, [from[0] + leave * way[0], from[1] + leave * way[1]], [tip[0] + 0.12 * reach, tip[1] - 0.4 * reach], tip, u);
+  const inner = (u: number): Flat => { const y = mix(low, top, u); return [line(y) + gap(y) / 2, y]; };
+  return {
+    ...piece,
+    rows: [...piece.rows.filter((t) => t < passes), ...[...EYE, 1.08, 1.16, 1.24, 1.3].map((u) => mix(passes, 1, u / 1.3))],
+    at: (a, t) => {
+      if (t < passes) return piece.at(a, t);
+      const u = (t - passes) / (1 - passes);
+      const [[x0, y0], [x1, y1]] = [inner(u), outer(u)];
+      return [mix(x0, x1, (1 + a) / 2), mix(y0, y1, (1 + a) / 2)];
+    },
+    relief: (a, t) => piece.relief(a, t) + lift * smooth(passes, mix(passes, 1, 0.4), t),
+  };
+}
+
+/** A pipe: a ridge that comes up out of the dark of its eye, as wide as the eye, and tapers down to the foot. It stands on `ground`. */
+function pipeOf({ x, y, at, hole }: Pipe, { line }: Eye, height: number, ground: number): Piece {
+  const end = y + 0.35 * hole.high; // it starts inside the eye, below the floor
+  return {
+    name: 'pipe',
+    laid: true,
+    rows: [...Array.from({ length: 24 }, (_, j) => (j / 24) * 0.88), ...Array.from({ length: 11 }, (_, j) => mix(0.88, 1, j / 10))],
+    at: (a, t) => { const h = t * end; return [(h < y ? at(h) : x + line(h) - line(y)) + a * 0.6 * hole.wide * mix(0.35, 1, t ** 3), h]; },
+    relief: (a, t) => {
+      const sunk = smooth(0, 0.35, (t * end - y) / hole.high + 0.25 * a * a);
+      return mix(ground * smooth(0.35, 0.9, t) + height * mix(0.5, 1, t) * sqrt(1 - a * a), 1.6 * FLOOR, sunk);
+    },
+  };
+}
+
+/** What shows through an eye: darkness, a little below the face of the leaf. It is wider than the gap, so that the lobes hide its edge. */
+const floorOf = ({ low, high, line, gap }: Eye): Piece => ({
+  name: 'eye',
+  laid: true,
+  black: true,
+  rows: Array.from({ length: 17 }, (_, j) => j / 16),
+  at: (a, t) => { const y = mix(low - 0.01, high, t); return [line(y) + a * (gap(y) / 2 + 0.01 * sqrt(1 - t ** 4)), y]; },
+  relief: () => FLOOR,
+});
 
 /** The stem, which widens toward the foot. */
-const stem = (foot: number, wide: number, crest: number, height: number): Omit<Strip, 'lobe'> => ({
+const stem = (foot: number, wide: number, crest: number, height: number): Piece => ({
   name: 'stem',
   laid: true,
   rows: Array.from({ length: 41 }, (_, j) => j / 40),
@@ -184,58 +296,42 @@ const stem = (foot: number, wide: number, crest: number, height: number): Omit<S
   relief: (a, t) => height * sqrt(1 - a * a) * sqrt(1 - t ** 10),
 });
 
-/** An eye, as a black drop, and the pipe that opens around it and tapers down to the foot. */
-function pipe(eye: Eye, hole: { wide: number; high: number }, height: number, ground: number, hand: 1 | -1): Omit<Strip, 'lobe'>[] {
-  const rim = 0.45 * hole.wide;
-  const [bottom, top] = [eye.y - hole.high - 2 * rim, eye.y + hole.high + 2 * rim];
-  const drop = (x: number) => 2.6 * sqrt(max(0, x)) * max(0, 1 - x); // round below, pointed above, widest at a third
-  // Above its lower end the eye goes on the way the pipe comes in.
-  const slope = (eye.pipe(bottom) - eye.pipe(bottom * 0.98)) / (bottom * 0.02);
-  const centre = (h: number) => (h < bottom ? eye.pipe(h) : eye.pipe(bottom) + slope * (h - bottom));
-  const half = (h: number) => {
-    const opened = (hole.wide + rim) * drop((h - bottom) / (top - bottom));
-    return h < mix(bottom, top, 1 / 3) ? max(opened, hole.wide * mix(0.3, 1, (h / bottom) ** 1.5)) : opened;
-  };
-  const relief = (off: number, h: number) => {
-    const a = clamp(off / max(half(h), 1e-6), -1, 1);
-    return ground * smooth(0.35, 0.9, h / eye.y) + height * min(1, half(h) / (hole.wide + rim)) ** 0.6 * sqrt(1 - a * a);
-  };
-  const strips: Omit<Strip, 'lobe'>[] = [];
-  if (height) {
-    strips.push({
-      name: 'pipe',
-      laid: true,
-      rows: [...Array.from({ length: 20 }, (_, j) => ((j / 20) * bottom) / top), ...Array.from({ length: 21 }, (_, j) => mix(bottom / top, 1, j / 20))],
-      at: (a, t) => [hand * centre(t * top) + a * half(t * top), t * top],
-      relief: (a, t) => relief(a * half(t * top), t * top),
-    });
-  }
-  const up = (t: number) => eye.y + hole.high * (2 * t - 1);
-  strips.push({
-    name: 'eye',
-    laid: true,
-    black: true,
-    rows: Array.from({ length: 17 }, (_, j) => (1 - cos((j / 16) * PI)) / 2),
-    at: (a, t) => [hand * centre(up(t)) + a * hole.wide * drop(t), up(t)],
-    relief: (a, t) => relief(a * hole.wide * drop(t), up(t)) + 0.002,
-  });
-  return strips;
-}
+/** The same piece on the other half of the leaf. */
+const mirrored = (piece: Piece): Piece => ({ ...piece, at: (a, t) => { const [x, y] = piece.at(-a, t); return [-x, y]; }, relief: (a, t) => piece.relief(-a, t) });
 
 /** Half the width of the slot where the leaf starts to lift, in neck radii. */
 const halfWidth = (halfAngle: number, { r, turnStart }: LeafShape['spine'], thick: number) => halfAngle * (r[Math.floor(turnStart * (r.length - 1))] + thick);
 
+/** Where along the leaf it turns past an angle, or 0 if it never does. */
+const turnsPast = (lean: Float64Array, angle: number) => max(0, lean.findIndex((at) => at >= angle)) / (lean.length - 1);
+
 /** Where along the leaf it turns over, or would if it turned further. */
-function turnsOver(lean: Float64Array) {
-  const level = lean.findIndex((angle) => angle >= PI / 2);
-  return level < 0 ? 0.85 : clamp(level / (lean.length - 1), 0.5, 0.85);
-}
+const turnsOver = (lean: Float64Array) => clamp(turnsPast(lean, PI / 2) || 0.85, 0.5, 0.85);
 
 /** A cubic Bezier curve. */
 function curve(a: Flat, b: Flat, c: Flat, d: Flat, t: number): Flat {
   const u = 1 - t;
   const [i, j, k, l] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
   return [i * a[0] + j * b[0] + k * c[0] + l * d[0], i * a[1] + j * b[1] + k * c[1] + l * d[1]];
+}
+
+/** How far out a line is at a height, up to its highest point. */
+function upright(line: (t: number) => Flat) {
+  const points = [line(0)];
+  for (let k = 1; k <= 160; k++) {
+    const point = line(k / 160);
+    if (point[1] > points.at(-1)![1]) points.push(point);
+  }
+  return (y: number) => {
+    let [from, to] = [0, points.length - 1];
+    while (to - from > 1) {
+      const middle = (from + to) >> 1;
+      if (points[middle][1] > y) to = middle;
+      else from = middle;
+    }
+    const [[x0, y0], [x1, y1]] = [points[from], points[to]];
+    return mix(x0, x1, clamp((y - y0) / (y1 - y0)));
+  };
 }
 
 /** A function of q from 0 to 1, worked out once at many points, for speed. */
@@ -261,7 +357,13 @@ function bent(shape: LeafShape, strip: Strip, i: number, j: number, side: 1 | -1
   const row = shape.row(clamp(y / spine.length));
   const share = x / halfWidth(slot.halfAngle, spine, look.thick);
   const relief = strip.relief(a, t);
-  const [r, h] = strip.laid ? shape.on(row, share, 1, side > 0 ? relief : -0.004) : shape.on(row, share, side, relief);
+  // A leaflet goes right through the leaf at first. Its free end is undercut, and thins toward the tip. Where the leaf has
+  // turned over, it thins from the other side, which leaves the crest at the height it was given.
+  const free = strip.free?.(t) ?? 0;
+  const [thinned, over] = [mix(0.5 * smooth(0, 0.5, free), 0.9, free ** 3) * row.sheet, smooth(0.6, 1.2, row.lean)];
+  const [r, h] = strip.laid
+    ? shape.on(row, share, 1, side > 0 ? relief : min(-0.004, relief - 0.01))
+    : shape.on(row, share, side, relief + (side > 0 ? -over : 1 - over) * thinned, max(row.free, smooth(0, 0.5, free)));
   const angle = share * row.fan;
   return [r * sin(angle), h, r * cos(angle)];
 }

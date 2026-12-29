@@ -3,6 +3,8 @@ export type Point = [x: number, y: number, z: number];
 export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
+  /** Two numbers per vertex, in neck radii: how far across the shading lines it lies, and how far along them. */
+  rulings: Float32Array;
   indices: Uint32Array;
 }
 
@@ -25,8 +27,9 @@ export interface Part {
 /**
  * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
  * Shading is smooth inside the patch and has a hard edge at its border. `wrap` joins the left border to the right one.
+ * Lines are ruled from bottom to top, or from left to right if they are to be `level`.
  */
-export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean } = {}): Mesh {
+export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean; level?: boolean } = {}): Mesh {
   const row = nu + 1;
   const positions = new Float32Array(row * (nv + 1) * 3);
   const normals = new Float32Array(positions.length);
@@ -65,7 +68,25 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     const length = Math.hypot(normals[k], normals[k + 1], normals[k + 2]) || 1;
     for (let q = 0; q < 3; q++) normals[k + q] /= length;
   }
-  return { positions, normals, indices: Uint32Array.from(indices) };
+
+  // Rulings run along the grid. They are as far apart as where the grid is widest, and close in where it narrows.
+  const steps = (count: number, others: number, at: (step: number, other: number) => number, stride: number) => {
+    const along = new Float64Array(count + 1);
+    for (let k = 1; k <= count; k++) {
+      let widest = 0;
+      for (let other = 0; other <= others; other++) {
+        const p = 3 * at(k, other);
+        const q = p - 3 * stride;
+        widest = Math.max(widest, Math.hypot(positions[p] - positions[q], positions[p + 1] - positions[q + 1], positions[p + 2] - positions[q + 2]));
+      }
+      along[k] = along[k - 1] + widest;
+    }
+    return along.map((x) => x - along[count] / 2); // counted from the middle, so that both halves look the same
+  };
+  const [across, up] = [steps(nu, nv, (i, j) => j * row + i, 1), steps(nv, nu, (j, i) => j * row + i, row)];
+  const rulings = new Float32Array((positions.length / 3) * 2);
+  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 2) rulings.set(o.level ? [up[j], across[i]] : [across[i], up[j]], k);
+  return { positions, normals, rulings, indices: Uint32Array.from(indices) };
 }
 
 export function merge(meshes: Mesh[]): Mesh {
@@ -73,6 +94,7 @@ export function merge(meshes: Mesh[]): Mesh {
   const out: Mesh = {
     positions: new Float32Array(total((m) => m.positions)),
     normals: new Float32Array(total((m) => m.normals)),
+    rulings: new Float32Array(total((m) => m.rulings)),
     indices: new Uint32Array(total((m) => m.indices)),
   };
   let vertex = 0;
@@ -80,13 +102,14 @@ export function merge(meshes: Mesh[]): Mesh {
   for (const m of meshes) {
     out.positions.set(m.positions, vertex * 3);
     out.normals.set(m.normals, vertex * 3);
+    out.rulings.set(m.rulings, vertex * 2);
     for (const i of m.indices) out.indices[index++] = i + vertex;
     vertex += m.positions.length / 3;
   }
   return out;
 }
 
-/** Turn a mesh about the upright axis. Indices are shared with the original. */
+/** Turn a mesh about the upright axis. Indices and rulings are shared with the original. */
 export function turned(mesh: Mesh, angle: number): Mesh {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const spin = (from: Float32Array) => {

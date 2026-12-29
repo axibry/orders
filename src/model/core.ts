@@ -17,14 +17,17 @@ const solid = (runs: Run[]): Run[] => {
   return [[[0, first[1]], first], ...runs, [last, [0, last[1]]]];
 };
 
+// Engravers rule flat bands with upright lines and curved ones with level lines, which tells them apart at a glance.
+const isCurved = (run: Run) => run.length > 2;
+
 /** Spin an outline round the axis. */
 export const lathe = (runs: Run[]): Mesh =>
   merge(
     solid(runs).map((run) =>
       patch(AROUND, run.length - 1, (i, j) => {
-        const angle = ((i % AROUND) / AROUND) * 2 * PI;
+        const angle = (((i % AROUND) / AROUND) * 2 - 1) * PI; // starts at the back, where nobody sees that the rulings do not meet
         return [run[j][0] * sin(angle), run[j][1], run[j][0] * cos(angle)];
-      }, { wrap: true }),
+      }, { wrap: true, level: isCurved(run) }),
     ),
   );
 
@@ -32,13 +35,16 @@ export const lathe = (runs: Run[]): Mesh =>
 export const square = (runs: Run[]): Mesh =>
   merge(
     solid(runs).flatMap((run) =>
-      [0, 1, 2, 3].map((side) =>
-        patch(1, run.length - 1, (i, j): Point => {
+      [0, 1, 2, 3].map((side) => {
+        const face = patch(1, run.length - 1, (i, j): Point => {
           const [half, y] = run[j];
           const x = (i * 2 - 1) * half;
           return [[x, y, half], [half, y, -x], [-x, y, -half], [-half, y, x]][side] as Point;
-        }),
-      ),
+        }, { level: isCurved(run) });
+        // Upright lines stay upright, even where a side gets wider toward the top.
+        if (!isCurved(run)) run.forEach(([half], j) => face.rulings.set([-half], 4 * j) ?? face.rulings.set([half], 4 * j + 2));
+        return face;
+      }),
     ),
   );
 

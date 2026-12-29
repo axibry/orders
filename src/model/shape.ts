@@ -58,13 +58,13 @@ function trace(slot: Slot, look: Look, turnStart: number, length: number): Spine
   const slope = (h: number) => Math.atan2(slot.seat(h + 1e-3) - slot.seat(h - 1e-3), 2e-3);
   const step = length / STEPS;
   // A leaf cannot curl tighter than it is thick, or its face would fold through itself.
-  const turn = Math.min((look.turn * Math.PI) / 180, ((1 - turnStart) * length) / (look.thick * tightest(look.tightness)));
+  const turn = Math.min((look.turn * Math.PI) / 180, ((1 - turnStart) * length) / (look.thick * tightest(look)));
   let [h, radius, top, start] = [slot.foot, slot.seat(slot.foot), -Infinity, 0];
   for (let i = 0; i <= STEPS; i++) {
     const k = (i / STEPS - turnStart) / (1 - turnStart);
     const onSeat = slope(h);
     if (k <= 0) start = onSeat;
-    let angle = k <= 0 ? onSeat : mix(start, turn, k ** look.tightness);
+    let angle = k <= 0 ? onSeat : mix(start, turn, Math.min(1, k / (1 - look.hang)) ** look.tightness);
     // A leaf that turns less than the bell flares would sink into the bell, so it stays on the surface.
     if (k <= 0 || (radius <= slot.seat(h) && angle < onSeat)) {
       radius = slot.seat(h);
@@ -80,14 +80,17 @@ function trace(slot: Slot, look: Look, turnStart: number, length: number): Spine
   return { r, y, lean, length, top, turnStart, turn: (turn * 180) / Math.PI };
 }
 
-/** Thickness of the leaf at k through its turn, from 0 to 1, as a share of its full thickness. */
-const thinning = (k: number) => mix(1, 0.4, smooth(0, 1, k));
+/** Thickness of the leaf at k through its turn, from 0 to 1, as a share of its full thickness. A nested leaf stays thick, because its tip is a bundle of leaflets. */
+const thinning = (k: number, { lobes }: Look) => mix(1, lobes ? 0.8 : 0.4, smooth(0, 1, k));
 
 /** How a leaf narrows from its widest point (x = 0) to its tip (x = 1): from pointed (0) to round (1). Leaflets narrow the same way. */
 export const narrowing = (x: number, tip: number) => Math.max(0, 1 - x ** mix(1.25, 2.8, tip)) ** mix(1, 0.5, tip);
 
 /** The most that curl and thickness come to together, anywhere in a turn. */
-const tightest = (tightness: number) => Math.max(...[0.1, 0.3, 0.5, 0.7, 0.85, 1].map((k) => tightness * k ** (tightness - 1) * thinning(k)));
+const tightest = (look: Look) => {
+  const bent = 1 - look.hang; // share of the turned part that bends
+  return Math.max(...[0.1, 0.3, 0.5, 0.7, 0.85, 1].map((k) => (look.tightness / bent) * k ** (look.tightness - 1) * thinning(k * bent, look)));
+};
 
 /** The leaf as it lies in its slot when it starts to turn at a given point. Its length is solved so that it reaches the top. */
 export function shapeAt(slot: Slot, look: Look, turnStart: number): LeafShape {
@@ -186,8 +189,8 @@ export interface LeafShape {
   rows: Row[];
   /** Radius and height of a point `u` across a row (-1 to 1), on the face (1) or the back (-1). `lift` raises it off the face. */
   at(row: Row, u: number, side: 1 | -1, lift?: number): RZ;
-  /** The same for the parts a nested leaf is made of, which have edges of their own. `x` counts across in half slots. */
-  on(row: Row, x: number, side: 1 | -1, lift?: number): RZ;
+  /** The same for the pieces of a nested leaf, which have edges of their own. `x` counts across in half slots. `free` is 0 where the back is buried in the core. */
+  on(row: Row, x: number, side: 1 | -1, lift?: number, free?: number): RZ;
 }
 
 function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
@@ -217,7 +220,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       fan: slot.halfAngle,
       free,
       // The leaf thins and flattens toward its tip, but only as fast as it lifts, so its face never sinks into what lies behind.
-      sheet: Math.max(look.thick * thinning((s - turnStart) / (1 - turnStart)), look.thick - 0.5 * lift),
+      sheet: Math.max(look.thick * thinning((s - turnStart) / (1 - turnStart), look), look.thick - 0.5 * lift),
       bulge: look.hollow < 0 ? clamp(1 + (0.4 * lift) / look.hollow) : 0,
       room: curl > 0.05 ? 0.7 / curl : Infinity,
     };
@@ -234,13 +237,15 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     const { hollow, arch } = look;
     const cup = hollow > 0 ? hollow * x * x : -hollow * (width * width - x * x) * bulge;
     const droop = arch * slot.halfAngle * r * smooth(0.2, 1.4, lean) * x * x;
+    // Leaflets that droop to the middle of a tight curl would shrink to a line.
+    const drooped = look.lobes ? levelOff(droop, 0.35 * room) : droop;
     // Offsets level off as they near the room there is, so that a face never folds through itself.
-    const eased = levelOff(height + cup + droop, room);
+    const eased = levelOff(height + cup + drooped, room);
     return [r + eased * Math.cos(lean), y - eased * Math.sin(lean)];
   };
   const face = (row: Row, x: number, lift = 0) => over(row, x, row.sheet + lift);
   // Bury the back sideways, not along the leaf's own normal: at the crest of a curl that would push it up past the slot.
-  const back = (row: Row, x: number, lift = 0) => between([Math.min(row.r, slot.core(row.y) - BURY), row.y], over(row, x, lift), row.free);
+  const back = (row: Row, x: number, lift = 0, free = row.free) => between([Math.min(row.r, slot.core(row.y) - BURY), row.y], over(row, x, lift), free);
   /** Near the foot, a leaf is pressed in behind the bead. */
   const pressed = ([r, y]: RZ, free: number): RZ => {
     const out = r - slot.core(y);
@@ -255,7 +260,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     const rim = between(back(row, width), between(face(row, width, lift), back(row, width), 0.5), free);
     return pressed(between(rim, surface, rounded), free);
   };
-  const on = (row: Row, x: number, side: 1 | -1, lift = 0) => pressed(side > 0 ? face(row, x, lift) : back(row, x, lift), row.free);
+  const on = (row: Row, x: number, side: 1 | -1, lift = 0, free = row.free) => pressed(side > 0 ? face(row, x, lift) : back(row, x, lift, free), row.free);
   return { slot, look, spine, row, at, on, rows: lengthwise(spine).map(row) };
 }
 

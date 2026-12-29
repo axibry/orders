@@ -36,7 +36,8 @@ export const ringSettings = {
   thick: [0.06, 0.02, 0.12, 'how far the leaf stands out from what it lies against'],
   turnStart: [0.75, 0.3, 0.97, 'where along the leaf the turn begins; delayed if the tip would not fit'],
   turn: [140, 0, 300, 'how far the tip turns, in degrees: 90 is level, 180 points down'],
-  tightness: [1.6, 1, 4, 'an even curl at 1; higher saves the curl for the tip'],
+  tightness: [1.6, 1, 4, 'an even curl at 1; higher saves the curl for the end of the turn'],
+  hang: [0, 0, 0.6, 'share of the turned part that hangs straight once the turn is done'],
   vary: [0, 0, 1, 'how much each leaf differs from the next, as if carved by hand'],
   // What a nested leaf is made of. Its outline and its curve are those of the plain leaf above.
   lobes: [0, 0, 5, 'lobes on each side, which make the leaf an acanthus; 0 leaves it plain'],
