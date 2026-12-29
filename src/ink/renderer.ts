@@ -97,7 +97,7 @@ export function createInk() {
       mesh.geometry.dispose();
       mesh.geometry = oneGeometry(capital.parts);
       parts.dispose();
-      parts = tableOf(capital.parts);
+      parts = tableOf(capital);
     }
     // Seen straight on, the viewer's x and y are the capital's own, and z counts from the axis toward the viewer.
     viewer.rotation.set(THREE.MathUtils.degToRad(-view.tilt), THREE.MathUtils.degToRad(-view.yaw), 0, 'YXZ');
@@ -253,10 +253,12 @@ function oneGeometry(parts: Part[]) {
 }
 
 /** What the shaders need to know about each part, by number. */
-function tableOf(parts: Part[]) {
+function tableOf({ parts, rings }: Capital) {
   const width = 512;
   const table = new Float32Array(width * Math.ceil(parts.length / width) * 4);
-  for (const { id, lobe, black } of parts) table.set([lobe, black ? 1 : 0], (id - 1) * 4);
+  for (const { id, lobe, black, name } of parts) table.set([lobe, black ? 1 : 0, name === 'bell' ? 1 : 0], (id - 1) * 4);
+  // Rings run from back to front.
+  rings.forEach((ring, i) => ring.parts.forEach(({ id }) => (table[(id - 1) * 4 + 2] = 1 - (i + 1) / rings.length)));
   const texture = new THREE.DataTexture(table, width, table.length / width / 4, THREE.RGBAFormat, THREE.FloatType);
   texture.needsUpdate = true;
   return texture;

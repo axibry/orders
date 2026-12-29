@@ -13,7 +13,8 @@ float lines(ivec2 p) {
 const int LOOKS = 2;    // to either side along a line, to average what is there
 const float STEP = .08; // mm between looks
 const float CLOSER = .5; // how much closer than a pitch lines may draw together before some of them end, in powers of 2
-const float MOST = .68; // share of the paper that lines in one direction may cover, so that shadows never clot
+const float ALONE = .5; // up to this tone, lines in one direction carry all of it. Beyond, others cross them
+const float MOST = .7;  // share of the paper that lines in one direction may cover, so that shadows never clot
 
 // The tone near a point, averaged over some mm.
 float toneAt(vec2 pixel, float mm) {
@@ -21,8 +22,11 @@ float toneAt(vec2 pixel, float mm) {
   return near.x / max(near.a, .001);
 }
 
-// What part of a tone the lines carry. The crossing ones add what the others have no room for.
-float share(float tone, bool crossing) { return crossing ? max(0., 1. - (1. - tone) / (1. - MOST)) : tone; }
+// What part of a tone the lines carry, or the lines that cross them.
+float share(float tone, bool crossing) {
+  float first = min(tone, ALONE + .4 * max(0., tone - ALONE));
+  return crossing ? 1. - (1. - tone) / (1. - first) : first;
+}
 
 // How wide a shading line can be whose middle is at p, in mm. It gives way to the outlines and seams of its own lobe, the
 // more so the heavier they are, and leaves some white beside them. Under a thing that stands in front it just goes on.

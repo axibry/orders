@@ -13,11 +13,11 @@ export const inkSettings = {
   white: [0.12, 0, 0.5, 'gap kept between lines that run side by side; they thin to make room for it'],
   finest: [0.04, 0.02, 0.3, 'thinnest line that still prints'],
   pitch: [0.42, 0.2, 2, 'distance between shading lines'],
-  lightSide: [50, -90, 90, 'how far to the left of the viewer the light comes from, in degrees'],
-  lightHeight: [35, 0, 90, 'how high the light stands, in degrees'],
-  lit: [0.04, 0, 1, 'share of the paper that shading covers where the light falls straight on a surface'],
-  halftone: [0.72, 0, 1, 'the same where the light only grazes a surface'],
-  shade: [0.82, 0, 1, 'the same in shadow'],
+  lightSide: [45, -90, 90, 'how far to the left of the viewer the light comes from, in degrees'],
+  lightHeight: [35.3, 0, 90, 'how high the light stands, in degrees'],
+  halftone: [0.76, 0, 1, 'share of the paper that shading covers where the light only grazes a surface'],
+  shade: [0.85, 0, 1, 'the same in shadow'],
+  ground: [0.18, 0, 1, 'the same, at least, on what lies behind, so that the leaves in front stand out'],
   recess: [0.25, 0, 1, 'extra darkness deep between things'],
 } as const satisfies Table;
 

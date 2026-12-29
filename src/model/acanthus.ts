@@ -87,6 +87,7 @@ const SIDES = 0.82; // share of the leaf, up to where it turns over, that belong
 const SHRINK = 0.9; // size of each side lobe next to the one below it
 const MAIN = 34 * degrees; // direction of the longest leaflet of a side lobe, up from level
 const SPREAD = 78 * degrees; // how far to either side the leaflets of the top lobe spread
+const FADE = 0.2, BROAD = 0.8, TOPFOLD = (x: number) => x * x;
 const FLOOR = -0.012; // how far the dark floor of an eye lies below the face
 
 /** The pieces of the leaf, laid out flat. Lobes further down lie over those further up. */
@@ -113,15 +114,16 @@ export function layout({ slot, look, spine, row }: LeafShape): Strip[] {
     return { x, y, at: (h) => mix(foot, x, h / y) - 4 * waist * (h / y) * (1 - h / y), hole: { wide: min(0.1 * step, 0.09 * wide), high: 0.36 * step } };
   });
 
-  /** Cut a fan into leaflets. Each hangs together with the next up to `web`. */
-  const leaflets = (fan: Fan, count: number, web: number, rows: number, lift: (q: number, t: number) => number = () => 0) =>
+  /** Cut a fan into leaflets. Each hangs together with the next up to `web`. `lift` is the shape of the lobe as a whole. */
+  const leaflets = (fan: Fan, count: number, web: number, rows: number, lift: (q: number, t: number) => number) =>
     Array.from({ length: count }, (_, j): Piece => {
       const middle = (j + 0.5) / count;
       const half = (t: number) => (0.5 / count) * (t <= web ? 1 : narrowing((t - web) / (1 - web), look.leafletTip));
       // Leaflets are hollow, and meet in ridges. Both sides of a ridge take its height from the same place on the fan.
       const ridge = (q: number, t: number) => {
         const [[x0, y0], [x1, y1]] = [fan(q - 0.01, t), fan(q + 0.01, t)];
-        return levelOff((hypot(x1 - x0, y1 - y0) / 0.02) * half(t) * 0.5, RELIEF.ridge * small);
+        // Toward the foot they fade, and leave the lobe one broad channel.
+        return levelOff((hypot(x1 - x0, y1 - y0) / 0.02) * half(t) * 0.5, RELIEF.ridge * small) * mix(FADE, 1, smooth(0.35 * web, web, t));
       };
       const groove = mix(1.25, 2.2, look.leafletTip); // Greek leaflets are cut like a V, Roman ones like a U
       return {
@@ -201,14 +203,15 @@ export function layout({ slot, look, spine, row }: LeafShape): Strip[] {
   const strips: Strip[] = [];
   const add = (lobe: number, name: string, pieces: Piece[]) => strips.push(...pieces.map((piece) => ({ ...piece, lobe, name: `${name}/${piece.name}` })));
   // Each lobe is fitted to the edge of the one above it, with an eye between them.
-  let above = leaflets(top.fan, 2 * floor(look.leaflets / 2) + 5, mix(top.web, 1, 0.3), 48); // an odd number, so that one hangs in the middle
+  // The number of leaflets on top is odd, so that one hangs in the middle.
+  let above = leaflets(top.fan, 2 * floor(look.leaflets / 2) + 5, mix(top.web, 1, 0.3), 48, (q, t) => { const x = abs(2 * q - 1); return BROAD * overlap * TOPFOLD(x) * smooth(top.web, 0.6 * top.web, t); });
   let eye = eyeAlong(above.at(-1)!, last);
   add(0, 'top', above.map((piece, j) => (j === 0 ? mirrored(passing(mirrored(piece), eye)) : j === above.length - 1 ? passing(piece, eye) : piece)));
   if (look.rib) add(0, 'top', [stem(min(0.35 * wide, 0.9 * last.at(0)), 0.075 * wide, crest, look.rib)]);
   for (let i = look.lobes - 1; i >= 0; i--) {
     const { fan, passes, web } = side(i);
     const inner = eye;
-    above = leaflets(fan, look.leaflets, web, 20, (q, t) => overlap * smooth(0.7, 0, q) * smooth(0.3, 0.75, t));
+    above = leaflets(fan, look.leaflets, web, 20, (q, t) => overlap * (q < 0.5 ? (1 - 2 * q) ** 2 * mix(BROAD, 1, smooth(0.3, 0.75, t)) : (2 * q - 1) ** 2 * BROAD * smooth(web, 0.6 * web, t)));
     const own = [closing(above[0], passes, inner, 0.015 * small), ...above.slice(1)];
     if (i) {
       eye = eyeAlong(above.at(-1)!, pipes[i - 1]);
@@ -272,7 +275,7 @@ function pipeOf({ x, y, at, hole }: Pipe, { line }: Eye, height: number, ground:
     at: (a, t) => { const h = t * end; return [(h < y ? at(h) : x + line(h) - line(y)) + a * 0.6 * hole.wide * mix(0.35, 1, t ** 3), h]; },
     relief: (a, t) => {
       const sunk = smooth(0, 0.35, (t * end - y) / hole.high + 0.25 * a * a);
-      return mix(ground * smooth(0.35, 0.9, t) + height * mix(0.5, 1, t) * sqrt(1 - a * a), 1.6 * FLOOR, sunk);
+      return mix(ground * mix(BROAD, 1, smooth(0.35, 0.9, t)) + height * mix(0.5, 1, t) * sqrt(1 - a * a), 1.6 * FLOOR, sunk);
     },
   };
 }
