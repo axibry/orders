@@ -7,14 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import type { Page } from 'playwright';
-import type { Drawing, Recipe } from '../src/app/api.ts';
+import type { Drawing } from '../src/app/api.ts';
+import { recipeIn, stamp } from '../src/app/png.ts';
+import { change, parsed, type Recipe } from '../src/app/recipe.ts';
+import { explain, problems } from '../src/app/words.ts';
 import type { Probe } from '../src/ink/renderer.ts';
 import { inkSettings } from '../src/ink/settings.ts';
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
 import { abacusSettings, beadSettings, bellSettings, moldingSettings, randomPreset, ringSettings } from '../src/model/preset.ts';
-import { Mistake, withSetting, type Raw, type Table } from '../src/model/settings.ts';
-import { recipeIn, stamp } from './png.ts';
+import { Mistake, type Raw, type Table } from '../src/model/settings.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const SHOWS = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'groups', 'normals', 'depth', 'why'] as const;
@@ -141,7 +143,7 @@ const commands: Record<string, Command> = {
           });
         }, [recipe, at] as const),
       );
-      return print(found, () => found.map((f) => explain(f as unknown as Probe & { x: number; y: number })).join('\n\n'));
+      return print(found, () => found.map((f) => [`${f.x},${f.y}`, ...explain(f as unknown as Probe)].join('\n  ')).join('\n\n'));
     },
   },
 
@@ -222,18 +224,6 @@ function load(name: string | undefined, changed = true): Recipe {
   return { ...recipe, view: { ...recipe.view, ...Object.fromEntries(Object.entries(view).filter(([, v]) => v !== undefined)) } };
 }
 
-/** Change a setting by path. Paths that start with `ink.` are about how it is drawn, the rest about what is built. */
-const change = (recipe: Recipe, path: string, value: unknown): Recipe =>
-  path.startsWith('ink.') ? { ...recipe, ink: withSetting(recipe.ink ?? {}, path.slice(4), value) } : { ...recipe, preset: withSetting(recipe.preset, path, value) };
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
 // ---- Drawing ------------------------------------------------------------------------------------------------------
 
 /** The browser is only loaded by the commands that need it. */
@@ -263,7 +253,7 @@ async function montage(items: { caption: string; recipe: Recipe }[], across: num
 const decode = (url: string) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const nameFor = (name: string, what: string) => `${basename(name).replace(/\.(png|json)$/, '').replace(':', '-')}-${what}`;
 
-function save(png: Buffer, name: string) {
+function save(png: Uint8Array, name: string) {
   const file = resolve(options.out ?? `${root}out/${name}.png`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, png);
@@ -279,8 +269,6 @@ function print<T>(result: T, words: () => string) {
 const flag = (report: Report) => {
   if (report.findings.some((f) => f.level === 'error')) process.exitCode = 1;
 };
-
-const problems = (report: Report) => report.findings.map((f) => `${f.level}  ${f.at}  ${f.message}  [${f.code}]`);
 
 function describe(report: Report) {
   const f = (x: number) => x.toFixed(3);
@@ -300,16 +288,6 @@ function describe(report: Report) {
     `sits on a neck ${f(report.neck.diameter)} across at height ${f(report.neck.y)}; carries a beam on a flat top ${f(report.bearing.width)} across at ${f(report.bearing.y)}`,
     columns(rings),
     ...(report.findings.length ? problems(report) : ['nothing to report']),
-  ].join('\n');
-}
-
-function explain({ x, y, part, position, normal, tone, inShadow, recess, line }: Probe & { x: number; y: number }) {
-  const list = (v?: number[]) => v?.map((n) => n.toFixed(3)).join(', ');
-  return [
-    `${x},${y}`,
-    part ? `  part    ${part.name}, made by ${part.source}` : '  part    none: bare paper',
-    ...(part ? [`  place   ${list(position)}`, `  faces   ${list(normal)}`, `  tone    ${(tone * 100).toFixed(0)}%${inShadow ? ', in shadow' : ', lit'}${recess > 0.05 ? `, recess ${recess.toFixed(2)}` : ''}`] : []),
-    line ? `  line    ${line.kind} of ${line.part.name}, ${line.mm.toFixed(2)} mm wide` : '  line    none',
   ].join('\n');
 }
 

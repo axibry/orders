@@ -61,7 +61,6 @@ export interface Probe {
 const PLATE_DPI = 900; // at least, and at least twice the page
 const MARGIN = 2.5; // mm
 const TO_LIGHT = new THREE.Vector3(-1, 1, 1).normalize(); // over the viewer's left shoulder: a cube's diagonal
-const PAPER = new THREE.Vector3(0.965, 0.948, 0.912);
 const INK = new THREE.Vector3(0.1, 0.085, 0.075);
 
 type Uniforms = Record<string, unknown>;
@@ -170,7 +169,6 @@ export function createInk() {
       show: shows.indexOf(view.show),
       ratio,
       inked: shows.indexOf(view.show) < 3,
-      paper: PAPER,
       ink: INK,
       tPlace: seen.textures[0],
       tFace: seen.textures[1],

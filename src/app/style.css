@@ -1,1 +1,183 @@
-body { margin: 0; }
+:root {
+  --paper: #f6f2e9;
+  --ink: #1a1614;
+  --rule: #d9d1c1;
+  --zoom: 1.35; /* on screen the sheet is shown larger than it prints */
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.45 'Iowan Old Style', Palatino, 'Palatino Linotype', Georgia, serif;
+}
+
+a {
+  color: inherit;
+}
+
+/* Drawings are ink on white, so multiplied they lie on the paper. */
+canvas,
+img {
+  display: block;
+  mix-blend-mode: multiply;
+}
+
+/* ---- Contact sheet ---- */
+
+.sheet {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  align-items: end;
+  gap: 9mm 3mm;
+  padding: 9mm 4mm;
+}
+
+.sheet a {
+  display: grid;
+  justify-items: center;
+  gap: 1.5mm;
+  text-decoration: none;
+}
+
+.sheet a:hover span,
+.sheet a:focus-visible span {
+  text-decoration: underline;
+}
+
+.sheet img {
+  width: calc(var(--mm, 57) * 1mm * var(--zoom));
+}
+
+.sheet p {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+}
+
+@media (max-width: 1000px) {
+  :root {
+    --zoom: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .sheet {
+    grid-template-columns: auto;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 8mm;
+}
+
+@media print {
+  :root {
+    --zoom: 1;
+  }
+  body {
+    background: none;
+  }
+  .sheet {
+    grid-template-columns: repeat(3, auto);
+    gap: 9mm 2mm;
+    padding: 0;
+  }
+  .sheet p {
+    display: none;
+  }
+}
+
+/* ---- Editor ---- */
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  height: 100vh;
+}
+
+.editor section {
+  overflow: auto;
+  padding: 1.25rem 2rem;
+}
+
+.editor header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.25rem;
+}
+
+.editor h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: normal;
+}
+
+.editor header p {
+  margin: 0;
+  font-style: italic;
+}
+
+.editor canvas {
+  max-width: 100%;
+  max-height: 68vh;
+  margin: 1rem auto;
+  cursor: crosshair;
+}
+
+.editor pre {
+  margin: 0 0 0.75rem;
+  white-space: pre-wrap;
+  font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+}
+
+.editor button {
+  margin-right: 0.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.editor button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.editor aside {
+  overflow-y: auto;
+  border-left: 1px solid var(--rule);
+}
+
+.editor .lil-gui {
+  --width: 100%;
+  --font-family: inherit;
+  --font-size: 13px;
+  --background-color: var(--paper);
+  --text-color: var(--ink);
+  --title-background-color: #ece5d6;
+  --title-text-color: var(--ink);
+  --widget-color: #e4dccb;
+  --hover-color: #dbd1bc;
+  --focus-color: #d3c8b0;
+  --number-color: #8a3b1c;
+  --string-color: #8a3b1c;
+}
+
+@media (max-width: 800px) {
+  .editor {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .editor aside {
+    border: 0;
+  }
+}

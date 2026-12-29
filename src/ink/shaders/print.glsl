@@ -4,7 +4,7 @@ precision highp float;
 uniform sampler2D tPlate;
 uniform int ratio;
 uniform bool inked;
-uniform vec3 paper, ink;
+uniform vec3 ink;
 out vec4 color;
 
 void main() {
@@ -12,5 +12,5 @@ void main() {
   vec3 sum = vec3(0.);
   for (int y = 0; y < ratio; y++) for (int x = 0; x < ratio; x++) sum += texelFetch(tPlate, corner + ivec2(x, y), 0).rgb;
   vec3 mean = sum / float(ratio * ratio);
-  color = vec4(inked ? mix(ink, paper, mean.r) : mean, 1.);
+  color = vec4(inked ? mix(ink, vec3(1.), mean.r) : mean, 1.);
 }

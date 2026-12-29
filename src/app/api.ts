@@ -1,17 +1,17 @@
 // What the page can do, as plain functions. The page uses them itself, and tools reach them as `window.orders`.
-import { createInk, type Box, type Probe, type View } from '../ink/renderer.ts';
+import { createInk, type Box, type Probe } from '../ink/renderer.ts';
 import { readInk } from '../ink/settings.ts';
 import { assemble, type Capital } from '../model/assemble.ts';
 import { check, type Report } from '../model/check.ts';
 import { readPreset } from '../model/preset.ts';
 import { Mistake, type Raw } from '../model/settings.ts';
+import { stamp } from './png.ts';
+import type { Recipe } from './recipe.ts';
 
-/** Everything needed to make one drawing again. Pictures saved by the tools carry this inside them. */
-export interface Recipe {
-  preset: Raw;
-  ink?: Raw;
-  view?: Partial<View>;
-}
+/** Every file in presets/, by name. */
+export const presets: Record<string, Raw> = Object.fromEntries(
+  Object.entries(import.meta.glob<Raw>('../../presets/*.json', { eager: true, import: 'default' })).map(([path, preset]) => [path.slice(path.lastIndexOf('/') + 1, -5), preset]),
+);
 
 export interface Drawing {
   width: number;
@@ -48,6 +48,13 @@ export function draw(recipe: Recipe): Drawing {
 
 export const canvas = () => ink!.canvas;
 
+/** Draw a recipe and return it as a PNG that carries its print size and the recipe itself. */
+export async function pictureOf(recipe: Recipe): Promise<Blob> {
+  const { dpi } = draw(recipe);
+  const png = await new Promise<Blob>((done) => canvas().toBlob((blob) => done(blob!)));
+  return new Blob([stamp(new Uint8Array(await png.arrayBuffer()), dpi, recipe) as BlobPart], { type: 'image/png' });
+}
+
 /** What is at a pixel of the last drawing, counted from its upper left corner, and why is there ink? */
 export const probe = (x: number, y: number): Probe => ink!.probe(x, y);
 
@@ -55,7 +62,7 @@ export const probe = (x: number, y: number): Probe => ink!.probe(x, y);
 export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capital);
 
 /** Draw several recipes on one canvas, in rows, each with a caption. All stand on the same line. */
-export function montage(items: { recipe: Recipe; caption: string }[], columns: number, wash = '#f6f2e9') {
+export function montage(items: { recipe: Recipe; caption: string }[], columns: number, paper = '#f6f2e9') {
   const shots = items.map(({ recipe, caption }) => {
     const { width, height, dpi } = draw(recipe);
     return { picture: copyOf(canvas()), width, height, dpi, caption };
@@ -67,11 +74,12 @@ export function montage(items: { recipe: Recipe; caption: string }[], columns: n
   sheet.width = cell.width * Math.min(columns, shots.length);
   sheet.height = cell.height * Math.ceil(shots.length / columns);
   const pen = sheet.getContext('2d')!;
-  pen.fillStyle = wash;
+  pen.fillStyle = paper;
   pen.fillRect(0, 0, sheet.width, sheet.height);
   pen.fillStyle = '#1a1614';
   pen.font = `${line}px Georgia, 'Times New Roman', serif`;
   pen.textAlign = 'center';
+  pen.globalCompositeOperation = 'multiply'; // the drawings are ink on white
   shots.forEach(({ picture, width, height, caption }, i) => {
     const [x, y] = [(i % columns) * cell.width, Math.floor(i / columns) * cell.height];
     pen.drawImage(picture, x + Math.round((cell.width - width) / 2), y + cell.height - 2 * line - height);
