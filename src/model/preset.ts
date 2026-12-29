@@ -38,6 +38,13 @@ export const ringSettings = {
   turn: [140, 0, 300, 'how far the tip turns, in degrees: 90 is level, 180 points down'],
   tightness: [1.6, 1, 4, 'an even curl at 1; higher saves the curl for the tip'],
   vary: [0, 0, 1, 'how much each leaf differs from the next, as if carved by hand'],
+  // What a nested leaf is made of. Its outline and its curve are those of the plain leaf above.
+  lobes: [0, 0, 5, 'lobes on each side, which make the leaf an acanthus; 0 leaves it plain'],
+  leaflets: [5, 3, 7, 'leaflets in each lobe'],
+  leafletTip: [0.2, 0, 1, 'outline of the leaflets, from pointed and Greek (0) to round and Roman (1)'],
+  cut: [0.4, 0.1, 0.8, 'how deep the lobes are cut into leaflets'],
+  waist: [0.15, 0, 0.3, 'how far the leaflets draw together between the foot and the lobes, as a share of the half width'],
+  pipes: [0.03, 0, 0.06, 'height of the pipes, the ridges that run down from the eyes between the lobes; 0 leaves them out'],
 } as const satisfies Table;
 
 export const moldingSettings = {

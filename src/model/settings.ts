@@ -9,7 +9,7 @@ export type Values<T extends Table> = { -readonly [K in keyof T]: number };
 export type Raw = { [key: string]: unknown };
 
 /** Settings that count things, so they must be whole numbers. */
-export const whole = new Set(['count', 'seed']);
+export const whole = new Set(['count', 'seed', 'lobes', 'leaflets']);
 
 /** Something is wrong with what was asked for, not with the code. The message says what, one problem to a line. */
 export class Mistake extends Error {

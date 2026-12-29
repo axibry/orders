@@ -9,6 +9,8 @@ export interface Mesh {
 /** A closed solid. Parts overlap and are never fused: the ink finds its lines where the id changes. */
 export interface Part {
   id: number;
+  /** Shared by the leaflets of one lobe. A thing without lobes counts as one lobe. */
+  lobe: number;
   /** Shared by parts that read as one thing, such as a leaf and its midrib. */
   group: number;
   /** What it is, such as `rings.1/leaf-07`. */
@@ -16,6 +18,8 @@ export interface Part {
   /** The preset path that made it, so a mark on the page leads back to a setting. */
   source: string;
   mesh: Mesh;
+  /** Drawn solid black, like the bottom of a deep hole. */
+  black?: boolean;
 }
 
 /**

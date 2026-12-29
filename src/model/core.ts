@@ -1,6 +1,6 @@
 // The body of the capital: a neck, a bead and a bell turned on a lathe, with a square abacus on top.
 import { clamp, mix, type RZ } from './math.ts';
-import { merge, patch, type Mesh, type Point } from './mesh.ts';
+import { merge, patch, type Mesh, type Part, type Point } from './mesh.ts';
 import type { Abacus, Bead, Bell, Molding } from './preset.ts';
 
 /** One smooth stretch of an outline, from the bottom up. Two stretches meet in a hard edge. */
@@ -42,7 +42,10 @@ export const square = (runs: Run[]): Mesh =>
     ),
   );
 
-export type Solid = { name: string; source: string; mesh: Mesh };
+export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'black'> {
+  /** Which lobe of a leaf it belongs to, if the leaf has any. */
+  lobe?: number;
+}
 
 const NECK = 1;
 const SHAFT = 0.35; // a stretch of plain shaft below the neck, so that a drawing shows what the capital stands on

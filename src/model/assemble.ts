@@ -1,10 +1,11 @@
 // Turn a preset into a capital: build the core, hand out slots for leaves, and let the leaf function fill them.
 import { buildCore, type Core, type Solid } from './core.ts';
-import { faceAt, fitLeaf, LATEST_TURN, leaf, ridges, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './leaf.ts';
+import { leaf } from './leaf.ts';
 import { mix, smooth, type RZ } from './math.ts';
 import type { Part } from './mesh.ts';
 import { readPreset, type Preset, type Ring } from './preset.ts';
 import type { Raw } from './settings.ts';
+import { crown, faceAt, fitLeaf, LATEST_TURN, ridges, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './shape.ts';
 
 /** One ring after fitting. Checks and debug views use it to compare what was asked for with what was built. */
 export interface BuiltRing {
@@ -58,11 +59,13 @@ export function assemble(preset: Preset): Capital {
   }
 
   const parts: Part[] = [];
-  let group = 0;
+  let [group, lobes] = [0, 0];
   const add = (solids: Solid[]) => {
     group++;
-    return solids.map((solid) => {
-      const part: Part = { ...solid, id: parts.length + 1, group };
+    const first = lobes + 1;
+    return solids.map(({ lobe = 0, ...solid }) => {
+      const part: Part = { ...solid, id: parts.length + 1, lobe: first + lobe, group };
+      lobes = Math.max(lobes, part.lobe);
       parts.push(part);
       return part;
     });
@@ -75,7 +78,7 @@ export function assemble(preset: Preset): Capital {
 }
 
 /** How far the face of a leaf can stand off the surface it lies against. */
-const relief = ({ thick, hollow, rib }: Ring) => thick + Math.abs(hollow) + rib;
+const relief = (ring: Ring) => ring.thick + Math.abs(ring.hollow) + crown(ring, 0);
 
 /** Divide a ring into slots, one for each leaf. `out` moves the whole ring away from the bell. */
 function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: number): Slot[] {
