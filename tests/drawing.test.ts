@@ -20,18 +20,22 @@ it('draws at print size, the same each time, and whatever the resolution', async
       const { frame, width } = draw({ ...recipe, view: { dpi: 200 } });
       const first = pixels();
       // The shaft is 2 neck radii wide and 36 mm on paper. Look for both of its sides in the last row.
-      const last = Array.from({ length: first.width }, (_, x) => first.data[((first.height - 1) * first.width + x) * 4] < 128);
+      const lastRow = ({ width, height, data }: { width: number; height: number; data: Uint8ClampedArray }) => Array.from({ length: width }, (_, x) => data[((height - 1) * width + x) * 4] < 128);
+      const last = lastRow(first);
       const middle = probe(Math.round((-frame.x0 / (frame.x1 - frame.x0)) * width), Math.round(first.height * 0.5));
       draw({ ...recipe, view: { dpi: 200 } });
       const second = pixels();
       draw({ ...recipe, view: { dpi: 300 } });
       const finer = pixels();
-      return { shaft: last.lastIndexOf(true) - last.indexOf(true), part: middle.part?.name, same: first.data.every((v, i) => v === second.data[i]), ink: ink(first), finerInk: ink(finer) };
+      draw({ ...recipe, view: { dpi: 100, tilt: 10 } });
+      const cutOff = lastRow(pixels()).includes(true); // seen from above, the shaft ends in a round foot
+      return { cutOff, shaft: last.lastIndexOf(true) - last.indexOf(true), part: middle.part?.name, same: first.data.every((v, i) => v === second.data[i]), ink: ink(first), finerInk: ink(finer) };
     }),
   );
   const neck = (36 / 25.4) * 200;
   expect(seen.shaft).toBeGreaterThan(neck - 1);
   expect(seen.shaft).toBeLessThan(neck + 5); // the outline straddles the edge
+  expect(seen.cutOff).toBe(false);
   expect(seen.part).toBe('rings.1/leaf-00');
   expect(seen.same).toBe(true);
   expect(seen.ink).toBeGreaterThan(0.1);

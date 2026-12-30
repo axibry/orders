@@ -133,7 +133,8 @@ export function createInk() {
       if (!parts.length) throw new Mistake(`No part is called ${view.at}. Try one of: ${[...new Set(capital.parts.map(({ name }) => name.replace(/-\d+.*$/, '-00')))].join(', ')}`);
       return boxAround(boundsOf(parts, viewer), margin);
     }
-    return view.crop ?? { ...boxAround(bounds, margin), y0: bounds.min.y + 0.02 }; // the shaft runs off the page
+    const all = boxAround(bounds, margin);
+    return view.crop ?? (view.tilt ? all : { ...all, y0: bounds.min.y + 0.02 }); // seen from the front, the shaft runs off the page; from above or below, its foot is round
   }
 
   /** Draw a capital on the canvas. Returns which part of the page it shows, and at what resolution. */
