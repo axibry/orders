@@ -112,6 +112,12 @@ export function check(capital: Capital): Report {
     if (built < asked - SLACK) find('note', 'flower-shrunk', 'abacus.flower.size', `the flowers have a radius of ${f(built)} instead of ${f(asked)}, because the abacus is too low for more`);
   }
 
+  if (preset.abacus?.plan === 'concave' && !preset.abacus.cut) {
+    const [x, , z] = furthestOf(merge(parts.filter(({ source }) => source.startsWith('abacus.moldings')).map(({ mesh }) => mesh)));
+    const wide = Math.SQRT2 * Math.abs(Math.abs(x) - Math.abs(z)); // a point would lie on the diagonal
+    if (wide > SLACK) find('note', 'corners-cut', 'abacus.curve', `the corners of the abacus are cut off, ${f(wide)} wide at the most, because sides that curve in so far do not meet in a point`);
+  }
+
   // The beam lies on the flat top, and nothing may stand in its way.
   for (const { name, source, mesh } of parts) {
     const over = boxOf(mesh).high[1] - core.bearing.y;
@@ -158,6 +164,20 @@ function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): Volu
 
   const [asked, built] = [volutes.radius, core.volute.look.radius];
   if (built < asked - SLACK) find('note', 'volutes-shrunk', 'volutes.radius', `the volutes have a radius of ${f(built)} instead of ${f(asked)}, because there is no room for more`);
+  if (volutes.attach === 'apart') {
+    const { mesh } = parts.find(({ name }) => name === 'block')!;
+    const [{ positions: p }, { low }, { half }] = [mesh, boxOf(mesh), preset.block!];
+    let foot = 0;
+    for (let k = 0; k < p.length; k += 3) if (p[k + 1] < low[1] + 1e-4) foot = Math.max(foot, p[k] + volutes.edge * built); // the raised edge lies beside it
+    const is = `the foot between the volutes has a half width of ${f(foot)} instead of ${f(half)}`;
+    if (foot < half - SLACK) find('note', 'foot-narrowed', 'block.half', `${is}, because there is no room for more`);
+    if (foot > half + SLACK) find('note', 'foot-widened', 'block.half', `${is}, because its sides have too little height to lean out so far to the volutes`);
+  }
+  if (volutes.attach === 'stalks' && volutes.helix) {
+    // Both kinds are laid out as seen from the front, so there the eyes of two on the same stalk compare them.
+    const [helix, other] = ['helix', 'volute'].map((kind) => boxOf(parts.find(({ name }) => name === `volutes/stalk-0/${kind}/eye`)!.mesh)).map(({ low, high }) => high[0] - low[0]);
+    if (helix / other < volutes.helix - 0.01) find('note', 'helix-shrunk', 'volutes.helix', `the helices are ${f(helix / other)} times as large as the other volutes instead of ${f(volutes.helix)}, because there is no room for more between their stalks`);
+  }
 
   const stalk = (name: string) => /stalk-\d/.exec(name)?.[0]; // two that spring from the same one are allowed to cross there
   const [first, ...others] = pairs(solids).filter(([a, b]) => !(onStalks && stalk(a.name) === stalk(b.name)) && meet(a.mesh, b.mesh));
@@ -176,6 +196,21 @@ function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): Volu
     else find('error', 'volutes-in-leaves', 'volutes.radius', `the volutes run through rings.${index} ${where(points)}`);
   }
 
+  if (!onStalks) {
+    // What the block stands on may bulge out in front of it, but not through a volute. So look back from its points, as far as the
+    // floor of the channels: no volute should be there. Where the block rests on it, they touch.
+    const front = merge(solids.filter(({ name }) => name.startsWith('volutes/front')).map(({ mesh }) => mesh));
+    const [foot, bottom] = [parts.find(({ name }) => name === 'block')!.mesh, front].map((mesh) => boxOf(mesh).low[1]);
+    let floor = Infinity;
+    for (let k = 2; k < front.normals.length; k += 3) if (front.normals[k] > 0.5) floor = Math.min(floor, front.positions[k]);
+    const bulge: Point[] = [];
+    for (const { source, mesh: { positions: p } } of parts) {
+      if (/^(echinus|bead|bell)/.test(source)) for (let k = 0; k < p.length; k += 3) if (p[k + 2] > floor && p[k + 1] > bottom && Math.abs(p[k + 1] - foot) > SLACK) bulge.push([p[k], p[k + 1], p[k + 2]]);
+    }
+    const points = bulge.length ? cuts(slivers(bulge, ([x, y]) => [x, y, floor - 0.01]), front) : [];
+    if (points.length) find('error', 'volutes-pierced', 'block.deep', `what lies under the block comes through the volutes ${where(points)}; raise this, or lower volutes.radius`);
+  }
+
   if (onStalks) {
     // They come in copies, turned and mirrored, so it is enough to look at a few of them.
     for (const { name, mesh: { positions: p, normals: n } } of solids.filter(({ name }) => stalk(name) === 'stalk-0')) {
@@ -186,7 +221,7 @@ function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): Volu
     // Look up from the point that is furthest out. There should be an abacus. Those of two stalks meet both the front and the side of it.
     const abacus = parts.filter(({ source }) => source.startsWith('abacus.moldings'));
     const cover = merge(abacus.map(({ mesh }) => mesh));
-    const bare = abacus.length && solids.slice(0, 4).find(({ mesh }) => { const [x, y, z] = furthestOf(mesh); return !cuts(upFrom([x * 0.99, y, z * 0.99]), cover).length; });
+    const bare = abacus.length && solids.slice(0, 4).find(({ mesh }) => { const [x, y, z] = furthestOf(mesh); return !cuts(slivers([[x * 0.99, y, z * 0.99]], ([x, , z]) => [x, 99, z]), cover).length; });
     if (bare) find('warning', 'volutes-past-abacus', 'volutes.reach', `${bare.name} sticks out from under the abacus; lower this reach, or raise abacus.half`);
   }
   const furthest = Math.max(...solids.slice(0, 2).map(({ mesh }) => { const [x, , z] = furthestOf(mesh); return Math.hypot(x, z); }));
@@ -211,8 +246,12 @@ function furthestOf({ positions: p }: Mesh): Point {
   return [p[far], p[far + 1], p[far + 2]];
 }
 
-/** A sliver that runs straight up, to ask what is above a point. */
-const upFrom = ([x, y, z]: Point) => ({ positions: new Float32Array([x, y, z, x, 99, z, x, 99, z + 1e-4]), indices: new Uint32Array([0, 1, 2]) }) as Mesh;
+/** Thin triangles from some points to others, to ask what is between them. */
+const slivers = (points: Point[], to: (point: Point) => Point) =>
+  ({
+    positions: Float32Array.from(points.flatMap((point) => { const [x, y, z] = to(point); return [...point, x, y, z, x + 1e-5, y, z + 1e-5]; })),
+    indices: Uint32Array.from({ length: 3 * points.length }, (_, i) => i),
+  }) as Mesh;
 
 const boxes = new WeakMap<Mesh, { low: Point; high: Point }>();
 /** The lowest and highest x, y and z of a mesh. */

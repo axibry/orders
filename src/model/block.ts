@@ -6,7 +6,7 @@ import { clamp, mix } from './math.ts';
 import { merge, patch, reflected, turned, type Point } from './mesh.ts';
 import { cornerPalmette, palmette } from './palmette.ts';
 import type { Block, Volutes } from './preset.ts';
-import { solidsOf, spiralOf, voluteOf, type Volute } from './spiral.ts';
+import { solidsOf, spiralOf, voluteOf, type Start, type Volute } from './spiral.ts';
 
 export interface Oblong {
   solids: Solid[];
@@ -21,15 +21,15 @@ export interface Oblong {
 const GROUND = 0.07; // how far the ground of a palmette lies behind the front
 const { PI, abs, cos, max, min, sqrt } = Math;
 
-/** A block that stands on `foot`. Its volutes stay above `leaves`. */
-export function oblong(block: Block, volutes: Volutes | null, foot: number, leaves: number): Oblong {
+/** A block that stands at the height `foot`, on something round. Its volutes stay above `leaves`. */
+export function oblong(block: Block, volutes: Volutes | null, foot: number, round: number, leaves: number): Oblong {
   const { height, half, deep } = block;
   const at = (z: number): Place => (x, y, out) => [x, foot + y, z + out];
   /** A solid that runs from front to back, with an outline that is laid out flat. */
   const through = (outline: Piece, z: number): Solid => ({ name: outline.name, source: 'block', mesh: solidOf(outline, at(z), 2 * z, 1, 'upright') });
   if (!volutes) return { solids: [through(upTo('block', [[half, 0], [half, height]]), deep)], attached: [], top: { half, deep } };
 
-  const volute = fitted(block, volutes, foot - leaves - 0.03);
+  const volute = fitted(block, volutes, round, foot - leaves - 0.03);
   const { outer, inner, depth } = volute;
   // Front and back are slabs, just thick enough for their channels. The block and the bolsters run from one to the other.
   const thick = max(0.09, depth + 0.03);
@@ -77,15 +77,30 @@ export function oblong(block: Block, volutes: Volutes | null, foot: number, leav
   };
 }
 
-/** Volutes keep the size they are asked to have, unless there is no room for it. Joined ones may hang down as far as `below` the block. */
-function fitted({ height, half, deep }: Block, volutes: Volutes, below: number): Volute {
+/** Volutes keep the size they are asked to have, unless there is no room for it. Joined ones may hang down as far as `below` the block, but the band between them may not. */
+function fitted({ height, half, deep }: Block, volutes: Volutes, round: number, below: number): Volute {
   const apart = volutes.attach === 'apart';
   const way = apart ? PI / 2 : 0;
-  const { reach } = spiralOf({ ...volutes, radius: 1 }, way);
-  const room = apart ? height / (reach.up + reach.down + (volutes.leaves ? 0.25 : 0)) : min((half - 0.05) / reach.left, (height + below) / (reach.up + reach.down));
+  const { reach, at } = spiralOf({ ...volutes, radius: 1 }, way);
+  const band = reach.up - at(1 / volutes.turns)[1] + volutes.edge; // how wide it is where it comes to the volute, with its lower border
+  const bulge = sqrt(max(0, round ** 2 - deep ** 2)); // half the width of what stands out in front of the block, below it
+  const down = max(reach.down, volutes.edge + 0.12 - at(0)[1]); // the spiral of one that stands on the block begins a little above its foot
+  const room = apart
+    ? height / (reach.up + down + (volutes.leaves ? 0.25 : 0))
+    : min((half - 0.05) / reach.left, height / band, (height + below) / (reach.up + reach.down), max((half - bulge - 0.05) / reach.left, height / (reach.up + reach.down)));
   const look = { ...volutes, radius: min(volutes.radius, room) };
   const edge = look.edge * look.radius; // the raised one lies to the right of both lines
-  if (apart) return voluteOf(look, [volutes.gap + look.radius * reach.left, look.radius * reach.down], way, deep / 2, { outer: { from: [0, 0], way }, inner: { from: [half - edge, 0], way } });
+  if (apart) {
+    const eye: Flat = [look.radius * (volutes.gap + reach.left), look.radius * down];
+    /** Its stem starts as near to `x` as it can. It needs height to swing across, or it would sag below the foot. */
+    const stem = (x: number, t: number): Start => {
+      const [to, high] = at(t).map((s, q) => eye[q] + look.radius * s);
+      const most = 0.6 * (high - edge);
+      return { from: [clamp(x, to - most, to + most), 0], way };
+    };
+    const foot = min(half, eye[0] - 0.45 * eye[1]); // wider, and it would run into the volutes
+    return voluteOf(look, eye, way, deep / 2, { outer: stem(0, 0), inner: stem(foot - edge, 1 / volutes.turns) });
+  }
   return voluteOf(look, [half, height - look.radius * reach.up], way, deep / 2, { outer: { from: [0, height], way }, inner: { from: [0, edge], way } });
 }
 

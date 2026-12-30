@@ -15,13 +15,13 @@
       "lobes": 3, "leaflets": 4, "leafletTip": 0.35, "cut": 0.45, "waist": 0.19, "pipes": 0.03
     }
   ],
-  "volutes": { "attach": "stalks", "radius": 0.23, "turns": 2.2, "power": 1.6, "eye": 0.13, "edge": 0.1, "hollow": 0.2, "rise": 0.52, "reach": 0.89, "helix": 0.85, "leaves": 7 },
+  "volutes": { "attach": "stalks", "radius": 0.23, "turns": 2.2, "power": 1.6, "eye": 0.13, "edge": 0.1, "hollow": 0.2, "rise": 0.52, "reach": 0.89, "helix": 1.1, "leaves": 7 },
   "abacus": {
     "plan": "concave",
     "half": 1.54,
     "curve": 0.35,
     "cut": 0,
-    "flower": { "size": 0.24, "petals": 6 },
+    "flower": { "size": 0.2, "petals": 6 },
     "moldings": [
       { "type": "cavetto", "h": 0.147, "from": 0, "to": 0.09 },
       { "type": "flat", "h": 0.046, "from": 0.1 },

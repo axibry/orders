@@ -32,7 +32,7 @@ export function stalks(volutes: Extract<Volutes, { attach: 'stalks' }>, bell: (y
   const large = voluteOf(outer, eye, WAY, deepest, { outer: { from: [x0 - 0.03, collar], way: PI / 2, hold }, inner: { from: [x0 + 0.03, collar], way: PI / 2, hold: 0.8 * hold } });
   // The helix is laid out for the left half, where it winds the same way as the volute on the right.
   const round = spiralOf({ ...volutes, radius: 1 }, PI / 2).reach;
-  const inner = { ...volutes, radius: min(volutes.helix * outer.radius, (x0 - 0.04) / (round.left + round.right)) };
+  const inner = { ...volutes, radius: min(volutes.helix * outer.radius, (x0 + 0.04) / (round.left + round.right)) }; // its band may swing out a little before it curls in
   const small = voluteOf(inner, [-0.04 - round.right * inner.radius, height - 0.05 - round.up * inner.radius], PI / 2, deepest, { outer: { from: [-x0 - 0.03, collar], way: PI / 2 }, inner: { from: [-x0 + 0.03, collar], way: PI / 2 } });
 
   const onBell: Place = (x, y, out) => [x, y, sqrt(max(0, (bell(y) + out) ** 2 - x * x))];
@@ -109,17 +109,17 @@ function calyx({ eye, look, outer }: Volute, [x, y]: Flat, count: number, size: 
     return curve(from, [from[0] + reach * cos(way), from[1] + reach * sin(way)], [tip[0] - reach * cos(arrives), tip[1] - reach * sin(arrives)], tip, (t - PART) / (1 - PART));
   };
   const out = cut('out', fan, { count, web: 0.65, rows: 16, lift: (q) => 0.015 + 0.02 * q });
-  // The inner leaf rises, turns over and hangs down.
-  const tall = 0.55 * (low - y) + 0.15 * size;
-  const back = lineOf((t) => curve([x - 0.02, y], [x - 0.04, y + 1.2 * tall], [x - 0.27 * size, y + 1.4 * tall], [x - 0.27 * size, y + 0.62 * tall], t), 0, 1);
-  const hanging: Fan = (q, t) => beside(back, clamp(t * mix(0.9, 1, sin(q * PI))), (q - 0.24) * size * mix(0.12, 0.22, smooth(0.1, 0.8, t))); // mostly on the outer side of the bend, or the innermost leaflets would cross themselves
+  // The inner leaf rises, turns over below the helix and hangs down.
+  const tall = 0.4 * (low - y) + 0.15 * size;
+  const back = lineOf((t) => curve([x - 0.02, y], [x - 0.09 * size, y + 1.2 * tall], [x - 0.23 * size, y + 1.4 * tall], [x - 0.23 * size, y + 0.7 * tall], t), 0, 1);
+  const hanging: Fan = (q, t) => beside(back, clamp(t * mix(0.9, 1, sin(q * PI))), (q - 0.24) * size * mix(0.1, 0.15, smooth(0.1, 0.8, t))); // mostly on the outer side of the bend, or the innermost leaflets would cross themselves
   const over = cut('over', hanging, { tip: 0.7, count: few, web: 0.84, rows: 20, lift: (_, t) => 0.05 + 0.1 * smooth(0, 0.3, t) + 0.1 * smooth(0.2, 0.8, t) });
   // The leaflets of the cup rise side by side, then spread.
   const spreading: Fan = (q, t) => {
     const [lean, high] = [mix(-40, 48, q) * degrees, 0.95 * (low - y) * (1 - 0.3 * (2 * q - 1) ** 2)];
-    const root: Flat = [x + 0.07 * (2 * q - 1), y];
+    const root: Flat = [x + 0.05 * (2 * q - 1), y];
     const tip: Flat = [x + 0.62 * high * sin(lean), y + high];
-    return curve(root, [root[0] + 0.04 * (2 * q - 1), y + 0.4 * high], [tip[0] - 0.4 * high * sin(1.2 * lean), tip[1] - 0.4 * high * cos(1.2 * lean)], tip, t);
+    return curve(root, [root[0] + 0.3 * high * sin(lean), y + 0.4 * high], [tip[0] - 0.4 * high * sin(1.2 * lean), tip[1] - 0.4 * high * cos(1.2 * lean)], tip, t);
   };
   const cup = cut('cup', spreading, { count: few, web: 0.55, rows: 12, lift: (_, t) => 0.06 + 0.14 * smooth(0, 0.5, t) });
   return { over, out, cup };

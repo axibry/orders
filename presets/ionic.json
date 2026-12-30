@@ -6,7 +6,7 @@
   "bead": { "size": 0.12 },
   "echinus": { "height": 0.36, "out": 0.21, "eggs": 22 },
   "block": { "height": 0.57, "half": 1.15, "deep": 1.13 },
-  "volutes": { "attach": "joined", "radius": 0.88, "turns": 3.2, "power": 2.7, "eye": 0.165, "edge": 0.08, "rounds": 2, "hollow": 0.2, "waist": 0.3, "straps": 4, "leaves": 4 },
+  "volutes": { "attach": "joined", "radius": 0.84, "turns": 3.6, "power": 2.9, "eye": 0.172, "edge": 0.08, "rounds": 2, "hollow": 0.2, "waist": 0.3, "straps": 4, "leaves": 4 },
   "abacus": {
     "plan": "oblong",
     "half": 1.17,

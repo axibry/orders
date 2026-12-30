@@ -29,10 +29,11 @@ export function eggsOn(echinus: Echinus, cushion: Cushion): Solid[] {
   const wide = step * cushion(0.7)[0];
   const outline = Array.from({ length: 33 }, (_, i) => cushion(i / 32));
   const high = outline.slice(1).reduce((sum, [r, y], i) => sum + hypot(r - outline[i][0], y - outline[i][1]), 0);
+  const [, top] = outline[32];
   const place = (azimuth: number): Place => (x, y, out): Point => {
     const [r, height] = cushion(y / high, out - depth);
     const angle = azimuth + (x / wide) * step;
-    return [r * sin(angle), height, r * cos(angle)];
+    return [r * sin(angle), min(height, top), r * cos(angle)]; // everything is cut off level with the top
   };
 
   const belly = 0.62 * high; // where eggs are widest
@@ -53,11 +54,13 @@ export function eggsOn(echinus: Echinus, cushion: Cushion): Solid[] {
     const angle = (t - 0.5) * PI; // from the left, through the bottom, to the right
     return [side * sin(angle), belly - (belly - bottom) * cos(angle)];
   };
-  const along = lineOf((t) => (t < 0 ? [-oval(mix(belly, high, -t), side, bottom), mix(belly, high, -t)] : t > 1 ? [oval(mix(belly, high, t - 1), side, bottom), mix(belly, high, t - 1)] : round(t)), -1, 2);
+  const thick = 0.045 * wide;
+  const upward = (t: number) => mix(belly, high + min(thick, 0.3 * (high - belly)), t); // a little too far, so that the cut goes all the way across
+  const along = lineOf((t) => (t < 0 ? [-oval(upward(-t), side, bottom), upward(-t)] : t > 1 ? [oval(upward(t - 1), side, bottom), upward(t - 1)] : round(t)), -1, 2);
   const shell: Piece = {
     name: 'shell',
     rows: [-1, -0.75, -0.5, -0.25, ...rows(20), 1.25, 1.5, 1.75, 2],
-    at: (a, t) => beside(along, t, 0.045 * wide * a),
+    at: (a, t) => beside(along, t, thick * a),
     relief: (a) => 0.75 * depth * sqrt(1 - a * a),
   };
   // A narrow leaf that ends in an arrowhead.

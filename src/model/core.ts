@@ -46,9 +46,12 @@ type Plan = (out: number) => [x: number, z: number][][];
 const rectangle = (half: number, deep: number): ReturnType<Plan> => [[[-half, deep], [half, deep]], [[half, deep], [half, -deep]], [[half, -deep], [-half, -deep]], [[-half, -deep], [-half, deep]]];
 
 /** Four arcs that curve in between the corners, which are pointed, or cut off square to the diagonals. */
-function concave({ half, curve, cut }: Extract<Abacus, { plan: 'concave' }>): Plan {
+function concave({ half, curve, moldings, ...asked }: Extract<Abacus, { plan: 'concave' }>): Plan {
   const radius = (half * half + curve * curve) / (2 * curve);
   const centre = half - curve + radius; // of the front arc, on the way to the viewer
+  // Where moldings stand out, sides that curve in very far would not meet in a point. Then the corners are cut all the same.
+  const furthest = max(...moldings.flatMap(({ from, to }) => [from, to]));
+  const cut = asked.cut || (centre < SQRT2 * (radius - furthest) ? 0 : 0.05);
   const eighth = PI / 4;
   /** The angle from the middle of an arc to where it is so far from the diagonal. */
   const until = (r: number, apart: number) => asin(min(1, (centre - apart * SQRT2) / (SQRT2 * r))) - eighth;
@@ -184,7 +187,7 @@ export function buildCore({ bell, bead, rings, echinus, block, volutes, abacus }
     lowest = { half: foot, cornice: [bearing.half, top] };
   }
   const leaves = max(-Infinity, ...rings.map(({ rise }) => rise * height)); // up to where they rise
-  const body = block ? oblong(block, volutes, top, leaves) : undefined;
+  const body = block ? oblong(block, volutes, top, max(bearing.half, collar[0]), leaves) : undefined;
   if (block && body) {
     solids.push(...body.solids);
     attached.push(...body.attached);

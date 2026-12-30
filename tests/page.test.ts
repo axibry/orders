@@ -5,6 +5,7 @@ import { withPage } from '../tools/page.ts';
 
 it('keeps every change in its address, and explains one that cannot work', async () => {
   const seen = await withPage(async (page) => {
+    await page.setViewportSize({ width: 1024, height: 480 }); // small pictures are drawn sooner
     const open = (address: string) => page.evaluate((address) => void (location.hash = address), address);
 
     await open('crocket&rings.9.turn=5');

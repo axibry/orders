@@ -1,6 +1,6 @@
 // Palmettes, laid out flat: the large one between Aeolic volutes, and the small ones in the corners beside Ionic ones.
 import { beside, curve, lineOf, mirrored, type Fan, type Flat, type Piece } from './flat.ts';
-import { clamp, mix, smooth, whereReaches } from './math.ts';
+import { clamp, levelOff, mix, smooth, whereReaches } from './math.ts';
 import type { Volute } from './spiral.ts';
 
 const { PI, abs, atan2, cos, hypot, min, sin, sqrt } = Math;
@@ -43,7 +43,8 @@ export function palmette({ eye, look, outer }: Volute, count: number, height: nu
     const beyondLast = clamp((p - outermost) / (1 - outermost));
     const tip: Flat = [p < outermost ? (p / outermost) * x : mix(x, end, beyondLast), mix(y, endY, beyondLast)];
     const reach = 0.42 * hypot(tip[0] - start[0], tip[1] - start[1]);
-    const [u, v] = curve(start, [start[0] + reach * sin(from), start[1] + reach * cos(from)], [tip[0] - reach * sin(to), tip[1] - reach * cos(to)], tip, t);
+    const back = p ? min(reach, (0.8 * tip[0]) / sin(to)) : reach; // no leaf crosses the middle, however high they rise
+    const [u, v] = curve(start, [start[0] + reach * sin(from), start[1] + reach * cos(from)], [tip[0] - back * sin(to), tip[1] - back * cos(to)], tip, t);
     return [q < 0.5 ? -u : u, v];
   };
   const leaves = Array.from({ length: count }, (_, i) => {
@@ -51,7 +52,7 @@ export function palmette({ eye, look, outer }: Volute, count: number, height: nu
     const middle = lineOf((t) => fan(q, t), 0, 1);
     return leaf(`leaf-${i}`, middle.at, (t) => {
       const [[x0, y0], [x1, y1], [u, v]] = [fan(q - 0.01, t), fan(q + 0.01, t), middle.right(t)];
-      return min((1.3 * abs((x1 - x0) * u + (y1 - y0) * v)) / 0.04 / count, broad(abs(2 * q - 1))); // they overlap, so that no slit opens between them
+      return levelOff((1.4 * abs((x1 - x0) * u + (y1 - y0) * v)) / 0.04 / count, broad(abs(2 * q - 1))); // they overlap, so that no slit opens between them
     });
   });
   const onVolute = (t: number) => mix(ROOT - 6 * degrees, REACH, t);
@@ -87,7 +88,7 @@ function away(at: (t: number) => Flat, until: number) {
   const far = [0];
   for (let i = 1; i < points.length; i++) far.push(far[i - 1] + hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
   return (distance: number) => {
-    const i = clamp(far.findIndex((d) => d >= distance), 1, 64);
+    const i = clamp(far.filter((d) => d < distance).length, 1, 64);
     const k = clamp((distance - far[i - 1]) / (far[i] - far[i - 1]));
     return [mix(points[i - 1][0], points[i][0], k), mix(points[i - 1][1], points[i][1], k)] as Flat;
   };

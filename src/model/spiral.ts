@@ -2,8 +2,8 @@
 //
 // The outer edge of the band is the spiral r(t) = eye + (radius - eye) (1 - t)^power, with t from 0 at its outer end to 1 at the
 // eye. One turn further in, the same spiral is the band's inner edge. A raised edge runs along the outer one. Its inner side is
-// a spiral of its own, so that it narrows on the way in. Volutes drawn with a compass come close to this formula: turns 3.2
-// and power 2.7 to those of the temple on the Ilissus (James Stuart and Nicholas Revett, The Antiquities of Athens, vol. 1,
+// a spiral of its own, so that it narrows on the way in. Volutes drawn with a compass come close to this formula: turns 3.6
+// and power 2.9 to those of the temple on the Ilissus (James Stuart and Nicholas Revett, The Antiquities of Athens, vol. 1,
 // ch. 2, pl. 7), turns 2.5 and power 1.5 to those of Neandria.
 import { beside, boss, curve, lineOf, solidOf, type Flat, type Line, type Piece, type Place } from './flat.ts';
 import { mix } from './math.ts';

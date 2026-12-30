@@ -88,14 +88,14 @@ export const echinusSettings = {
 
 export const blockSettings = {
   height: [0.6, 0.2, 4, 'height of the block'],
-  half: [1.15, 0.5, 2.5, 'half its width from side to side; joined volutes have their eyes under its ends'],
+  half: [1.15, 0.5, 2.5, 'half its width from side to side; joined volutes have their eyes under its ends, and those that stand apart have their foot between them'],
   deep: [1.1, 0.5, 2, 'half its width from front to back'],
 } as const satisfies Table;
 
 /** What all volutes have. Most lengths are shares of the radius, so that a volute keeps its looks at any size. */
-const spiralSettings = (radius: number, turns: number, power: number) =>
+const spiralSettings = ([radius, least, most]: [number, number, number], turns: number, power: number) =>
   ({
-    radius: [radius, 0.1, 2.5, 'from the middle of the eye to the edge of the volute, where its spiral begins; smaller if there is no room'],
+    radius: [radius, least, most, 'from the middle of the eye to the edge of the volute, where its spiral begins; smaller if there is no room'],
     turns: [turns, 1.25, 4, 'how often the band winds round'],
     power: [power, 1, 3.5, 'how the turns draw together: evenly at 1; the higher, the sooner'],
     eye: [0.17, 0.06, 0.4, 'radius of the eye, as a share of the radius'],
@@ -109,20 +109,20 @@ const spiralSettings = (radius: number, turns: number, power: number) =>
 export const voluteSettings = {
   /** Aeolic: they stand side by side on the block, with a palmette between them. */
   apart: {
-    ...spiralSettings(1.6, 2.5, 1.5),
-    gap: [0.15, 0.02, 0.6, 'half the space between the two volutes, where the palmette is rooted'],
+    ...spiralSettings([1.6, 0.5, 2.5], 2.5, 1.5),
+    gap: [0.09, 0.01, 0.4, 'half the space between the two volutes, where the palmette is rooted, as a share of the radius'],
     leaves: [5, 0, 11, 'leaves of the palmette, besides the two that lie on the volutes; 0 leaves it out'],
   },
   /** Ionic: one band joins them across the top of the block. */
   joined: {
-    ...spiralSettings(0.88, 3.2, 2.7),
+    ...spiralSettings([0.84, 0.2, 1.6], 3.6, 2.9),
     waist: [0.3, 0, 0.6, 'how much the bolsters, the rolls at the sides, narrow in the middle'],
     straps: [3, 0, 6, 'bands tied round their middle'],
     leaves: [4, 0, 7, 'leaves of the small palmettes that fill the corners beside the volutes; 0 leaves them out'],
   },
   /** Corinthian: they spring from eight stalks between the leaves, two for each corner of the abacus and two for the middle of each side. */
   stalks: {
-    ...spiralSettings(0.23, 2, 1.6),
+    ...spiralSettings([0.23, 0.08, 0.4], 2, 1.6),
     rise: [0.52, 0.2, 0.8, 'height of the stalks, up to where they open, as a share of the bell'],
     reach: [0.9, 0.5, 1, 'how far the volutes reach out toward the corners of the abacus'],
     helix: [0.85, 0, 1.2, 'size of the helices, the volutes beside the middle of each side, as a share of the others; 0 leaves them out'],
