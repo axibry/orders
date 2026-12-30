@@ -80,7 +80,7 @@ const commands: Record<string, Command> = {
     help: 'one drawing in every view that --show can give, side by side',
     async run([name]) {
       const recipe = load(name);
-      const draft = (show: string) => !['ink', 'lines', 'hatching', 'why'].includes(show); // only lines need care
+      const draft = (show: string) => !['ink', 'lines', 'hatching', 'why', 'rulings'].includes(show); // only lines need care
       return montage(shows.map((show) => ({ caption: show, recipe: { ...recipe, view: { dpi: 150, draft: draft(show), ...recipe.view, show } } })), 4, nameFor(name, 'views'));
     },
   },
@@ -380,7 +380,8 @@ ${Object.entries(commands).map(([name, { use, help }]) => `  ${`${name} ${use}`.
 A preset is a name in presets/, a JSON file, a picture made by \`shot\`, or random:<seed>.\n
   --set path=value   change a setting, as often as you like; \`settings\` lists the paths
   --show view        ${shows.join(', ')}
-                     (why: outlines black, edges blue, folds red, lobes purple, seams green, creases orange)
+                     (why: outlines black, edges blue, folds red, lobes purple, seams green, creases orange;
+                     rulings: how shading lines run, as if there were as many everywhere)
   --at part          look closely at one part, such as rings.1/leaf-03
   --crop x0,y0,x1,y1 look closely at an area, in neck radii: x from the axis, y from the foot of the bell
   --yaw, --tilt      turn the capital, or look from above, in degrees

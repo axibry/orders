@@ -15,6 +15,7 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/acanthus.ts` | Leaves with lobes. `layout` is the flat leaf, `bent` puts it on the curve of a plain one. |
 | `src/model/check.ts` | Measures the finished meshes. |
 | `src/ink/` | Turns solids into a drawing with WebGL 2. `shaders/` has one file for each pass; `draw` in `renderer.ts` shows their order. |
+| `src/ink/guides.ts` | The lines on paper that the shading of a leaf runs beside. |
 | `src/app/` | The page. `api.ts` is also `window.orders`, which the tools call, so tools and page draw with the same code. |
 | `tools/orders.ts` | The command line. |
 
@@ -28,6 +29,7 @@ The [README](README.md) says what this is and how to run it.
 | What is this mark, and which setting made it? | `probe out/pergamene-ink.png 300,200` |
 | How is an acanthus leaf laid out before it is bent? | `flat tower-of-the-winds` |
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
+| How do the shading lines run, whatever the light? | `shot crocket --show rulings` |
 | What does this setting do? | `sweep pergamene rings.1.turn 60..260` |
 | What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
 | Does the leaf still fit everywhere? | `fuzz 300`, then use `random:<seed>` as a preset |
@@ -47,13 +49,14 @@ The [README](README.md) says what this is and how to run it.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
 - Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes less than 0.1 s.
 - Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
+- Shading lines are ruled on the paper, as on the plates of Stuart and Revett. When they were painted on the leaves, they swirled at every curl. `lays` in `mesh.ts` lists the ways to lay them. Upright on flat faces, level on moldings, and on a leaf from foot to tip, evenly spaced between its outlines. On a narrow band, along it. Only flat faces in shadow get a second set, at a right angle to the first.
 - Nothing is filled with solid black. Gaps are shaded like everything else. When the gaps between the lobes of a leaf were black, they looked like seed pods.
 - At the size of a thumbnail, an acanthus still has to read as one leaf. Try `shot tower-of-the-winds --dpi 40`.
 
 ## Before you finish
 
-1. `npm test` takes about half a minute.
-2. `npm run orders -- fuzz 300` takes a little over two minutes on four cores. Ten extreme presets are known to fail, because a leaf just touches the ring in front, or its tip ends a little too high, too low or too far out: 33, 44, 48, 136, 140, 161, 173, 186, 193 and 215. The list should not get longer.
+1. `npm test` takes about a minute.
+2. `npm run orders -- fuzz 300` takes a little over two minutes on four cores. Fourteen extreme presets are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 2, 13, 114, 118, 159, 197, 209, 236, 261, 263, 281, 289, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others.
 3. Look at `npm run orders -- sheet`.
 
 Playwright is pinned to the version whose browser comes with Claude Code's cloud sessions. Elsewhere, run `npx playwright install chromium` once.

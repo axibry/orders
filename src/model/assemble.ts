@@ -5,7 +5,7 @@ import { mix, smooth, type RZ } from './math.ts';
 import type { Part } from './mesh.ts';
 import { readPreset, type Preset, type Ring } from './preset.ts';
 import type { Raw } from './settings.ts';
-import { crown, faceAt, fitLeaf, LATEST_TURN, pointsOn, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './shape.ts';
+import { crown, faceAt, fitLeaf, LATEST_TURN, pointsOn, shapeAt, SWELL, thickest, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './shape.ts';
 
 /** One ring after fitting. Checks and debug views use it to compare what was asked for with what was built. */
 export interface BuiltRing {
@@ -78,7 +78,7 @@ export function assemble(preset: Preset): Capital {
 }
 
 /** How far the face of a leaf can stand off the surface it lies against. */
-const relief = (ring: Ring) => ring.thick + Math.abs(ring.hollow) + crown(ring, 0);
+const relief = (ring: Ring, thick = ring.thick) => thick + Math.abs(ring.hollow) + crown(ring, 0);
 
 /** Divide a ring into slots, one for each leaf. `out` moves the whole ring away from the bell. */
 function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: number): Slot[] {
@@ -91,7 +91,7 @@ function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: n
   const line = (y: number) => mix(low[0], high[0], (y - low[1]) / (high[1] - low[1]));
   // Whatever the line says, leave room for the leaf itself. Where the bell leans out, its thickness measures more across than through.
   const steep = (y: number) => Math.hypot(1, (seat(y + 1e-3) - seat(y - 1e-3)) / 2e-3);
-  const limit = (y: number) => Math.max(core.bell(y) + ring.reach * (line(y) - core.bell(y)), seat(y) + (relief(ring) + 0.03) * steep(y));
+  const limit = (y: number) => Math.max(core.bell(y) + ring.reach * (line(y) - core.bell(y)), seat(y) + (relief(ring, thickest(ring)) + 0.03) * steep(y));
 
   // Leaves grow from behind the bead. If all rings together are too thick for it to hide, they are pressed in at the foot.
   // Every ring is pressed by the same share, which keeps them in order.

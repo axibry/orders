@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Capital } from '../model/assemble.ts';
-import type { Part } from '../model/mesh.ts';
+import type { Part, Point } from '../model/mesh.ts';
 import { Mistake } from '../model/settings.ts';
+import { guideAlong, KNOTS, upright } from './guides.ts';
 import { shows, type Box, type InkSettings, type View } from './settings.ts';
 import common from './shaders/common.glsl?raw';
 import evenOut from './shaders/even.glsl?raw';
@@ -80,7 +81,7 @@ export function createInk() {
   const plate = target(THREE.UnsignedByteType);
 
   const passes = {
-    surface: shader('surface', surface, solid),
+    surface: shader('surface', surface, `#define RULED\n${solid}`),
     near: shader('near', near, solid),
     find: pass('find', findLines),
     weigh: pass('weigh', weighLines),
@@ -100,6 +101,7 @@ export function createInk() {
     renderer.render(mesh, camera);
   };
   let parts = new THREE.DataTexture();
+  let guides = new THREE.DataTexture();
   const viewer = new THREE.OrthographicCamera();
   const light = new THREE.OrthographicCamera();
   let placed: { capital: Capital; yaw: number; tilt: number; bounds: THREE.Box3 } | undefined;
@@ -117,6 +119,8 @@ export function createInk() {
     // Seen straight on, the viewer's x and y are the capital's own, and z counts from the axis toward the viewer.
     viewer.rotation.set(degToRad(-tilt), degToRad(-yaw), 0, 'YXZ');
     viewer.updateMatrixWorld();
+    guides.dispose();
+    guides = guidesFor(capital, viewer);
     placed = { capital, yaw, tilt, bounds: boundsOf(capital.parts, viewer) };
     return placed.bounds;
   }
@@ -185,6 +189,7 @@ export function createInk() {
       tPlace: seen.textures[0],
       tFace: seen.textures[1],
       tParts: parts,
+      tGuides: guides,
       tShadow: fromLight.texture,
       tNear: fromViewer.texture,
       tTone: tone.texture,
@@ -286,13 +291,13 @@ function oneGeometry(parts: Part[]) {
   const normal = new Float32Array(vertices * 3);
   const part = new Float32Array(vertices);
   const group = new Float32Array(vertices);
-  const ruling = new Float32Array(vertices * 2);
+  const ruling = new Float32Array(vertices * 3);
   const index = new Uint32Array(parts.reduce((n, { mesh }) => n + mesh.indices.length, 0));
   let [v, k] = [0, 0];
   for (const { id, group: own, mesh } of parts) {
     position.set(mesh.positions, v * 3);
     normal.set(mesh.normals, v * 3);
-    ruling.set(mesh.rulings, v * 2);
+    ruling.set(mesh.rulings, v * 3);
     for (const i of mesh.indices) index[k++] = i + v;
     const end = v + mesh.positions.length / 3;
     part.fill(id, v, end);
@@ -304,7 +309,7 @@ function oneGeometry(parts: Part[]) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   geometry.setAttribute('part', new THREE.BufferAttribute(part, 1));
   geometry.setAttribute('group', new THREE.BufferAttribute(group, 1));
-  geometry.setAttribute('ruling', new THREE.BufferAttribute(ruling, 2));
+  geometry.setAttribute('ruling', new THREE.BufferAttribute(ruling, 3));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   return geometry;
 }
@@ -312,10 +317,28 @@ function oneGeometry(parts: Part[]) {
 /** What the shaders need to know about each part, by number. */
 function tableOf({ parts, rings }: Capital) {
   const width = 512;
-  const table = new Float32Array(width * Math.ceil(parts.length / width) * 4);
-  for (const { id, lobe, name } of parts) table.set([lobe, name === 'bell' ? 1 : 0], (id - 1) * 4);
+  const table = new Float32Array(width * ceil(parts.length / width) * 4);
+  const leaves = leavesOf(parts);
+  for (const { id, lobe, name, leaf } of parts) table.set([lobe, name === 'bell' ? 1 : 0, leaf ? 1 + 2 * leaves.indexOf(leaf) : 0], (id - 1) * 4);
   // Rings run from back to front.
   rings.forEach((ring, i) => ring.parts.forEach(({ id }) => (table[(id - 1) * 4 + 1] = 1 - (i + 1) / rings.length)));
+  return textureOf(table, width);
+}
+
+/** The guides that shading lines run beside: first the upright one, then two for each leaf, for its face and its back. */
+function guidesFor({ parts }: Capital, viewer: THREE.Camera) {
+  const point = new THREE.Vector3();
+  const seen = (p: Point) => point.fromArray(p).transformDirection(viewer.matrixWorldInverse).multiplyScalar(hypot(...p)).toArray() as Point;
+  const along = leavesOf(parts).flatMap(({ azimuth, middles }) => [guideAlong(middles.face, azimuth, 1, seen), guideAlong(middles.back, azimuth, -1, seen)]);
+  const guides = [upright(), ...along];
+  const table = new Float32Array(guides.length * KNOTS * 4);
+  guides.forEach((guide, i) => table.set(guide, i * KNOTS * 4));
+  return textureOf(table, KNOTS);
+}
+
+const leavesOf = (parts: Part[]) => [...new Set(parts.flatMap(({ leaf }) => leaf ?? []))];
+
+function textureOf(table: Float32Array, width: number) {
   const texture = new THREE.DataTexture(table, width, table.length / width / 4, THREE.RGBAFormat, THREE.FloatType);
   texture.needsUpdate = true;
   return texture;

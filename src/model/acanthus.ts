@@ -47,11 +47,11 @@ export function acanthus(shape: LeafShape): Solid[] {
   // Rule the leaflets of a lobe as if they were one surface, or each would have to find room for a line of its own.
   for (const lobe of new Set(strips.map((strip) => strip.lobe))) {
     const own = strips.flatMap((strip, i) => (strip.lobe === lobe && !strip.laid ? [{ x: strip.at(0, 0)[0], rulings: solids[i].mesh.rulings }] : [])).sort((a, b) => a.x - b.x);
-    const widths = own.map(({ rulings }) => rulings[2 * ACROSS] - rulings[0]);
+    const widths = own.map(({ rulings }) => rulings[3 * ACROSS] - rulings[0]);
     let left = -widths.reduce((sum, width) => sum + width, 0) / 2;
     own.forEach(({ rulings }, j) => {
       const move = left - rulings[0];
-      for (let k = 0; k < rulings.length; k += 2) rulings[k] += move;
+      for (let k = 0; k < rulings.length; k += 3) rulings[k] += move;
       left += widths[j];
     });
   }

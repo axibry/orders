@@ -3,10 +3,25 @@ export type Point = [x: number, y: number, z: number];
 export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
-  /** Two numbers per vertex, in neck radii: how far across the shading lines it lies, and how far along them. */
+  /** Three numbers per vertex: how far across the shading lines it lies, how far along them, both in neck radii, and how they are laid: an index in `lays`. */
   rulings: Float32Array;
   indices: Uint32Array;
 }
+
+/**
+ * How shading lines can be laid over a surface. The shaders know these by number.
+ * - `own`: as the rulings say.
+ * - `flat`: as the rulings say, on a flat face. In shadow, a second set crosses them at right angles.
+ * - `upright`: upright and evenly spaced on paper, however round the surface is.
+ * - `face` and `back`: on paper too, along the middle of a leaf.
+ * - `hollow`: like `face`, for a hollow with a border round it. The ink draws a line where it begins.
+ * - `end` and `side`: like `upright` and `own`, for the edges of a leaf that is cut off square. The ink draws lines round them as well.
+ */
+export const lays = ['own', 'flat', 'upright', 'face', 'back', 'hollow', 'end', 'side'] as const;
+export type Lay = (typeof lays)[number];
+
+/** The line down the middle of a leaf's face or back, from foot to tip, with one of the edges beside it, as if the leaf faced the viewer. */
+export type Middle = { lean: number; centre: Point; edge: Point }[];
 
 /** A closed solid. Parts overlap and are never fused: the ink finds its lines where the id changes. */
 export interface Part {
@@ -20,7 +35,11 @@ export interface Part {
   /** The preset path that made it, so a mark on the page leads back to a setting. */
   source: string;
   mesh: Mesh;
+  /** The leaf it belongs to, for lines that are laid along that. All parts of a leaf share this. */
+  leaf?: { azimuth: number; middles: Middles };
 }
+
+export type Middles = { face: Middle; back: Middle };
 
 /** `Math.hypot` is many times slower, and this runs several times for every vertex. */
 const size = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
@@ -28,9 +47,9 @@ const size = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * 
 /**
  * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
  * Shading is smooth inside the patch and has a hard edge at its border. `wrap` joins the left border to the right one.
- * Lines are ruled from bottom to top, or from left to right if they are to be `level`.
+ * `rule` says how far across and along the shading lines a point lies. Without it, they run along the grid from bottom to top.
  */
-export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean; level?: boolean } = {}): Mesh {
+export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean; lay?: Lay; rule?: (point: Point, i: number, j: number) => [across: number, along: number] } = {}): Mesh {
   const row = nu + 1;
   const positions = new Float32Array(row * (nv + 1) * 3);
   const normals = new Float32Array(positions.length);
@@ -72,24 +91,29 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     for (let q = 0; q < 3; q++) normals[k + q] /= length;
   }
 
-  // Rulings run along the grid. They are as far apart as where the grid is widest, and close in where it narrows.
-  const steps = (count: number, others: number, at: (step: number, other: number) => number, stride: number) => {
-    const along = new Float64Array(count + 1);
-    for (let k = 1; k <= count; k++) {
-      let widest = 0;
-      for (let other = 0; other <= others; other++) {
-        const p = 3 * at(k, other);
-        const q = p - 3 * stride;
-        widest = Math.max(widest, size(positions[p] - positions[q], positions[p + 1] - positions[q + 1], positions[p + 2] - positions[q + 2]));
-      }
-      along[k] = along[k - 1] + widest;
+  const columns = o.rule || o.lay ? [] : widths(positions, nu, nv);
+  const rulings = new Float32Array(positions.length);
+  for (let j = 0, k = 0; j <= nv; j++) {
+    for (let i = 0; i <= nu; i++, k += 3) {
+      const [across, along] = o.rule ? o.rule([positions[k], positions[k + 1], positions[k + 2]], i, j) : [columns[i] ?? 0, 0];
+      rulings.set([across, along, lays.indexOf(o.lay ?? 'own')], k);
     }
-    return along.map((x) => x - along[count] / 2); // counted from the middle, so that both halves look the same
-  };
-  const [across, up] = [steps(nu, nv, (i, j) => j * row + i, 1), steps(nv, nu, (j, i) => j * row + i, row)];
-  const rulings = new Float32Array((positions.length / 3) * 2);
-  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 2) [rulings[k], rulings[k + 1]] = o.level ? [up[j], across[i]] : [across[i], up[j]];
+  }
   return { positions, normals, rulings, indices: indices.slice(0, used) };
+}
+
+/** How far across a grid each of its columns lies, counted from the middle, so that both halves look the same. Columns are as far apart as where the grid is widest. */
+function widths(positions: Float32Array, nu: number, nv: number) {
+  const across = new Float64Array(nu + 1);
+  for (let i = 1; i <= nu; i++) {
+    let widest = 0;
+    for (let j = 0; j <= nv; j++) {
+      const p = 3 * (j * (nu + 1) + i);
+      widest = Math.max(widest, size(positions[p] - positions[p - 3], positions[p + 1] - positions[p - 2], positions[p + 2] - positions[p - 1]));
+    }
+    across[i] = across[i - 1] + widest;
+  }
+  return Array.from(across, (x) => x - across[nu] / 2);
 }
 
 export function merge(meshes: Mesh[]): Mesh {
@@ -105,7 +129,7 @@ export function merge(meshes: Mesh[]): Mesh {
   for (const m of meshes) {
     out.positions.set(m.positions, vertex * 3);
     out.normals.set(m.normals, vertex * 3);
-    out.rulings.set(m.rulings, vertex * 2);
+    out.rulings.set(m.rulings, vertex * 3);
     for (const i of m.indices) out.indices[index++] = i + vertex;
     vertex += m.positions.length / 3;
   }

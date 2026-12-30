@@ -37,7 +37,7 @@ export const SMALL = 36;
 export const DPI = [20, 4800] as const;
 
 /** What to show. The order matters: the shader knows them by number. */
-export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why'] as const;
+export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why', 'rulings'] as const;
 
 export const viewSettings = {
   yaw: [0, -180, 180, 'turns the capital, in degrees; the light stays with the viewer'],

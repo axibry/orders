@@ -24,22 +24,25 @@ export const ringSettings = {
   offset: [0, 0, 1, 'turns the ring by this many steps; 0.5 puts leaves between those of another ring'],
   share: [0.95, 0.2, 1, 'leaf width as a share of its step round the ring; at 1, neighbours touch'],
   rise: [0.92, 0.2, 1, 'height of the leaf as a share of the bell'],
-  reach: [1, 0.2, 2, 'how far the tip may project; 1 stops at the line from bead to abacus edge'],
+  reach: [1, 0.2, 3, 'how far the tip may project; 1 stops at the line from bead to abacus edge'],
   standoff: [0, 0, 0.15, 'extra gap between the leaf and whatever it lies against'],
   // The character of the leaf that fills it.
   base: [0.9, 0.3, 1, 'width at the foot, as a share of the widest point'],
-  widest: [0.7, 0.1, 0.9, 'where along the leaf it is widest'],
+  widest: [0.7, 0.1, 0.97, 'where along the leaf it is widest'],
   tip: [0.7, 0, 1, 'outline of the tip, from pointed (0) to round (1)'],
+  splay: [0, 0, 1, 'how much the leaf widens as it leans out; at 1, tips stay as close to each other as feet'],
   hollow: [0, -0.12, 0.12, 'shape of the face: hollow above 0, bulging below'],
+  rim: [0, 0, 0.08, 'width of a flat border round a hollow face; 0 leaves it out'],
   arch: [0.25, 0, 0.8, 'how far the sides droop where the leaf turns over, as a share of its half width'],
   rib: [0, 0, 0.08, 'height of the midrib; 0 leaves it out'],
   thick: [0.06, 0.02, 0.12, 'how far the leaf stands out from what it lies against'],
+  blunt: [0, 0, 1, 'how the leaf ends: 0 thins out to an edge, 1 swells to three times its thickness and is cut off'],
   turnStart: [0.75, 0.3, 0.97, 'where along the leaf the turn begins; delayed if the tip would not fit'],
   turn: [140, 0, 300, 'how far the tip turns, in degrees: 90 is level, 180 points down'],
   tightness: [1.6, 1, 4, 'an even curl at 1; higher saves the curl for the end of the turn'],
   hang: [0, 0, 0.6, 'share of the turned part that hangs straight once the turn is done'],
   vary: [0, 0, 1, 'how much each leaf differs from the next, as if carved by hand'],
-  // What a nested leaf is made of. Its outline and its curve are those of the plain leaf above.
+  // What a nested leaf is made of. Its outline and its curve are those of the plain leaf above. It has no rim and no blunt end.
   lobes: [0, 0, 5, 'lobes on each side, which make the leaf an acanthus; 0 leaves it plain'],
   leaflets: [5, 3, 7, 'leaflets in each lobe'],
   leafletTip: [0.2, 0, 1, 'outline of the leaflets, from pointed and Greek (0) to round and Roman (1)'],
@@ -135,16 +138,23 @@ export function readPreset(raw: Raw): Preset {
   return preset;
 }
 
-/** A preset with every number picked at random, however odd the result. For finding settings that break something. */
+/**
+ * A preset with every number picked at random, however odd the result. For finding settings that break something.
+ * Each number has a random sequence of its own, so a new setting leaves all others as they were.
+ */
 export function randomPreset(seed: number): Raw {
-  const next = random(seed);
-  const pick = (table: Table) =>
+  const pick = (at: string, table: Table) =>
     Object.fromEntries(
       Object.entries(table).map(([key, [normal, min, max]]) => {
+        const next = randomFor(`${seed} ${at}${key}`);
         // What is off unless asked for stays off half of the time, because that is a case of its own.
         if (normal === min && next() < 0.5) return [key, min];
         return [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))];
       }),
     );
-  return { title: `Random ${seed}`, seed, bell: pick(bellSettings), rings: Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(ringSettings)) };
+  const rings = 1 + Math.floor(randomFor(`${seed} rings`)() * 3);
+  return { title: `Random ${seed}`, seed, bell: pick('bell.', bellSettings), rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
 }
+
+/** Repeatable random numbers that belong to a name (FNV-1a). */
+const randomFor = (name: string) => random([...name].reduce((hash, letter) => Math.imul(hash ^ letter.charCodeAt(0), 0x01000193), 0x811c9dc5));

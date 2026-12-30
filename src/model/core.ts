@@ -19,15 +19,18 @@ const solid = (runs: Run[]): Run[] => {
 
 // Engravers rule flat bands with upright lines and curved ones with level lines, which tells them apart at a glance.
 const isCurved = (run: Run) => run.length > 2;
+const isLid = (run: Run) => !isCurved(run) && run[0][1] === run[1][1];
+const level = { rule: ([, y]: Point): [number, number] => [y, 0] };
+const lid = { lay: 'flat', rule: ([x, , z]: Point): [number, number] => [x, z] } as const;
 
 /** Spin an outline round the axis. */
 export const lathe = (runs: Run[]): Mesh =>
   merge(
     solid(runs).map((run) =>
       patch(AROUND, run.length - 1, (i, j) => {
-        const angle = (((i % AROUND) / AROUND) * 2 - 1) * PI; // starts at the back, where nobody sees that the rulings do not meet
+        const angle = (((i % AROUND) / AROUND) * 2 - 1) * PI;
         return [run[j][0] * sin(angle), run[j][1], run[j][0] * cos(angle)];
-      }, { wrap: true, level: isCurved(run) }),
+      }, { wrap: true, ...(isCurved(run) ? level : isLid(run) ? lid : { lay: 'upright' }) }),
     ),
   );
 
@@ -35,20 +38,17 @@ export const lathe = (runs: Run[]): Mesh =>
 export const square = (runs: Run[]): Mesh =>
   merge(
     solid(runs).flatMap((run) =>
-      [0, 1, 2, 3].map((side) => {
-        const face = patch(1, run.length - 1, (i, j): Point => {
+      [0, 1, 2, 3].map((side) =>
+        patch(1, run.length - 1, (i, j): Point => {
           const [half, y] = run[j];
           const x = (i * 2 - 1) * half;
           return [[x, y, half], [half, y, -x], [-x, y, -half], [-half, y, x]][side] as Point;
-        }, { level: isCurved(run) });
-        // Upright lines stay upright, even where a side gets wider toward the top.
-        if (!isCurved(run)) run.forEach(([half], j) => face.rulings.set([-half], 4 * j) ?? face.rulings.set([half], 4 * j + 2));
-        return face;
-      }),
+        }, isCurved(run) ? level : isLid(run) ? lid : { lay: 'flat', rule: ([x, y, z]) => [side % 2 ? z : x, y] }),
+      ),
     ),
   );
 
-export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh'> {
+export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'leaf'> {
   /** Which lobe of a leaf it belongs to, if the leaf has any. */
   lobe?: number;
 }

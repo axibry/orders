@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { build, type Capital } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
-import { cuts, merge, type Mesh, type Point } from '../src/model/mesh.ts';
+import { cuts, lays, merge, type Mesh, type Point } from '../src/model/mesh.ts';
 import { readPreset } from '../src/model/preset.ts';
 import { withSetting, type Raw } from '../src/model/settings.ts';
 
@@ -28,7 +28,7 @@ describe('capitals', () => {
   });
 
   it('keeps leaves apart when the rings have unlike counts', () => {
-    const raw = withSetting(withSetting(preset('pergamene'), 'rings.0.count', 17), 'rings.1.count', 23);
+    const raw = withSetting(withSetting(preset('two-tiers'), 'rings.0.count', 17), 'rings.1.count', 23);
     expect(errors(build(raw))).toEqual([]);
   });
 
@@ -39,6 +39,46 @@ describe('capitals', () => {
     const other = build({ ...raw, seed: 2 });
     const moved = other.parts.filter(({ mesh }, i) => mesh.positions.some((x, k) => x !== a.parts[i].mesh.positions[k]));
     expect(new Set(moved.map(({ source }) => source))).toEqual(new Set(['rings.0']));
+  });
+});
+
+it.each(names)('never lets shading lines cross on a leaf of %s', (name) => {
+  const crossed = build(preset(name)).parts.filter(({ mesh }) => mesh.rulings.some((lay, k) => k % 3 === 2 && lays[lay] === 'flat'));
+  expect(crossed.map(({ name }) => name)).toContain('bell');
+  expect(crossed.filter(({ source }) => source.startsWith('rings'))).toEqual([]);
+});
+
+describe('blunt leaves', () => {
+  const pergamene = preset('pergamene');
+  const { rings, core } = build(pergamene);
+  const main = rings.find(({ index }) => index === 1)!;
+  /** Every vertex of the leaf that faces the viewer: radius, height, angle from its middle, and how shading is laid there. */
+  const { positions, rulings } = main.parts[0].mesh;
+  const points = Array.from({ length: positions.length / 3 }, (_, i) => {
+    const [x, y, z] = positions.slice(3 * i);
+    return { r: Math.hypot(x, z), y, angle: Math.atan2(x, z), lay: lays[rulings[3 * i + 2]] };
+  });
+  const heights = (some: typeof points) => some.map(({ y }) => y);
+
+  it('end in a thick face, side by side, right under the abacus', () => {
+    const middle = heights(points.filter(({ lay, angle }) => lay === 'end' && Math.abs(angle) < 1e-6));
+    expect(Math.max(...middle) - Math.min(...middle)).toBeGreaterThan(0.2);
+    const tips = points.filter(({ r }) => r > 1.35);
+    expect(Math.max(...tips.map(({ angle }) => angle)) / (Math.PI / main.ring.count)).toBeGreaterThan(0.95);
+    expect(core.soffit.y - Math.max(...heights(points))).toBeLessThan(0.04);
+  });
+
+  it('have a border of the same width up both sides and round the end', () => {
+    const hollow = points.filter(({ lay }) => lay === 'hollow');
+    const side = (some: typeof points) => Math.max(...some.filter(({ y }) => Math.abs(y - 0.8) < 0.03).map(({ r, angle }) => r * angle));
+    expect(side(points) - side(hollow)).toBeCloseTo(main.ring.rim, 2);
+    const { shape } = main.fit;
+    const crown = shape.rows.findLast(({ inside }) => inside > 0)!;
+    expect((1 - crown.s) * shape.spine.length).toBeCloseTo(main.ring.rim, 2);
+  });
+
+  it('may not run through the leaf above them', () => {
+    expect(errors(build(withSetting(pergamene, 'rings.1.rise', 0.99))).map(({ code }) => code)).toContain('rings-collide');
   });
 });
 
@@ -83,10 +123,10 @@ describe('checks', () => {
 
   it('sees nothing wrong with a sound capital', () => expect(damaged(() => {})).toEqual([]));
   it('sees a ring that pokes through the one in front', () => {
-    expect(damaged(({ rings }) => widen(rings[0].fit.solids![0].mesh.positions, 1.02))).toContain('rings-collide');
+    expect(damaged(({ rings }) => widen(rings[0].fit.grown!.solids[0].mesh.positions, 1.02), 'three-tiers')).toContain('rings-collide');
   });
   it('sees a ring that pokes through a nested leaf in front', () => {
-    expect(damaged(({ rings }) => widen(rings[0].fit.solids![0].mesh.positions, 1.15), 'tower-of-the-winds')).toContain('rings-collide');
+    expect(damaged(({ rings }) => widen(rings[0].fit.grown!.solids[0].mesh.positions, 1.15), 'tower-of-the-winds')).toContain('rings-collide');
   });
   it('sees tips that pass their reach', () => {
     expect(damaged(({ rings }) => widen(rings[1].parts[3].mesh.positions, 1.2))).toContain('past-reach');

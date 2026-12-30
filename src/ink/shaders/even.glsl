@@ -1,5 +1,7 @@
 // Even out the weight of each line along its way. Measured point by point, it flickers where two lines run close together.
+// A line ends where it would get much finer than the finest.
 uniform sampler2D tSeeds;
+uniform float finest, pixelsPerMm;
 out vec4 seed;
 
 void main() {
@@ -15,4 +17,5 @@ void main() {
     count++;
   }
   seed.zw = vec2(sum.x / count, floor(seed.w) + step(.25 * count, sum.y) * .5);
+  if (seed.z < .25 * finest * pixelsPerMm) seed = vec4(0.);
 }

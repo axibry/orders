@@ -13,7 +13,7 @@ float nextLine(ivec2 p, vec2 across, float kind) {
     ivec2 q = p + ivec2(round(k * across));
     vec4 there = texelFetch(tLines, onPlate(q), 0);
     if (there.z == 0.) there = texelFetch(tLines, onPlate(q + beside), 0);
-    bool hit = there.w >= kind && abs(dot(there.xy, across)) > .5 * length(there.xy);
+    bool hit = there.w >= kind && fract(there.w) > 0. && abs(dot(there.xy, across)) > .5 * length(there.xy);
     if (hit && away) return k / pixelsPerMm;
     if (!hit) away = true;
   }
@@ -29,7 +29,7 @@ void main() {
 
   // Average along the line, so that its weight changes smoothly.
   vec2 outward = vec2(0.);
-  float width = 0., between = 0., count = 0.;
+  float width = 0., between = 0., count = 0., sharp = 0.;
   for (int y = -8; y <= 8; y++) for (int x = -8; x <= 8; x++) {
     ivec2 q = onPlate(p + ivec2(x, y));
     vec4 there = texelFetch(tLines, q, 0);
@@ -37,16 +37,19 @@ void main() {
     outward += there.xy;
     width += fract(there.w);
     between += there.z - 1.;
+    sharp += sign(fract(there.w));
     count++;
   }
-  if (count < 12.) return; // a stray dot, not a line
-  width /= count;
+  if (count < 12. || sharp < .5 * count) return; // a stray dot, or a joint too smooth for a line
+  width /= sharp;
   outward /= max(length(outward), 1e-4);
-  bool open = between < .5 * count; // it has an outside
-  width *= 1. + weight * (1.6 * smoothstep(-1., 1., open ? dot(outward, vec2(.7071, -.7071)) : 0.) - .5);
+  float open = 1. - between / count; // how much of it has an outside
+  width *= 1. + weight * (1.6 * smoothstep(-1., 1., open * dot(outward, vec2(.7071, -.7071))) - .5);
 
   // Two lines side by side thin to keep some white between them. Closer than that, together they make up one line.
   float kind = floor(here.w), apart = min(nextLine(p, outward, kind), nextLine(p, -outward, kind));
   width = max(finest, min(width, max(apart - white, width - apart)));
-  seed = vec4(0., 0., .5 * width * pixelsPerMm, kind + (open ? 0. : .5));
+  // Beside anything more than itself, a crease soon gives up, or it would flicker between one line and two.
+  if (kind == float(CREASE)) width *= smoothstep(1.5 * white, 2.5 * white, min(nextLine(p, outward, kind + 1.), nextLine(p, -outward, kind + 1.)));
+  seed = vec4(0., 0., .5 * width * pixelsPerMm, kind + (open > .5 ? 0. : .5));
 }

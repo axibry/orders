@@ -66,6 +66,38 @@ it('draws a large page in tiles that fit together', async () => {
   expect(seen.differ).toBeLessThan(0.001);
 });
 
+it('leaves white between the lines of the deepest shadow', async () => {
+  const seen = await withPage((page) =>
+    page.evaluate(() => {
+      const { draw, canvas, presets } = window.orders;
+      const [dpi, size] = [250, 16]; // an area is 1.6 mm wide, nearly four lines
+      const parts = { crocket: [-0.7, 1.1, 0.7, 1.5], pergamene: [0, 0.9, 1.1, 1.3] }; // under the curls
+      return Object.fromEntries(
+        Object.entries(parts).map(([name, crop]) => {
+          const { width, height } = draw({ preset: presets[name], view: { dpi, crop, show: 'hatching' } });
+          const copy = Object.assign(document.createElement('canvas'), { width, height });
+          const pen = copy.getContext('2d')!;
+          pen.drawImage(canvas(), 0, 0);
+          const { data } = pen.getImageData(0, 0, width, height);
+          let darkest = 0;
+          for (let y = 0; y + size <= height; y += size / 2) {
+            for (let x = 0; x + size <= width; x += size / 2) {
+              let ink = 0;
+              for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) ink += 255 - data[4 * ((y + j) * width + x + i)];
+              darkest = Math.max(darkest, ink / size ** 2 / 255);
+            }
+          }
+          return [name, darkest];
+        }),
+      );
+    }),
+  );
+  for (const [name, darkest] of Object.entries(seen)) {
+    expect(darkest, name).toBeGreaterThan(0.7);
+    expect(darkest, name).toBeLessThan(0.86); // MOST in ink.glsl
+  }
+});
+
 it('writes the recipe into a picture as valid PNG chunks', () => {
   const recipe = { preset: { title: 'Palmette Ä 葉', rings: [{ count: 3 }] } };
   const blank = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
