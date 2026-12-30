@@ -15,7 +15,7 @@ import type { Probe } from '../src/ink/renderer.ts';
 import { inkSettings, readInk, readView, shows, SMALL, viewSettings } from '../src/ink/settings.ts';
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
-import { allTables, randomPreset, readPreset } from '../src/model/preset.ts';
+import { allTables, randomPreset, readPreset, tablesIn } from '../src/model/preset.ts';
 import { Mistake, whole, type Raw } from '../src/model/settings.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -87,12 +87,26 @@ const commands: Record<string, Command> = {
 
   sweep: {
     use: '<preset> <path> <from..to or a,b,c>',
-    help: 'the same preset with one setting at several values, side by side',
+    help: 'the same preset with one setting at several values, side by side, and what is wrong at each',
     async run([name, path, range]) {
       if (!path || !range) fail('sweep needs a preset, a path and values, such as: sweep pergamene rings.1.turnStart 0.6..0.9');
       const recipe = load(name);
       const items = valuesOf(path, range).map((value) => ({ caption: `${path} ${value}`, recipe: verified(change({ ...recipe, view: { dpi: 200, ...recipe.view } }, path, value)) }));
-      return montage(items, 3, nameFor(name, path));
+      return montage(items, 3, nameFor(name, path), remarksOn(items));
+    },
+  },
+
+  extremes: {
+    use: '<preset> [path]',
+    help: 'every setting, or those under a path such as volutes, at both ends of its slider, and what is wrong there',
+    async run([name, under = '']) {
+      const recipe = load(name);
+      const settings = tablesIn(readPreset(recipe.preset)).flatMap(({ at, table }) => Object.entries(table).map(([key, [, min, max]]) => ({ path: at + key, ends: [min, max] })));
+      const items = settings.filter(({ path }) => path.startsWith(under)).flatMap(({ path, ends }) =>
+        ends.map((value) => ({ caption: `${path} ${value}`, recipe: verified(change({ ...recipe, view: { dpi: 120, ...recipe.view } }, path, value)) })),
+      );
+      if (!items.length) fail(`${name} has no settings under ${under}`);
+      return montage(items, 6, nameFor(name, 'extremes'), remarksOn(items));
     },
   },
 
@@ -110,7 +124,7 @@ const commands: Record<string, Command> = {
 
   flat: {
     use: '<preset>',
-    help: 'leaves with lobes as they are laid out, before they are bent into place',
+    help: 'leaves with lobes, and volutes, as they are laid out before they are put in place',
     async run([name]) {
       const recipe = load(name);
       const url = await withPage((page) => page.evaluate((preset) => window.orders.flat(preset).toDataURL(), recipe.preset));
@@ -251,7 +265,21 @@ async function draw(page: Page, recipe: Recipe): Promise<{ drawing: Drawing; png
   return { drawing, png: decode(url), report };
 }
 
-async function montage(large: { caption: string; recipe: Recipe }[], across: number, name: string) {
+interface Item {
+  caption: string;
+  recipe: Recipe;
+}
+
+/** What is wrong with each of several capitals. */
+const remarksOn = (items: Item[]) =>
+  items.flatMap(({ caption, recipe }) => {
+    const report = check(build(recipe.preset));
+    flag(report);
+    return problems(report).map((problem) => `${caption}: ${problem}`);
+  });
+
+/** Draw several capitals on one sheet. */
+async function montage(large: Item[], across: number, name: string, remarks?: string[]) {
   const items = large.map(({ caption, recipe }) => ({ caption, recipe: { ...recipe, ink: { neck: SMALL, ...recipe.ink } } }));
   const { url, dpi, width, height } = await withPage((page) =>
     page.evaluate(([items, across]) => {
@@ -260,7 +288,7 @@ async function montage(large: { caption: string; recipe: Recipe }[], across: num
     }, [items, options.columns ? number(options.columns) : across] as const),
   );
   const file = save(stamp(decode(url), dpi), name);
-  return print({ file, width, height, dpi }, () => `${file}  ${width} x ${height} at ${Math.round(dpi)} dpi`);
+  return print({ file, width, height, dpi, remarks }, () => [`${file}  ${width} x ${height} at ${Math.round(dpi)} dpi`, ...(remarks ?? [])].join('\n'));
 }
 
 const decode = (url: string) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');

@@ -29,6 +29,7 @@ npm run orders                             # all commands
 npm run orders -- settings                 # every setting, its range, and what it does
 npm run orders -- shot pergamene --set rings.1.turn=220
 npm run orders -- sweep tower-of-the-winds rings.1.leafletTip 0..1
+npm run orders -- extremes ionic volutes   # every slider at both ends
 npm run orders -- sheet
 ```
 

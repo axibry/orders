@@ -36,6 +36,7 @@ The [README](README.md) says what this is and how to run it.
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
 | How do the shading lines run, whatever the light? | `shot crocket --show rulings` |
 | What does this setting do? | `sweep pergamene rings.1.turn 60..260` |
+| Where does it break? | `extremes ionic volutes` draws every slider at both ends. Look at the picture too: it has shown flaws that no check saw. |
 | What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
 | Does the leaf still fit everywhere? | `fuzz 300`, then use `random:<seed>` as a preset |
 

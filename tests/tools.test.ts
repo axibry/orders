@@ -39,6 +39,13 @@ it('says how large volutes are and what carries the beam', () => {
   expect(said).toMatch(/apart +1\.650 +1\.650/);
 });
 
+it('shows what sliders do at both ends, and says what is wrong there', () => {
+  const { code, said } = orders('extremes', 'aeolic', 'block.half', '--dpi', '40', '-o', join(folder, 'extremes.png'));
+  expect(code).toBe(0);
+  expect(said).toMatch(/extremes\.png {2}\d+ x \d+/);
+  expect(said).toMatch(/block\.half 2\.5: note {2}block\.half .*\[foot-narrowed\]/);
+});
+
 it('takes negative numbers for values, not for options', () => {
   const { code, said } = orders('inspect', 'pergamene', '--yaw', '-30', '--set', 'rings.1.hollow=-0.02', '--json');
   expect({ code, rings: JSON.parse(said).rings.length }).toEqual({ code: 0, rings: 2 });
