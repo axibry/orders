@@ -40,3 +40,19 @@ it('keeps every change in its address, and explains one that cannot work', async
     places: readdirSync(new URL('../presets', import.meta.url)).length,
   });
 });
+
+it('fits on a phone', async () => {
+  const width = 360;
+  const seen = await withPage(async (page) => {
+    const phone = await page.context().browser()!.newPage({ viewport: { width, height: 780 }, isMobile: true, hasTouch: true });
+    await phone.goto(page.url().replace(/#.*/, '#pergamene'));
+    await phone.waitForFunction(() => document.querySelector('.findings')?.textContent);
+    const across = () => phone.evaluate(() => document.documentElement.scrollWidth);
+    const editor = await across();
+    const hint = await phone.locator('.answer').textContent();
+    await phone.getByText('All capitals').tap();
+    await phone.locator('.sheet p').waitFor();
+    return { editor, hint, sheet: await across() };
+  });
+  expect(seen).toEqual({ editor: width, hint: expect.stringMatching(/^Pinch to look closer\. .*\nTap /), sheet: width });
+});

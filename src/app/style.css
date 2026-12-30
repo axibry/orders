@@ -209,12 +209,23 @@ canvas {
 
 @media (max-width: 800px) {
   .editor {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
+  }
+  .editor section {
+    padding: 1rem;
   }
   .editor .drawing {
     flex: none;
-    height: 70vh;
+    height: min(70vh, 100vw);
+  }
+  .editor footer {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .editor .findings {
+    flex-basis: 100%;
+    margin: 0;
   }
   .editor aside {
     border: 0;

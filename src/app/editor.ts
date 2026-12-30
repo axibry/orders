@@ -18,6 +18,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   // With every default spelled out, each slider has a value to start from.
   const original = { preset: readPreset(presets[name]) as unknown as Raw, ink: readInk() as Raw, view: readView() as unknown as Raw };
 
+  const [zoom, click] = matchMedia('(pointer: coarse)').matches ? ['Pinch', 'Tap'] : ['Scroll', 'Click'];
   main.className = 'editor';
   document.title = String(presets[name].title ?? name);
   main.innerHTML = `
@@ -28,7 +29,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     </section>
     <aside>
       <div class="settings"></div>
-      <pre class="answer">Scroll to look closer. Drag to move.\nClick to ask what is there and why it is inked.</pre>
+      <pre class="answer">${zoom} to look closer. Drag to move.\n${click} to ask what is there and why it is inked.</pre>
     </aside>`;
   const part = (selector: string) => main.querySelector<HTMLElement>(selector)!;
   part('h1').textContent = document.title;
@@ -101,7 +102,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     redraw();
   };
   /** Come closer by a factor, while the point under the pointer stays where it is. */
-  const zoom = ({ clientX, clientY }: MouseEvent, factor: number) => {
+  const approach = ({ clientX, clientY }: MouseEvent, factor: number) => {
     const box = room.getBoundingClientRect();
     const [right, up] = [clientX - box.left - box.width / 2, box.top + box.height / 2 - clientY];
     const perPixel = Math.max(scene.perPixel / factor, CLOSEST / mmPerRadius(changed(original)));
@@ -110,7 +111,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   };
   room.onwheel = (event) => {
     event.preventDefault();
-    zoom(event, Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002) * (event.deltaMode ? 30 : 1)));
+    approach(event, Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002) * (event.deltaMode ? 30 : 1)));
   };
 
   // One finger or the mouse moves the drawing. A second finger zooms.
@@ -130,7 +131,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     held.set(event.pointerId, event);
     const other = [...held.values()].find((each) => each !== event);
     const apart = (from: PointerEvent) => Math.hypot(from.clientX - other!.clientX, from.clientY - other!.clientY);
-    if (other) zoom(other, apart(event) / Math.max(1, apart(before)));
+    if (other) approach(other, apart(event) / Math.max(1, apart(before)));
     else if (changes.has('view.crop')) look(scene.x - right * scene.perPixel, scene.y + down * scene.perPixel, scene.perPixel);
   };
   room.onpointerup = room.onpointercancel = ({ pointerId, type, clientX, clientY }) => {
