@@ -1,14 +1,15 @@
 // One capital, drawn as large as the window allows, with sliders. The settings tables decide which sliders there are, so a
 // new setting shows up by itself.
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
-import { inkSettings, readInk, readView, shows, viewSettings } from '../ink/settings.ts';
+import { DPI, inkSettings, readInk, readView, shows, viewSettings } from '../ink/settings.ts';
+import { clamp } from '../model/math.ts';
 import { abacusSettings, beadSettings, bellSettings, moldingSettings, readPreset, ringSettings } from '../model/preset.ts';
 import { Mistake, whole, type Raw, type Table } from '../model/settings.ts';
 import { canvas, draw, frameOf, inspect, pictureOf, presets, PRINTER, probe } from './api.ts';
 import { change, parsed, type Recipe } from './recipe.ts';
 import { explain, problems } from './words.ts';
 
-const CLOSEST = 0.15; // the smallest area to zoom in on, in neck radii
+const CLOSEST = 1 / 60; // how much of the paper a pixel of the page covers when you look as closely as you can, in mm
 
 /** `left` is aborted when the visitor moves on. */
 export function showEditor(main: HTMLElement, name: string, given: string[], left: AbortSignal) {
@@ -61,12 +62,18 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   const fill = (recipe: Recipe, draft: boolean) => {
     const { x0, y0, x1, y1 } = frameOf(recipe);
     scene = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, perPixel: Math.max((x1 - x0) / room.clientWidth, (y1 - y0) / room.clientHeight) };
-    draw({ ...recipe, view: { ...recipe.view, draft, dpi: dpiOn(recipe) } });
-    canvas().style.width = `${canvas().width / devicePixelRatio}px`;
+    const { dpi, enlarged } = density(recipe);
+    draw({ ...recipe, view: { ...recipe.view, draft, dpi } });
+    canvas().style.width = `${(canvas().width / devicePixelRatio) * enlarged}px`;
     if (canvas().parentElement !== room) room.replaceChildren(canvas());
   };
-  /** Dots per inch of the paper on the screen as it is now. */
-  const dpiOn = (recipe: Recipe) => (devicePixelRatio / scene.perPixel) * (2 / Number(recipe.ink!.neck)) * 25.4;
+  /** Dots per inch of the paper as it lies on the screen now, within what can be drawn. Beyond that, the drawing is enlarged. */
+  const density = (recipe: Recipe) => {
+    const wanted = (25.4 * devicePixelRatio) / (scene.perPixel * mmPerRadius(recipe));
+    const dpi = clamp(wanted, ...DPI);
+    return { dpi, enlarged: wanted / dpi };
+  };
+  const mmPerRadius = ({ ink }: Recipe) => Number(ink!.neck) / 2;
   /** Show the outcome under the drawing. A setting that cannot work is explained there too. */
   const told = (work: () => string | void) => {
     try {
@@ -85,7 +92,6 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   const look = (x: number, y: number, perPixel: number) => {
     const all = frameOf(change(change(changed(original), 'view.crop', undefined), 'view.at', undefined));
     const [wide, high] = [room.clientWidth, room.clientHeight];
-    perPixel = Math.max(perPixel, CLOSEST / Math.min(wide, high));
     changes.delete('view.at');
     if (wide * perPixel >= all.x1 - all.x0 && high * perPixel >= all.y1 - all.y0) changes.delete('view.crop');
     else {
@@ -98,8 +104,9 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   const zoom = ({ clientX, clientY }: MouseEvent, factor: number) => {
     const box = room.getBoundingClientRect();
     const [right, up] = [clientX - box.left - box.width / 2, box.top + box.height / 2 - clientY];
-    const less = scene.perPixel * (1 - 1 / factor);
-    look(scene.x + right * less, scene.y + up * less, scene.perPixel / factor);
+    const perPixel = Math.max(scene.perPixel / factor, CLOSEST / mmPerRadius(changed(original)));
+    const less = scene.perPixel - perPixel;
+    look(scene.x + right * less, scene.y + up * less, perPixel);
   };
   room.onwheel = (event) => {
     event.preventDefault();
@@ -130,7 +137,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     held.delete(pointerId);
     if (!clicking || type !== 'pointerup') return;
     const box = canvas().getBoundingClientRect();
-    const [x, y] = [Math.floor((clientX - box.left) * devicePixelRatio), Math.floor((clientY - box.top) * devicePixelRatio)];
+    const [x, y] = [Math.floor(((clientX - box.left) / box.width) * canvas().width), Math.floor(((clientY - box.top) / box.height) * canvas().height)];
     if (x >= 0 && y >= 0 && x < canvas().width && y < canvas().height) part('.answer').textContent = [`At ${x},${y}:`, ...explain(probe(x, y))].join('\n');
   };
 
@@ -182,7 +189,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   button('Copy command', () => navigator.clipboard.writeText(['npm run orders -- shot', name, ...[...changes].map(([path, value]) => `--set ${path}=${quoted(value)}`)].join(' ')));
   button('Save picture', async () => {
     const link = document.createElement('a');
-    const dpi = Math.max(PRINTER, dpiOn(changed(original))); // a detail is saved as sharp as it is on the screen
+    const dpi = Math.max(PRINTER, density(changed(original)).dpi); // a detail is saved as sharp as it is on the screen
     link.href = URL.createObjectURL(await pictureOf(change(changed({ preset: presets[name] }), 'view.dpi', dpi)));
     link.download = `${name}.png`;
     link.click();

@@ -24,6 +24,9 @@ export interface Part {
   black?: boolean;
 }
 
+/** `Math.hypot` is many times slower, and this runs several times for every vertex. */
+const size = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+
 /**
  * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
  * Shading is smooth inside the patch and has a hard edge at its border. `wrap` joins the left border to the right one.
@@ -33,8 +36,9 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
   const row = nu + 1;
   const positions = new Float32Array(row * (nv + 1) * 3);
   const normals = new Float32Array(positions.length);
-  const indices: number[] = [];
-  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) positions.set(f(i, j), k);
+  const indices = new Uint32Array(6 * nu * nv);
+  let used = 0;
+  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) [positions[k], positions[k + 1], positions[k + 2]] = f(i, j);
 
   const triangle = (a: number, b: number, c: number) => {
     const [p, q, r] = [3 * a, 3 * b, 3 * c];
@@ -43,7 +47,8 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     const wx = positions[r] - positions[q], wy = positions[r + 1] - positions[q + 1], wz = positions[r + 2] - positions[q + 2];
     // A leaf narrows to one point at its tip, so some triangles there have two corners in the same place.
     if ((!ux && !uy && !uz) || (!vx && !vy && !vz) || (!wx && !wy && !wz)) return;
-    indices.push(a, b, c);
+    [indices[used], indices[used + 1], indices[used + 2]] = [a, b, c];
+    used += 3;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     for (const at of [p, q, r]) {
       normals[at] += nx;
@@ -65,7 +70,7 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     }
   }
   for (let k = 0; k < normals.length; k += 3) {
-    const length = Math.hypot(normals[k], normals[k + 1], normals[k + 2]) || 1;
+    const length = size(normals[k], normals[k + 1], normals[k + 2]) || 1;
     for (let q = 0; q < 3; q++) normals[k + q] /= length;
   }
 
@@ -77,7 +82,7 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
       for (let other = 0; other <= others; other++) {
         const p = 3 * at(k, other);
         const q = p - 3 * stride;
-        widest = Math.max(widest, Math.hypot(positions[p] - positions[q], positions[p + 1] - positions[q + 1], positions[p + 2] - positions[q + 2]));
+        widest = Math.max(widest, size(positions[p] - positions[q], positions[p + 1] - positions[q + 1], positions[p + 2] - positions[q + 2]));
       }
       along[k] = along[k - 1] + widest;
     }
@@ -85,8 +90,8 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
   };
   const [across, up] = [steps(nu, nv, (i, j) => j * row + i, 1), steps(nv, nu, (j, i) => j * row + i, row)];
   const rulings = new Float32Array((positions.length / 3) * 2);
-  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 2) rulings.set(o.level ? [up[j], across[i]] : [across[i], up[j]], k);
-  return { positions, normals, rulings, indices: Uint32Array.from(indices) };
+  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 2) [rulings[k], rulings[k + 1]] = o.level ? [up[j], across[i]] : [across[i], up[j]];
+  return { positions, normals, rulings, indices: indices.slice(0, used) };
 }
 
 export function merge(meshes: Mesh[]): Mesh {
@@ -156,7 +161,7 @@ export function inspectMesh({ positions, normals, indices }: Mesh) {
 /** Where does one surface cut through another? Gives the points where an edge of either passes through a triangle of the other. */
 export function cuts(a: Mesh, b: Mesh): Point[] {
   // Sort the triangles of b into upright columns, so that each triangle of a is only compared with those near it.
-  const CELL = 0.04;
+  const CELL = 0.01;
   const boxes = [a, b].map(boxesOf);
   const cells = new Map<number, number[]>();
   const each = (box: Float32Array, t: number, visit: (key: number) => void) => {

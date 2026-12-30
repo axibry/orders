@@ -34,7 +34,8 @@ export interface Probe {
   line?: { kind: (typeof lineKinds)[number]; mm: number; part: Part };
 }
 
-const PLATE_DPI = 650; // at least, and at least twice the page
+const PLATE_DPI = 650; // at least
+const FINE = 1600; // Up to this dpi the plate is at least twice as fine as the page, so that lines have smooth edges. Beyond, pixels are too small to see.
 const TILE = 2560; // The plate is drawn in tiles of at most so many pixels each way. In one piece it could take a gigabyte.
 const MARGIN = 2.5; // mm
 const INK = new THREE.Vector3(0.1, 0.085, 0.075);
@@ -101,22 +102,23 @@ export function createInk() {
   let parts = new THREE.DataTexture();
   const viewer = new THREE.OrthographicCamera();
   const light = new THREE.OrthographicCamera();
-  let placed: Capital | undefined;
+  let placed: { capital: Capital; yaw: number; tilt: number; bounds: THREE.Box3 } | undefined;
   let drawn: { capital: Capital; page: Size; tile: Size; ratio: number; rim: number; unitsPerPixel: number; frame: Box; stride: number; column: number; row: number } | undefined;
 
-  /** Take the capital up, and turn it as the view asks. */
-  function place(capital: Capital, view: View) {
-    if (placed !== capital) {
-      placed = capital;
+  /** Take the capital up, and turn it as the view asks. Returns its bounds as the viewer sees it. */
+  function place(capital: Capital, { yaw, tilt }: View) {
+    if (placed?.capital === capital && placed.yaw === yaw && placed.tilt === tilt) return placed.bounds;
+    if (placed?.capital !== capital) {
       mesh.geometry.dispose();
       mesh.geometry = oneGeometry(capital.parts);
       parts.dispose();
       parts = tableOf(capital);
     }
     // Seen straight on, the viewer's x and y are the capital's own, and z counts from the axis toward the viewer.
-    viewer.rotation.set(degToRad(-view.tilt), degToRad(-view.yaw), 0, 'YXZ');
+    viewer.rotation.set(degToRad(-tilt), degToRad(-yaw), 0, 'YXZ');
     viewer.updateMatrixWorld();
-    return boundsOf(capital.parts, viewer);
+    placed = { capital, yaw, tilt, bounds: boundsOf(capital.parts, viewer) };
+    return placed.bounds;
   }
 
   /** What a view shows: the area or the parts it asks for, or the whole capital. */
@@ -139,15 +141,15 @@ export function createInk() {
     const pixelsPerUnit = (dpi / 25.4) * mmPerUnit;
     const page = { width: max(1, round((x1 - x0) * pixelsPerUnit)), height: max(1, round((y1 - y0) * pixelsPerUnit)) };
     if (max(page.width, page.height) > largest) throw new Mistake(`The page would be ${page.width} by ${page.height} pixels, and this graphics card stops at ${largest}. Lower the dpi or crop.`);
-    const ratio = view.draft ? 1 : max(2, ceil(PLATE_DPI / dpi));
+    const ratio = view.draft ? 1 : max(dpi > FINE ? 1 : 2, ceil(PLATE_DPI / dpi));
     const unitsPerPixel = 1 / (pixelsPerUnit * ratio);
     const pixelsPerMm = 1 / (unitsPerPixel * mmPerUnit);
 
     // Shading lines look for contours as far away as they are wide themselves, and leave some white.
     const widest = 0.5 * max(settings.outline, settings.edge) * (1 + 1.1 * settings.weight) + settings.white + settings.pitch;
     // Tiles overlap as far as a line can depend on what is around it. They start at multiples of 64 pixels, so that the
-    // averages of tone come out the same in each, and no seam shows.
-    const rim = 64 * ceil((max(widest + 1.5, 10 * settings.pitch) * pixelsPerMm + 12) / 64);
+    // averages of tone come out the same in each, and no seam shows. A seam now and then is still better than tiles that are all rim.
+    const rim = min(TILE / 4, 64 * ceil((max(widest + 1.5, 10 * settings.pitch) * pixelsPerMm + 12) / 64));
     const most = 64 * max(1, floor((TILE - 2 * rim) / (64 * ratio)));
     const share = (length: number) => 64 * ceil(length / ceil(length / most) / 64);
     const tile = { width: share(page.width), height: share(page.height) };

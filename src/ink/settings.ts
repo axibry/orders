@@ -33,6 +33,9 @@ export function readInk(raw: Raw = {}): InkSettings {
 /** Size of a neck on a contact sheet, in mm on paper. Drawings side by side are smaller than one alone. */
 export const SMALL = 36;
 
+/** The coarsest and the finest page there can be, in dots per inch. */
+export const DPI = [20, 4800] as const;
+
 /** What to show. The order matters: the shader knows them by number. */
 export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why'] as const;
 
@@ -66,7 +69,7 @@ export function readView(raw: Raw = {}): View {
   const angles = readNumbers('view.', raw, viewSettings, problems, ['show', 'dpi', 'draft', 'crop', 'at']);
   const { show = 'ink', dpi, draft, crop, at } = raw as Partial<View> & Raw;
   if (!shows.includes(show)) problems.push(`view.show: there is no view called ${show}. There are ${shows.join(', ')}`);
-  if (dpi !== undefined) readNumber('view.dpi', dpi, [300, 20, 4800, ''], problems);
+  if (dpi !== undefined) readNumber('view.dpi', dpi, [300, ...DPI, ''], problems);
   const [x0, y0, x1, y1] = Array.isArray(crop) ? (crop as number[]) : [];
   if (crop !== undefined && !(x1 > x0 && y1 > y0)) problems.push('view.crop: expected [x0,y0,x1,y1] in neck radii, from the lower left to the upper right');
   if (at !== undefined && typeof at !== 'string') problems.push('view.at: expected the start of a part name, such as rings.1/leaf-03');

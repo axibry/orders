@@ -5,7 +5,7 @@
 // eye, a gap that closes again above, and out of each eye a pipe runs down to the foot. The proportions are those of the
 // capitals of the Tower of the Winds: James Stuart and Nicholas Revett, The Antiquities of Athens, vol. 1, ch. 3, pl. 7.
 import type { Solid } from './core.ts';
-import { clamp, levelOff, mix, smooth, whereReaches } from './math.ts';
+import { clamp, levelOff, mix, smooth, whereReaches, type RZ } from './math.ts';
 import { merge, patch, type Mesh, type Point } from './mesh.ts';
 import { freed, fringe, narrowing, RELIEF, thinned, undercut, type LeafShape } from './shape.ts';
 
@@ -60,7 +60,7 @@ export function acanthus(shape: LeafShape): Solid[] {
 
 /** The face of a nested leaf without its edges, for checks. The floors of the eyes are part of it, but not what lies on it. */
 export const faceOf = (shape: LeafShape): Mesh =>
-  merge(layout(shape).filter(({ laid, black }) => !laid || black).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j, 1))));
+  merge(layout(shape).filter(({ laid, black }) => !laid || black).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j)[0])));
 
 // ---- The flat leaf ----------------------------------------------------------------------------------------------
 
@@ -126,11 +126,11 @@ export function layout({ slot, look, spine, row }: LeafShape): Strip[] {
       const middle = (j + 0.5) / count;
       const half = (t: number) => (0.5 / count) * (t <= web ? 1 : narrowing((t - web) / (1 - web), look.leafletTip));
       // Leaflets are hollow, and meet in ridges. Both sides of a ridge take its height from the same place on the fan.
-      const ridge = (q: number, t: number) => {
+      const ridge = remembered((q, t) => {
         const [[x0, y0], [x1, y1]] = [fan(q - 0.01, t), fan(q + 0.01, t)];
         // Toward the foot they fade, and leave the lobe one broad channel.
         return levelOff((hypot(x1 - x0, y1 - y0) / 0.02) * half(t) * 0.5, RELIEF.ridge * small) * mix(FADE, 1, smooth(0.35 * web, web, t));
-      };
+      });
       const groove = mix(1.25, 2.2, look.leafletTip); // Greek leaflets are cut like a V, Roman ones like a U
       return {
         name: `leaflet-${j}`,
@@ -361,39 +361,47 @@ function tabled(f: (q: number) => number) {
   };
 }
 
+/** The same function, but it remembers its last answer, because it will be asked for it again straight away. */
+function remembered(f: (q: number, t: number) => number) {
+  let [lastQ, lastT, last] = [NaN, NaN, NaN];
+  return (q: number, t: number) => {
+    if (q !== lastQ || t !== lastT) [lastQ, lastT, last] = [q, t, f(q, t)];
+    return last;
+  };
+}
+
 /** Leaves x alone above `from`, and below that lets it approach `least` without ever reaching it. */
 const soften = (x: number, least: number, from: number) => (x > from ? x : least + (from - least) * exp((x - from) / (from - least)));
 
 // ---- Bending it into place ----------------------------------------------------------------------------------------
 
-/** Where a corner of a strip's mesh ends up: on its face (1) or on its back (-1). */
-function bent(shape: LeafShape, strip: Strip, i: number, j: number, side: 1 | -1): Point {
+/** Where a corner of a strip's mesh ends up, on its face and on its back. */
+function bent(shape: LeafShape, strip: Strip, i: number, j: number): [face: Point, back: Point] {
   const { slot, look, spine } = shape;
   const [a, t] = [(2 * i) / ACROSS - 1, strip.rows[j]];
   const [x, y] = strip.at(a, t);
   const row = shape.row(clamp(y / spine.length));
   const share = x / halfWidth(slot.halfAngle, spine, look.thick);
   const relief = strip.relief(a, t);
+  const [across, through] = [sin(share * row.fan), cos(share * row.fan)];
+  const point = ([r, h]: RZ): Point => [r * across, h, r * through];
+  if (strip.laid) return [point(shape.on(row, share, 1, relief)), point(shape.on(row, share, 1, min(-0.004, relief - 0.01)))];
   const free = strip.free?.(t) ?? 0;
   const under = undercut(row, free);
-  const [r, h] = strip.laid
-    ? shape.on(row, share, 1, side > 0 ? relief : min(-0.004, relief - 0.01))
-    : shape.on(row, share, side, relief + (side > 0 ? under - thinned(row, free) : under), max(row.free, freed(free)));
-  const angle = share * row.fan;
-  return [r * sin(angle), h, r * cos(angle)];
+  return [point(shape.on(row, share, 1, relief + under - thinned(row, free))), point(shape.on(row, share, -1, relief + under, max(row.free, freed(free))))];
 }
 
 /** A strip as a closed solid: face, back, two sides and two ends. */
 function solidOf(shape: LeafShape, strip: Strip): Mesh {
   const last = strip.rows.length - 1;
-  const corners = (side: 1 | -1) => strip.rows.map((_, j) => Array.from({ length: ACROSS + 1 }, (_, i) => bent(shape, strip, i, j, side)));
-  const [face, back] = [corners(1), corners(-1)];
+  const corners = strip.rows.map((_, j) => Array.from({ length: ACROSS + 1 }, (_, i) => bent(shape, strip, i, j)));
+  const [face, back] = [0, 1];
   return merge([
-    patch(ACROSS, last, (i, j) => face[j][i]),
-    patch(ACROSS, last, (i, j) => back[j][i], { flip: true }),
-    patch(1, last, (i, j) => (i ? face : back)[j][0]),
-    patch(1, last, (i, j) => (i ? back : face)[j][ACROSS]),
-    patch(ACROSS, 1, (i, j) => (j ? face : back)[0][i]),
-    patch(ACROSS, 1, (i, j) => (j ? back : face)[last][i]),
+    patch(ACROSS, last, (i, j) => corners[j][i][face]),
+    patch(ACROSS, last, (i, j) => corners[j][i][back], { flip: true }),
+    patch(1, last, (i, j) => corners[j][0][i ? face : back]),
+    patch(1, last, (i, j) => corners[j][ACROSS][i ? back : face]),
+    patch(ACROSS, 1, (i, j) => corners[0][i][j ? face : back]),
+    patch(ACROSS, 1, (i, j) => corners[last][i][j ? back : face]),
   ]);
 }
