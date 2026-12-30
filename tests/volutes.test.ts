@@ -1,22 +1,12 @@
 // Volutes, and what they are attached to. Everything is measured on the finished meshes.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { build, type Capital } from '../src/model/assemble.ts';
+import { build } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
-import { cuts, merge, type Mesh, type Part, type Point } from '../src/model/mesh.ts';
+import { cuts, merge, type Mesh, type Point } from '../src/model/mesh.ts';
 import { withSetting, type Raw } from '../src/model/settings.ts';
+import { changed, codes, codesOnceMoved, highest, lowest, middle, named, part, points, preset } from './measure.ts';
 
-const preset = (name: string): Raw => JSON.parse(readFileSync(new URL(`../presets/${name}.json`, import.meta.url), 'utf8'));
 const [aeolic, ionic, corinthian, pergamene, tower] = ['aeolic', 'ionic', 'corinthian', 'pergamene', 'tower-of-the-winds'].map(preset);
-
-const named = ({ parts }: Capital, name: RegExp) => parts.filter((part) => name.test(part.name));
-const part = (capital: Capital, name: string) => capital.parts.find((part) => part.name === name)!.mesh;
-const points = ({ positions }: Mesh) => Array.from({ length: positions.length / 3 }, (_, i) => [...positions.subarray(3 * i, 3 * i + 3)] as Point);
-const highest = (mesh: Mesh) => Math.max(...points(mesh).map(([, y]) => y));
-const lowest = (mesh: Mesh) => Math.min(...points(mesh).map(([, y]) => y));
-const middle = (mesh: Mesh) => { const all = points(mesh); return [0, 1, 2].map((q) => all.reduce((sum, point) => sum + point[q], 0) / all.length) as Point; };
-const codes = (capital: Capital) => check(capital).findings.map(({ code }) => code);
-const changed = (raw: Raw, settings: Record<string, number>) => Object.entries(settings).reduce((raw, [path, value]) => withSetting(raw, path, value), raw);
 
 describe('a volute', () => {
   const capital = build(aeolic);
@@ -143,12 +133,6 @@ describe('choices', () => {
 });
 
 describe('checks of volutes', () => {
-  /** Move some parts of a sound capital, to prove that the check for it works. */
-  const moved = (raw: Raw, which: RegExp, by: Point) => {
-    const capital = build(raw);
-    for (const { mesh } of named(capital, which) as Part[]) mesh.positions.forEach((x, k) => (mesh.positions[k] = x + by[k % 3]));
-    return codes(capital);
-  };
   it.each<[string, Raw, RegExp, Point, string]>([
     ['one that runs into the other', aeolic, /^volutes\/front\/right\//, [-0.5, 0, 0], 'volutes-collide'],
     ['some that rise into the abacus', ionic, /^volutes\/(front|back)\//, [0, 0.1, 0], 'through-abacus'],
@@ -159,6 +143,6 @@ describe('checks of volutes', () => {
     ['a leaf in the way of the beam', aeolic, /^volutes\/front\/palmette\/leaf-2$/, [0, 0.1, 0], 'above-top'],
   ])('see %s', (_, raw, which, by, code) => {
     expect(codes(build(raw))).not.toContain(code);
-    expect(moved(raw, which, by)).toContain(code);
+    expect(codesOnceMoved(raw, which, by)).toContain(code);
   });
 });

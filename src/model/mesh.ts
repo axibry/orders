@@ -16,8 +16,9 @@ export interface Mesh {
  * - `face` and `back`: on paper too, along the middle of a leaf.
  * - `hollow`: like `face`, for a hollow with a border round it. The ink draws a line where it begins.
  * - `end` and `side`: like `upright` and `own`, for the edges of a leaf that is cut off square. The ink draws lines round them as well.
+ * - `body`: like `own`, but lines draw no closer together than on other surfaces. Where a body gets narrower, some of them end instead.
  */
-export const lays = ['own', 'flat', 'upright', 'face', 'back', 'hollow', 'end', 'side'] as const;
+export const lays = ['own', 'flat', 'upright', 'face', 'back', 'hollow', 'end', 'side', 'body'] as const;
 export type Lay = (typeof lays)[number];
 
 /** The line down the middle of a leaf's face or back, from foot to tip, with one of the edges beside it, as if the leaf faced the viewer. */
@@ -97,7 +98,7 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     for (let q = 0; q < 3; q++) normals[k + q] /= length;
   }
 
-  const columns = o.rule || o.lay ? [] : widths(positions, nu, nv);
+  const columns = o.rule || (o.lay && o.lay !== 'body') ? [] : widths(positions, nu, nv);
   const rulings = new Float32Array(positions.length);
   for (let j = 0, k = 0; j <= nv; j++) {
     for (let i = 0; i <= nu; i++, k += 3) {

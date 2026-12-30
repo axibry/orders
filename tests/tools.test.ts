@@ -39,6 +39,15 @@ it('says how large volutes are and what carries the beam', () => {
   expect(said).toMatch(/apart +1\.650 +1\.650/);
 });
 
+it('knows its way round a bull', () => {
+  const file = join(folder, 'eye.png');
+  expect(orders('inspect', 'persian').said).toMatch(/carries a beam on a flat top 1\.160 by [\d.]+ at 1\.670\n.*\n?creatures +top +bottom +furthest out\nbull +[\d.]+ +0\.000/);
+  expect(orders('flat', 'persian', '-o', file).code).toBe(0);
+  expect(orders('shot', 'persian', '--at', 'creatures/right/front/eye/iris', '--dpi', '150', '-o', file).code).toBe(0);
+  const { width, height } = { width: readFileSync(file).readUInt32BE(16), height: readFileSync(file).readUInt32BE(20) };
+  expect(orders('probe', file, `${Math.round(width / 2)},${Math.round(height / 2)}`).said).toMatch(/part {4}creatures\/right\/front\/eye\/iris/);
+});
+
 it('shows what sliders do at both ends, and says what is wrong there', () => {
   const { code, said } = orders('extremes', 'aeolic', 'block.half', '--dpi', '40', '-o', join(folder, 'extremes.png'));
   expect(code).toBe(0);
@@ -57,7 +66,7 @@ it.each([
   [['shot', 'pergamene', '--show', 'colour'], 'There are ink, lines'],
   [['shot', 'pergamene', '--yaw', 'left'], 'view.yaw: expected a number'],
   [['shot', 'pergamene', '--jaw', '30'], "Unknown option '--jaw'"],
-  [['flat', 'pergamene'], 'neither leaves with lobes nor volutes'],
+  [['flat', 'pergamene'], 'no leaves with lobes, no volutes and no creatures'],
 ])('explains %j without a stack trace', (args, hint) => {
   const { code, said } = orders(...args);
   expect({ code, said }).toEqual({ code: 1, said: expect.stringContaining(hint) });

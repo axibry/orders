@@ -130,6 +130,21 @@ export const voluteSettings = {
   },
 } as const satisfies Record<string, Table>;
 
+/** One table for each kind of creature. Creatures stand where volutes would. */
+export const creatureSettings = {
+  /** Persian: the front halves of two bulls, back to back. The top of the block is the saddle between their heads, in which the beam lies. */
+  bull: {
+    rise: [1, 0.7, 1.4, 'how high the heads stand above the saddle'],
+    tuck: [0, -25, 2, 'how far the heads are drawn in, in degrees; below 0 they reach out'],
+    horns: [1, 0, 1.6, 'length of the horns; 0 leaves them out'],
+    locks: [0.125, 0.08, 0.25, 'width of each lock of hair: the wider, the fewer there are, and the larger their curls'],
+    mane: [0.36, 0, 0.55, 'length of the locks on the neck and along the saddle; 0 leaves them out'],
+    beard: [0.38, 0, 0.55, 'length of those beside the jaw; 0 leaves them out'],
+    collar: [0.28, 0, 0.4, 'width of the collar; 0 leaves it out'],
+    studs: [6, 0, 10, 'studs on each side of the collar'],
+  },
+} as const satisfies Record<string, Table>;
+
 type OneOf<T extends Record<string, Table>, Key extends string> = { [K in keyof T]: Record<Key, K> & Values<T[K]> }[keyof T];
 
 export type Bell = Values<typeof bellSettings>;
@@ -139,6 +154,7 @@ export type Echinus = Values<typeof echinusSettings>;
 export type Block = Values<typeof blockSettings>;
 export type Spiral = Values<ReturnType<typeof spiralSettings>>;
 export type Volutes = OneOf<typeof voluteSettings, 'attach'>;
+export type Creatures = OneOf<typeof creatureSettings, 'kind'>;
 export type Molding = Values<typeof moldingSettings> & { type: (typeof moldingTypes)[number] };
 export type Flower = Values<typeof flowerSettings>;
 type Planned = OneOf<typeof abacusSettings, 'plan'>;
@@ -157,6 +173,7 @@ export interface Preset {
   echinus: Echinus | null;
   block: Block | null;
   volutes: Volutes | null;
+  creatures: Creatures | null;
   abacus: Abacus | null;
 }
 
@@ -177,13 +194,14 @@ export const allTables: TableAt[] = [
   { at: 'echinus.', table: echinusSettings },
   { at: 'block.', table: blockSettings },
   ...kinds('volutes.', voluteSettings),
+  ...kinds('creatures.', creatureSettings),
   ...kinds('abacus.', abacusSettings),
   { at: 'abacus.flower.', table: flowerSettings },
   { at: 'abacus.moldings.0.', table: moldingSettings },
 ];
 
 /** The tables that a preset uses, each with a title and the values it has there. */
-export function tablesIn({ bell, bead, rings, echinus, block, volutes, abacus }: Preset): (TableAt & { title: string; values: object })[] {
+export function tablesIn({ bell, bead, rings, echinus, block, volutes, creatures, abacus }: Preset): (TableAt & { title: string; values: object })[] {
   const all: [title: string, at: string, table: Table, values: object | null | undefined][] = [
     ['Bell', 'bell.', bellSettings, bell],
     ['Bead', 'bead.', beadSettings, bead],
@@ -191,6 +209,7 @@ export function tablesIn({ bell, bead, rings, echinus, block, volutes, abacus }:
     ['Echinus', 'echinus.', echinusSettings, echinus],
     ['Block', 'block.', blockSettings, block],
     [`Volutes, ${volutes?.attach}`, 'volutes.', voluteSettings[volutes?.attach ?? 'apart'], volutes],
+    [`Creatures, ${creatures?.kind}`, 'creatures.', creatureSettings[creatures?.kind ?? 'bull'], creatures],
     [`Abacus, ${abacus?.plan}`, 'abacus.', abacusSettings[abacus?.plan ?? 'square'], abacus],
     ['Flower', 'abacus.flower.', flowerSettings, abacus?.flower],
     ...(abacus?.moldings ?? []).map((molding, i): (typeof all)[number] => [`Molding ${i}, ${molding.type}`, `abacus.moldings.${i}.`, moldingSettings, molding]),
@@ -226,11 +245,14 @@ export function readPreset(raw: Raw): Preset {
     return { all, values: { [key]: kind, ...numbers(`${at}.`, all, tables[kind], [key, ...others]) } as T };
   };
 
-  unknownKeys('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'echinus', 'block', 'volutes', 'abacus'], problems);
+  unknownKeys('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'echinus', 'block', 'volutes', 'creatures', 'abacus'], problems);
 
   const volutes = raw.volutes ? kindOf<Volutes>('volutes', raw.volutes, 'attach', voluteSettings).values : null;
+  const creatures = raw.creatures ? kindOf<Creatures>('creatures', raw.creatures, 'kind', creatureSettings).values : null;
   const onBlock = volutes !== null && volutes.attach !== 'stalks';
-  const core = raw.core === undefined ? (onBlock ? 'oblong' : 'lathed') : oneOf('core', raw.core, ['lathed', 'oblong']);
+  const core = raw.core === undefined ? (onBlock || creatures ? 'oblong' : 'lathed') : oneOf('core', raw.core, ['lathed', 'oblong']);
+  if (creatures && volutes) problems.push('creatures: they stand where the volutes are. Set one of the two to null');
+  if (creatures && core === 'lathed') problems.push('creatures: they take the place of a block: "core": "oblong"');
   if (onBlock && core === 'lathed') problems.push(`volutes: when they are ${volutes.attach}, they need a block to lie on: "core": "oblong"`);
   if (volutes && !onBlock && (core === 'oblong' || raw.bell === null)) problems.push('volutes: stalks need a bell to grow on, and "core": "lathed"');
   if (raw.block && core === 'lathed') problems.push('block: only a capital with "core": "oblong" has one');
@@ -268,6 +290,7 @@ export function readPreset(raw: Raw): Preset {
     echinus: raw.echinus ? numbers('echinus.', raw.echinus, echinusSettings) : null,
     block: core === 'oblong' ? numbers('block.', raw.block ?? undefined, blockSettings) : null,
     volutes,
+    creatures,
     abacus: raw.abacus === null ? null : readAbacus(raw.abacus ?? {}),
   };
   if (problems.length) throw new Mistake(problems.join('\n'));
@@ -297,13 +320,15 @@ export function randomPreset(seed: number): Raw {
 
   const attach = oneOf('volutes', [undefined, ...(Object.keys(voluteSettings) as Volutes['attach'][])]);
   const core = attach === 'apart' || attach === 'joined' ? 'oblong' : 'lathed';
-  const plan = oneOf('abacus', core === 'oblong' ? [undefined, ...(Object.keys(abacusSettings) as Abacus['plan'][])] : (Object.keys(abacusSettings) as Abacus['plan'][]));
+  // Creatures take the place of some volutes on a block. The beam lies between their heads, without an abacus.
+  const kind = core === 'oblong' && chance('creatures') < 0.3 ? oneOf('creature', Object.keys(creatureSettings) as Creatures['kind'][]) : undefined;
+  const plan = kind ? undefined : oneOf('abacus', core === 'oblong' ? [undefined, ...(Object.keys(abacusSettings) as Abacus['plan'][])] : (Object.keys(abacusSettings) as Abacus['plan'][]));
   return {
     ...plain,
     ...(core === 'oblong' && { core, block: pick('block.', blockSettings), ...(chance('bell') < 0.5 && { bell: null, rings: [] }) }),
     bead: pick('bead.', beadSettings),
     ...(chance('echinus') < 0.5 && { echinus: pick('echinus.', echinusSettings) }),
-    ...(attach && { volutes: { attach, ...pick('volutes.', voluteSettings[attach]) } }),
+    ...(kind ? { creatures: { kind, ...pick('creatures.', creatureSettings[kind]) } } : attach && { volutes: { attach, ...pick('volutes.', voluteSettings[attach]) } }),
     abacus: plan ? { plan, ...pick('abacus.', abacusSettings[plan]), ...(chance('flower') < 0.5 && { flower: pick('abacus.flower.', flowerSettings) }) } : null,
   };
 }

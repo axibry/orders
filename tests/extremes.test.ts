@@ -1,17 +1,16 @@
 // Sliders stretch a capital. Wherever they end, it may look odd, but it must not break.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { build } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
 import { readPreset, tablesIn } from '../src/model/preset.ts';
 import { withSetting, type Raw } from '../src/model/settings.ts';
+import { preset } from './measure.ts';
 
-const preset = (name: string): Raw => JSON.parse(readFileSync(new URL(`../presets/${name}.json`, import.meta.url), 'utf8'));
 const errors = (raw: Raw) => check(build(raw)).findings.flatMap(({ level, code }) => (level === 'error' ? [code] : []));
 
 describe('nothing breaks', () => {
   // Leaves have tests of their own.
-  it.each(['aeolic', 'ionic', 'corinthian'])('at either end of any slider: %s', (name) => {
+  it.each(['aeolic', 'ionic', 'corinthian', 'persian'])('at either end of any slider: %s', (name) => {
     const raw: Raw = { ...preset(name), rings: [] };
     const broken = tablesIn(readPreset(raw)).flatMap(({ at, table }) =>
       Object.entries(table).flatMap(([key, [, least, most]]) =>

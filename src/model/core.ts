@@ -1,7 +1,9 @@
-// The body of the capital, from below: a neck, a bead, a bell and an echinus turned on a lathe, then an oblong block, then an
-// abacus. A capital can do without any of them but the neck.
+// The body of the capital, from below: a neck, a bead, a bell and an echinus turned on a lathe, then an oblong block or creatures
+// in its place, then an abacus. A capital can do without any of them but the neck.
 import { oblong } from './block.ts';
+import { doubleBull } from './bull.ts';
 import { carved, cushionOf, eggsOn } from './eggs.ts';
+import type { Piece } from './flat.ts';
 import { flowers } from './flower.ts';
 import { clamp, mix, type RZ } from './math.ts';
 import { merge, patch, type Mesh, type Part, type Point } from './mesh.ts';
@@ -109,6 +111,8 @@ export interface Core {
   attached: Solid[][];
   /** The volute at the right of the front, laid out flat. The others are its copies. */
   volute?: Volute;
+  /** The creature at the right, as it is laid out flat, seen from the side. The other is its mirror image. */
+  creature?: Piece[];
   /** Radius of the bell at a height. */
   bell: (y: number) => number;
   /** The plane the capital sits on, and how wide the shaft is there. */
@@ -123,7 +127,7 @@ export interface Core {
   soffit: { y: number; half: number };
 }
 
-export function buildCore({ bell, bead, rings, echinus, block, volutes, abacus }: Preset): Core {
+export function buildCore({ bell, bead, rings, echinus, block, volutes, creatures, abacus }: Preset): Core {
   const solids: Solid[] = [];
   const attached: Solid[][] = [];
   const add = (name: string, source: string, mesh: Mesh, ground = false) => solids.push({ name, source, mesh, ground });
@@ -187,7 +191,14 @@ export function buildCore({ bell, bead, rings, echinus, block, volutes, abacus }
     lowest = { half: foot, cornice: [bearing.half, top] };
   }
   const leaves = max(-Infinity, ...rings.map(({ rise }) => rise * height)); // up to where they rise
-  const body = block ? oblong(block, volutes, top, max(bearing.half, collar[0]), leaves) : undefined;
+  const body = block && !creatures ? oblong(block, volutes, top, max(bearing.half, collar[0]), leaves) : undefined;
+  const herd = block && creatures ? doubleBull(block, creatures, top) : undefined;
+  if (block && herd) {
+    attached.push(herd.solids);
+    lowest ??= { half: block.deep, cornice: [block.deep, top] };
+    top += block.height;
+    bearing = herd.top;
+  }
   if (block && body) {
     solids.push(...body.solids);
     attached.push(...body.attached);
@@ -217,7 +228,7 @@ export function buildCore({ bell, bead, rings, echinus, block, volutes, abacus }
     bearing = { half: half + to, deep: deep + to };
   }
   const { cornice, half } = lowest ?? { cornice: [bearing.half, top], half: bearing.half };
-  return { solids, attached, volute: (grown ?? body)?.volute, bell: radius, neck, bearing: { y: top, ...bearing }, collar, cornice, soffit: { y: height, half } };
+  return { solids, attached, volute: (grown ?? body)?.volute, creature: herd?.sheet, bell: radius, neck, bearing: { y: top, ...bearing }, collar, cornice, soffit: { y: height, half } };
 }
 
 /** The outline of one molding: straight, bulging out (ovolo) or hollowed in (cavetto). Its first number says how far it stands out. */

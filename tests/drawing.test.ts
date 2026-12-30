@@ -102,6 +102,32 @@ it('leaves white between the lines of the deepest shadow', async () => {
   }
 });
 
+it('spaces the shading lines on a body like those on everything else', async () => {
+  const seen = await withPage((page) =>
+    page.evaluate(() => {
+      const { draw, canvas, presets } = window.orders;
+      const areas = { shank: [1.76, 0.03, 1.86, 0.2], belly: [0.2, 0.5, 0.3, 0.8] }; // where the leg and the trunk of a bull are narrow and in shadow
+      return Object.fromEntries(
+        Object.entries(areas).map(([name, crop]) => {
+          const { width, height, dpi } = draw({ preset: presets.persian, view: { dpi: 600, crop, show: 'hatching' } });
+          const copy = Object.assign(document.createElement('canvas'), { width, height });
+          const pen = copy.getContext('2d')!;
+          pen.drawImage(canvas(), 0, 0);
+          const { data } = pen.getImageData(0, 0, width, height);
+          const dark = (x: number, y: number) => data[4 * (y * width + x) + 1] < 128;
+          // Go down the picture in several places. How far is it from where one line begins to where the next one does?
+          const gaps = Array.from({ length: Math.floor(width / 4) }, (_, i) => {
+            const begin = Array.from({ length: height - 1 }, (_, y) => y).filter((y) => !dark(4 * i, y) && dark(4 * i, y + 1));
+            return begin.slice(1).map((y, k) => ((y - begin[k]) / dpi) * 25.4);
+          }).flat();
+          return [name, gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)]]; // in mm
+        }),
+      );
+    }),
+  );
+  for (const [name, gap] of Object.entries(seen)) expect(Math.abs(gap - 0.42), name).toBeLessThan(0.08); // the default pitch
+});
+
 it('writes the recipe into a picture as valid PNG chunks', () => {
   const recipe = { preset: { title: 'Palmette Ä 葉', rings: [{ count: 3 }] } };
   const blank = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');

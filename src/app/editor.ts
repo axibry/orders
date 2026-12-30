@@ -168,7 +168,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
 
   for (const { title, at, table, values } of tablesIn(now.preset as unknown as Preset)) {
     const folder = gui.addFolder(title);
-    if (!/^(rings|volutes)/.test(at)) folder.close(); // what gives a capital its character stays open
+    if (!/^(rings|volutes|creatures)/.test(at)) folder.close(); // what gives a capital its character stays open
     sliders(folder, table, values, at);
   }
   sliders(gui.addFolder('Ink, in mm on paper').close(), inkSettings, now.ink, 'ink.');

@@ -42,18 +42,35 @@ it('keeps every change in its address, and explains one that cannot work', async
   });
 });
 
-it('fits on a phone', async () => {
+it('fits on a phone, and into any window', async () => {
   const width = 360;
   const seen = await withPage(async (page) => {
     const phone = await page.context().browser()!.newPage({ viewport: { width, height: 780 }, isMobile: true, hasTouch: true });
     await phone.goto(page.url().replace(/#.*/, '#pergamene'));
     await phone.waitForFunction(() => document.querySelector('.findings')?.textContent);
-    const across = () => phone.evaluate(() => document.documentElement.scrollWidth);
-    const editor = await across();
+    const editor = await phone.evaluate(() => document.documentElement.scrollWidth);
     const hint = await phone.locator('.answer').textContent();
+
+    // On the sheet, a capital that is wider than the window is drawn smaller, not shrunk once it is drawn. In this window, that is true of the first.
+    await phone.setViewportSize({ width: 200, height: 780 });
     await phone.getByText('All capitals').tap();
     await phone.locator('.sheet p').waitFor();
-    return { editor, hint, sheet: await across() };
+    /** The first capital, once it has been drawn less wide than this. The page is busy drawing the others, so ask it only once. */
+    const first = (most: number) =>
+      phone.evaluate(async (most) => {
+        const [link, picture] = [document.querySelector('.sheet a')!, document.querySelector<HTMLCanvasElement>('.sheet canvas')!];
+        for (const end = performance.now() + 30_000; picture.width >= most && performance.now() < end; ) await new Promise(requestAnimationFrame);
+        return { drawn: picture.width, shown: Math.round(picture.getBoundingClientRect().width), caption: link.textContent, across: document.documentElement.scrollWidth };
+      }, most);
+    const narrow = await first(200);
+    await phone.setViewportSize({ width: 20, height: 780 });
+    return { editor, hint, narrow, narrowest: await first(150) };
   });
-  expect(seen).toEqual({ editor: width, hint: expect.stringMatching(/^Pinch to look closer\. .*\nTap /), sheet: width });
+  const caption = 'Aeolic volutes above Pergamene leaves';
+  expect(seen).toEqual({
+    editor: width,
+    hint: expect.stringMatching(/^Pinch to look closer\. .*\nTap /),
+    narrow: { drawn: 169, shown: 169, caption, across: 200 }, // it has a margin of 4 mm on either side
+    narrowest: expect.objectContaining({ caption }),
+  });
 });

@@ -70,15 +70,17 @@ export const probe = (x: number, y: number): Probe => ink!.probe(x, y);
 export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capital);
 
 /**
- * What is laid out flat, before it is bent into place: leaves with lobes, and the volute at the right of the front with the leaves
- * beside it. Each lobe has its colour, each leaflet its number at its tip.
+ * What is laid out flat, before it is bent into place: leaves with lobes, the volute at the right of the front with the leaves beside
+ * it, and the right one of two bulls. Each lobe has its colour, each leaflet its number at its tip. Of other things in a row, such as
+ * locks of hair, the first has its name and the others only their number.
  */
 export function flat(preset: Raw) {
   const { rings, core } = capitalFrom(preset).capital;
   type Shown = Piece & { lobe: number; sunk?: boolean };
   const sheets: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => ({ title: `rings.${index}`, pieces: layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) })); // the floors of the eyes lie below everything
   if (core.volute) sheets.push({ title: 'volutes', pieces: [core.volute.channel, ...core.volute.edges.flat(), ...(core.volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
-  if (!sheets.length) throw new Mistake('This capital has neither leaves with lobes nor volutes, and nothing else is laid out flat');
+  if (core.creature) sheets.push({ title: 'creatures', pieces: core.creature.map((piece, lobe) => ({ ...piece, lobe })) });
+  if (!sheets.length) throw new Mistake('This capital has no leaves with lobes, no volutes and no creatures, and nothing else is laid out flat');
   const drawn = sheets.map((sheet) => {
     const outlines = sheet.pieces.map(({ rows, at }) => [...rows.map((t) => at(-1, t)), ...rows.map((t) => at(1, t)).reverse()]);
     const [xs, ys] = [0, 1].map((k) => outlines.flat().map((point) => point[k]));
@@ -106,9 +108,12 @@ export function flat(preset: Raw) {
     });
     pen.fillStyle = '#000';
     pen.fillText(title, left + 40 + (wide * scale) / 2, sheet.height - 12);
+    const begun = new Set<string>();
     for (const { name, at } of pieces) {
-      if (name.includes('leaflet')) pen.fillText(name.slice(name.lastIndexOf('-') + 1), ...onSheet(at(0, 0.96)));
-      else if (!name.endsWith('eye')) pen.fillText(name, ...onSheet(at(0, 0.5)));
+      const [, row, number] = /^(.*?)-([\d-]+)$/.exec(name) ?? [];
+      if (row?.endsWith('leaflet')) pen.fillText(number, ...onSheet(at(0, 0.96)));
+      else if (!name.endsWith('eye')) pen.fillText(begun.has(row) ? number : name, ...onSheet(at(0, 0.5)));
+      if (row) begun.add(row);
     }
     left += wide * scale + 80;
   }

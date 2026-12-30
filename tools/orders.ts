@@ -124,7 +124,7 @@ const commands: Record<string, Command> = {
 
   flat: {
     use: '<preset>',
-    help: 'leaves with lobes, and volutes, as they are laid out before they are put in place',
+    help: 'leaves with lobes, volutes and creatures, as they are laid out before they are put in place',
     async run([name]) {
       const recipe = load(name);
       const url = await withPage((page) => page.evaluate((preset) => window.orders.flat(preset).toDataURL(), recipe.preset));
@@ -354,12 +354,13 @@ function describe(report: Report) {
     'room left': f(-r.overReach),
     'moved out': f(r.nested),
   }));
-  const { volutes } = report;
+  const { volutes, creatures } = report;
   return [
     `${report.title}: ${report.parts} parts, ${report.triangles} triangles`,
     `sits on a neck ${f(report.neck.diameter)} across at height ${f(report.neck.y)}; carries a beam on a flat top ${f(report.bearing.width)} by ${f(report.bearing.depth)} at ${f(report.bearing.y)}`,
     columns(rings),
     ...(volutes ? [columns([{ volutes: volutes.attach, 'radius asked': f(volutes.radius.asked), 'radius built': f(volutes.radius.built), top: f(volutes.top), bottom: f(volutes.bottom), 'furthest out': f(volutes.furthest) }])] : []),
+    ...(creatures ? [columns([{ creatures: creatures.kind, top: f(creatures.top), bottom: f(creatures.bottom), 'furthest out': f(creatures.furthest) }])] : []),
     ...(report.findings.length ? problems(report) : ['nothing to report']),
   ].join('\n');
 }

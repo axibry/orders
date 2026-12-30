@@ -14,12 +14,13 @@ const int LOOKS = 5;    // to either side along a line, to find how wide it can 
 const float STEP = .12; // mm between looks
 const int FAR = 3;      // the same, to average the tone there
 const float STRIDE = .27;
-const float CLOSER = 1.; // how much closer than a pitch lines may draw together before some of them end, in powers of 2
+const float CLOSER = 1.; // how much closer than a pitch lines may draw together before some of them end, in powers of 2. On bodies they end at once
 const float ALONE = .5; // up to this tone, lines in one direction carry all of it even where others may cross them
 const float MOST = .86; // share of the paper that lines in one direction may cover, so that shadows never clot
 
 // Only flat faces are ever crossed, as on the plates of Stuart and Revett. On all others, lines just swell until little white is left.
 bool mayCross(vec4 place) { return place.y > -99.; }
+bool onBody(vec4 place) { return place.y < -107.5; } // the last one in `lays`
 
 // Do two places share one set of lines?
 bool sameLines(vec4 a, vec4 b) { return mayCross(a) ? mayCross(b) : abs(a.y - b.y) < .5; }
@@ -102,7 +103,7 @@ float ruled(ivec2 p, vec2 way, bool crossing) {
   if (carried < .03) return 0.;
 
   // Where lines draw together, or are too many for a light tone, every second one ends, and the others swell to make up for it.
-  float level = max(max(0., log2(crowd) - CLOSER), log2(finest * crowd / (pitch * carried)));
+  float level = max(max(0., log2(crowd) - (onBody(spot) ? 0. : CLOSER)), log2(finest * crowd / (pitch * carried)));
   float spacing = pitch * exp2(floor(level)), ending = smoothstep(.1, .9, fract(level));
   float ink = 0.;
   for (int k = 0; k < 2; k++) { // the nearest line that goes on, then the nearest that ends

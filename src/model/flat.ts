@@ -154,6 +154,73 @@ export function curve(a: Flat, b: Flat, c: Flat, d: Flat, t: number): Flat {
   return [i * a[0] + j * b[0] + k * c[0] + l * d[0], i * a[1] + j * b[1] + k * c[1] + l * d[1]];
 }
 
+/**
+ * A smooth line through some points, which can have any number of coordinates. It bends like a thin ruler round pins, and runs from 0
+ * at the first to 1 at the last. `marks` says where each point lies on it. `level` picks the coordinates that do not change at the
+ * start, so that a line that goes on into its mirror image there has no kink.
+ */
+export function through(points: number[][], apart = (a: number[], b: number[]) => hypot(...a.map((x, q) => x - b[q])), level = (_: number) => false) {
+  const last = points.length - 1;
+  const at = [0];
+  for (let i = 1; i <= last; i++) at.push(at[i - 1] + apart(points[i], points[i - 1]));
+  const step = (i: number) => at[i + 1] - at[i];
+  // How much it bends at each point: a cubic spline whose ends are free, or level at the start, solved by elimination.
+  const bends = points[0].map((_, q) => {
+    const slope = (i: number) => (points[i + 1][q] - points[i][q]) / step(i);
+    const [share, value] = level(q) ? [[0.5], [(3 * slope(0)) / step(0)]] : [[0], [0]];
+    for (let i = 1; i < last; i++) {
+      const pivot = 2 * (step(i - 1) + step(i)) - step(i - 1) * share[i - 1];
+      share.push(step(i) / pivot);
+      value.push((6 * (slope(i) - slope(i - 1)) - step(i - 1) * value[i - 1]) / pivot);
+    }
+    const bend = [0];
+    for (let i = last - 1; i >= 0; i--) bend.unshift(value[i] - share[i] * bend[0]);
+    return bend;
+  });
+  const line = (t: number) => {
+    const x = clamp(t) * at[last];
+    let i = 0;
+    while (i < last - 1 && x > at[i + 1]) i++;
+    const [h, u, v] = [step(i), at[i + 1] - x, x - at[i]];
+    return bends.map((m, q) => (m[i] * u ** 3 + m[i + 1] * v ** 3) / (6 * h) + (points[i][q] / h - (m[i] * h) / 6) * u + (points[i + 1][q] / h - (m[i + 1] * h) / 6) * v);
+  };
+  return Object.assign(line, { marks: at.map((x) => x / at[last]) });
+}
+
+export const lineThrough = (points: Flat[]): Line => {
+  const at = through(points);
+  return lineOf((t) => at(t) as Flat, 0, 1);
+};
+
+/** Numbers from 0 to 1, that many steps apart. */
+export const evenly = (steps: number) => Array.from({ length: steps + 1 }, (_, j) => j / steps);
+
+/** A cord along some points. It is as wide as this half way, and the shares of that at its ends. */
+export function cord(name: string, points: Flat[], wide: number, ends: [first: number, last: number] = [0, 0]): Piece {
+  const line = lineThrough(points);
+  const half = (t: number) => (wide / 2) * mix(ends[t < 0.5 ? 0 : 1], 1, sin(PI * t) ** 0.6);
+  return {
+    name,
+    rows: evenly(24),
+    at: (a, t) => beside(line, t, a * half(t)),
+    relief: (a, t) => half(t) * dome(a),
+  };
+}
+
+/** What lies between two lines, that on its left and that on its right. */
+export function between(name: string, left: Flat[], right: Flat[], relief: Piece['relief']): Piece {
+  const [l, r] = [lineThrough(left), lineThrough(right)];
+  return {
+    name,
+    rows: evenly(32),
+    at: (a, t) => { const [[x0, y0], [x1, y1]] = [l.at(t), r.at(t)]; return [mix(x0, x1, (1 + a) / 2), mix(y0, y1, (1 + a) / 2)]; },
+    relief,
+  };
+}
+
+/** How high something round is, from one edge (-1) to the other (1), as a share of its height in the middle. */
+export const dome = (a: number) => sqrt(max(0, 1 - a * a));
+
 /** The same function, but it remembers its last answer, because it will be asked for it again straight away. */
 function remembered(f: (q: number, t: number) => number) {
   let [lastQ, lastT, last] = [NaN, NaN, NaN];

@@ -1,0 +1,22 @@
+{
+  "title": "Persian bulls above acanthus leaves",
+  "note": "A mixed capital, made of choices alone: the bulls of Persepolis on a cushion of eggs, above the leaves of the Tower of the Winds.",
+  "core": "oblong",
+  "bell": { "height": 1.9, "neck": 0.98, "taper": 0, "flare": 0.42, "power": 4.5 },
+  "bead": { "size": 0.13 },
+  "rings": [
+    {
+      "count": 16, "share": 0.8, "rise": 1, "base": 0.95, "widest": 0.6, "tip": 0.35, "hollow": 0.01, "rib": 0.012,
+      "thick": 0.05, "turnStart": 0.9, "turn": 80
+    },
+    {
+      "count": 8, "share": 0.92, "rise": 0.505, "reach": 1.7, "base": 0.92, "widest": 0.2, "tip": 0.9, "hollow": 0.02, "arch": 0.5,
+      "thick": 0.07, "turnStart": 0.36, "turn": 176, "tightness": 2.6, "hang": 0.18, "rib": 0.03,
+      "lobes": 3, "leaflets": 4, "leafletTip": 0.35, "cut": 0.45, "waist": 0.19, "pipes": 0.03
+    }
+  ],
+  "echinus": { "height": 0.3, "out": 0.14, "eggs": 20 },
+  "block": { "height": 1.25, "half": 0.5, "deep": 0.8 },
+  "creatures": "bull",
+  "abacus": null
+}

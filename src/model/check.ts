@@ -34,6 +34,14 @@ export interface VoluteReport {
   furthest: number;
 }
 
+/** What creatures there are, and how much room they take. */
+export interface CreatureReport {
+  kind: string;
+  top: number;
+  bottom: number;
+  furthest: number;
+}
+
 export interface Report {
   title: string;
   parts: number;
@@ -43,6 +51,7 @@ export interface Report {
   bearing: { y: number; width: number; depth: number };
   rings: RingReport[];
   volutes?: VoluteReport;
+  creatures?: CreatureReport;
   findings: Finding[];
 }
 
@@ -98,6 +107,7 @@ export function check(capital: Capital): Report {
   }
 
   const volutes = checkVolutes(capital, find);
+  const creatures = checkCreatures(capital, find);
 
   // Stalks reach the abacus instead of the leaves.
   const short = core.soffit.y - Math.max(...rings.map((r) => r.top.built), volutes?.attach === 'stalks' ? volutes.top : -Infinity);
@@ -118,9 +128,9 @@ export function check(capital: Capital): Report {
     if (wide > SLACK) find('note', 'corners-cut', 'abacus.curve', `the corners of the abacus are cut off, ${f(wide)} wide at the most, because sides that curve in so far do not meet in a point`);
   }
 
-  // The beam lies on the flat top, and nothing may stand in its way.
+  // The beam lies on the flat top and runs from front to back. Nothing may stand in its way, but creatures may rise beside it.
   for (const { name, source, mesh } of parts) {
-    const over = boxOf(mesh).high[1] - core.bearing.y;
+    const over = (source.startsWith('creatures') ? highestWithin(mesh, core.bearing.half - SLACK) : boxOf(mesh).high[1]) - core.bearing.y;
     if (over > SLACK) find('error', 'above-top', source, `${name} rises ${f(over)} above the flat top that carries the beam`);
   }
 
@@ -142,6 +152,7 @@ export function check(capital: Capital): Report {
     bearing: { y: core.bearing.y, width: core.bearing.half * 2, depth: core.bearing.deep * 2 },
     rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)),
     volutes,
+    creatures,
     findings: findings.sort((a, b) => rank[a.level] - rank[b.level]),
   };
 }
@@ -228,6 +239,29 @@ function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): Volu
   return { attach: volutes.attach, radius: { asked, built }, top, bottom, furthest };
 }
 
+/** Do creatures leave room for each other, for the abacus and for their own limbs? */
+function checkCreatures({ preset, parts }: Capital, find: Find): CreatureReport | undefined {
+  if (!preset.creatures) return undefined;
+  const all = parts.filter(({ source }) => source.startsWith('creatures'));
+  const whole = merge(all.map(({ mesh }) => mesh));
+  const { low, high } = boxOf(whole);
+
+  // One is the mirror image of the other, so it is enough to look at the right one.
+  const right = (what: RegExp) => merge(all.filter(({ name }) => name.startsWith('creatures/right/') && what.test(name)).map(({ mesh }) => mesh));
+  const [face, below] = [right(/\/(head|jaw)$/), right(/\/front\/(leg|hoof)$|\/collar$/)];
+  const points = meet(face, below) ? cuts(face, below) : [];
+  if (points.length) find('error', 'creature-collides', 'creatures.tuck', `the head runs into the collar or the legs ${where(points)}; raise creatures.rise, or lower this`);
+
+  // An abacus lies in the saddle. Above its foot, nothing may touch it.
+  const abacus = merge(parts.filter(({ source }) => source.startsWith('abacus.moldings')).map(({ mesh }) => mesh));
+  const foot = boxOf(abacus).low[1];
+  const crowded = preset.abacus ? cuts(abacus, whole).filter(([, y]) => y > foot + SLACK) : [];
+  if (crowded.length) find('error', 'creatures-in-abacus', 'abacus.half', `the abacus runs into the creatures ${where(crowded)}; make it narrower than the saddle between them, or raise block.half`);
+
+  const [x, , z] = furthestOf(whole);
+  return { kind: preset.creatures.kind, top: high[1], bottom: low[1], furthest: Math.hypot(x, z) };
+}
+
 const where = (points: Point[]) => {
   const [low, high] = points.reduce(([low, high], [, y]) => [Math.min(low, y), Math.max(high, y)], [Infinity, -Infinity]);
   return `at heights ${f(low)} to ${f(high)}`;
@@ -237,6 +271,13 @@ const where = (points: Point[]) => {
 function meet(a: Mesh, b: Mesh) {
   const [p, q] = [boxOf(a), boxOf(b)];
   return p.low.every((low, k) => low < q.high[k] - SLACK && q.low[k] < p.high[k] - SLACK) && cuts(a, b).length > 0;
+}
+
+/** The highest point of a mesh that is less than so far to the left or right of the axis. */
+function highestWithin({ positions: p }: Mesh, half: number) {
+  let highest = -Infinity;
+  for (let k = 0; k < p.length; k += 3) if (Math.abs(p[k]) < half) highest = Math.max(highest, p[k + 1]);
+  return highest;
 }
 
 /** The point of a mesh that is furthest from the axis. */
