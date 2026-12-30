@@ -3,7 +3,7 @@ import { findsOf, peopleOf } from '../model/invent.ts';
 import { presetOf } from './api.ts';
 import { galleryIn } from './gallery.ts';
 
-export const GOOD_START = 23; // the four from here on have little in common
+export const GOOD_START = 39; // the four from here on have little in common, and one of them built towers
 const MANY = 4;
 const LAST = 999_999;
 
@@ -13,7 +13,7 @@ export async function showLost(main: HTMLElement, first: number, left: AbortSign
   document.title = 'Lost civilizations';
   main.innerHTML = `
     <nav><a href="#">Capitals</a> <b>Lost civilizations</b></nav>
-    <p>None of these peoples ever lived. A number makes one up: what a capital was to them, what they counted in, which leaves they carved. Everything they built follows from that.</p>
+    <p>None of these peoples ever lived. A number makes one up: what a capital was to them, what they counted in, which leaves they carved. Everything they built follows from that. They all began with something simple, and one in ten ended with towers.</p>
     <div class="peoples"></div>
     <nav></nav>`;
   const gallery = galleryIn(main, left);

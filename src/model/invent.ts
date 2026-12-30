@@ -8,7 +8,7 @@ import type { Raw } from './settings.ts';
 
 const { PI, ceil, floor, log, max, min, round, sqrt } = Math;
 
-/** Their first capitals are low and plain, their last ones tall and rich. */
+/** Their first capitals are bare, the next show all that is theirs, and the last are the richest. */
 export const periods = ['early', 'high', 'late'] as const;
 export type Period = (typeof periods)[number];
 
@@ -108,7 +108,7 @@ function habitsOf(seed: number) {
   const other = d.one('other leaf', kind === 'acanthus' ? ['lotus', 'spoon', 'reed'] : kind === 'hook' || kind === 'palm' ? ['lotus', 'reed'] : ['acanthus', 'lotus', 'hook'].filter((x) => x !== kind));
   const partner = kind === 'lotus' ? d.one('partner', ['spoon', 'palm']) : 'lotus';
   return {
-    seed, d, idea, kind, called, gappy, count, ratio, ratioCalled,
+    seed, d, idea, kind, called, gappy, count, many: count, ratio, ratioCalled,
     /** The number they count in. Every other number goes with it, as far as it can. */
     base: count <= 13 ? count : count === 15 ? 5 : count / 2,
     leaf: look(dice(`lost ${seed} leaf`)),
@@ -123,9 +123,25 @@ function habitsOf(seed: number) {
     shape: d.one('shape', ['trumpet', 'trumpet', 'cone', 'drum', 'pot', 'pot'] as const),
     plan: d.one('plan', ['square', 'square', 'round', 'round', 'many', 'concave'] as const),
     slab: d.one('slab', ['plain', 'steps', 'hollow', 'swell', 'lip'] as const),
+    eggs: d.chance('eggs', 0.7),
+    /** Do they end with towers? Few did: Persepolis, some temples in Egypt, the cave at Karli. Were it more, nobody would marvel at them. */
+    towers: d.chance('towers', 0.1),
+    /** Is it so early that nothing is carved yet that need not be? */
+    plain: false,
   };
 }
 type Habits = ReturnType<typeof habitsOf>;
+
+/** What they have of their habits at first: few leaves, broad and neither cut nor hollowed, that hardly turn, one plain cord and a plain slab. */
+function atFirst(h: Habits): Habits {
+  const { lobes, leaflets, leafletTip, cut, waist, pipes, rib, rim, ...leaf } = h.leaf;
+  return {
+    ...h, plain: true,
+    count: h.count >= 8 && h.count % 2 === 0 ? h.count / 2 : h.count,
+    leaf: { ...leaf, hollow: min(0, leaf.hollow as number), arch: tidy(0.5 * ((leaf.arch as number) ?? 0.25)), turn: tidy(0.6 * (leaf.turn as number)) },
+    partner: undefined, wind: 0, cord: 'plain', cords: 1, slab: 'plain', plan: h.plan === 'concave' ? 'square' : h.plan, eggs: false,
+  };
+}
 
 export function peopleOf(seed: number): People {
   const h = habitsOf(seed);
@@ -135,7 +151,7 @@ export function peopleOf(seed: number): People {
     + d.one('end', ['ba', 'da', 'dis', 'ga', 'ket', 'la', 'lis', 'ma', 'mon', 'na', 'nis', 'ra', 'ret', 'sa', 'tha', 'tis', 'tum', 'va', 'ya']);
   const way = h.wind > 0 ? 'right' : 'left';
   const winding = !h.wind ? '' : h.idea === 'tower' ? ` Their leaves wind to the ${way}, and those of the next cup back again.` : ` All their leaves wind to the ${way}.`;
-  return { seed, name, habits: `To them a capital was ${ideas[h.idea]}. They counted in ${numbers[h.base]}, divided heights by ${h.ratioCalled}, carved ${h.called}${h.partner ? ` with ${h.partner.called} between them` : ''}, and loved ${ornaments[h.ornament]}.${winding}` };
+  return { seed, name, habits: `To them a capital was ${ideas[h.idea]}. They counted in ${numbers[h.base]}, divided heights by ${h.ratioCalled}, carved ${h.called}${h.partner ? ` with ${h.partner.called} between them` : ''}, and loved ${ornaments[h.ornament]}.${winding}${h.towers ? ' Late in their history they built towers.' : ''}` };
 }
 
 // ---- Parts of a capital ------------------------------------------------------------------------------------------------------
@@ -165,13 +181,15 @@ function inStep(h: Habits, about: number, most: number) {
 
 function bellOf(h: Habits, height: number, shape: Habits['shape'] | 'bud' | 'basket' = h.shape): Raw {
   const d = dice(`lost ${h.seed} bell`);
+  /** What swells or flares does so less on a low bell, or its leaves stick out like wings. */
+  const low = (x: number) => tidy(x * clamp(height / 1.3, 0.5, 1));
   const outline = {
     trumpet: () => ({ taper: d.between('taper', 0.02, 0.08), flare: d.between('flare', 0.25, 0.48), power: d.between('power', 2.5, 5) }),
     cone: () => ({ taper: d.between('steep', 0.18, 0.3), flare: d.between('lip', 0.06, 0.16), power: 4 }),
     drum: () => ({ taper: d.between('taper', 0.03, 0.08), flare: d.between('lip', 0.1, 0.2), power: 6 }),
-    pot: () => ({ taper: 0, flare: d.between('flare', 0.18, 0.36), power: 8, bulge: d.between('bulge', 0.18, 0.36), belly: d.between('belly', 0.3, 0.45) }),
-    bud: () => ({ taper: 0, flare: 0, bulge: d.between('bulge', 0.24, 0.38), belly: d.between('belly', 0.36, 0.5) }),
-    basket: () => ({ taper: d.between('taper', 0.02, 0.1), flare: d.between('lip', 0.06, 0.16), power: 8, bulge: d.between('swell', 0.18, 0.34), belly: d.between('waist', 0.42, 0.62) }),
+    pot: () => ({ taper: 0, flare: low(d.between('flare', 0.18, 0.36)), power: 8, bulge: low(d.between('bulge', 0.18, 0.36)), belly: d.between('belly', 0.3, 0.45) }),
+    bud: () => ({ taper: 0, flare: 0, bulge: low(d.between('bulge', 0.24, 0.38)), belly: d.between('belly', 0.36, 0.5) }),
+    basket: () => ({ taper: d.between('taper', 0.02, 0.1), flare: d.between('lip', 0.06, 0.16), power: 8, bulge: low(d.between('swell', 0.18, 0.34)), belly: d.between('waist', 0.42, 0.62) }),
   }[shape]();
   return { height: tidy(height), neck: 0.95, ...outline, ...(h.wind && { wind: h.wind }) };
 }
@@ -185,17 +203,22 @@ interface Leaves {
   odd?: boolean;
   /** The lowest ring is of another sort. */
   mixed?: boolean;
+  /** They reach half way up, and leave the rest of the bell bare. */
+  low?: boolean;
+  /** They close round a bud. Even the shortest reach past its belly, or they would stick out like wings. */
+  closed?: boolean;
 }
 
 /** Rings of leaves, each shorter than the last by their ratio, with the leaves of one between those of the next. `held` can keep them close to the bell. */
-function ringsOf(h: Habits, { tiers, odd = false, mixed = false }: Leaves, held = (leaf: Raw) => leaf): Raw[] {
-  const top = h.kind === 'acanthus' ? 0.94 : 0.97;
+function ringsOf(h: Habits, { tiers, odd = false, mixed = false, low = false, closed = false }: Leaves, held = (leaf: Raw) => leaf): Raw[] {
+  const top = low ? part(h, 1, 0.55) : h.kind === 'acanthus' ? 0.94 : 0.97;
+  if (h.plain) return [{ ...held(h.leaf), count: h.count, offset: odd ? 0.5 : 0, rise: top }]; // and the bare bell between them
   const least = h.gappy && h.kind !== 'acanthus' && h.kind !== 'hook' ? 2 : 1; // through gaps, another ring looks out from behind
-  const [count, step] = [max(least, tiers), min(h.ratio, 1.5)];
+  const [count, step] = [max(least, tiers), min(h.ratio, closed && tiers > 2 ? 1.26 : 1.5)];
   return Array.from({ length: count }, (_, i): Raw => {
     const offset = (i + Number(odd)) % 2 ? 0.5 : 0;
-    if (mixed && count > 1 && i === count - 1) return { ...held(h.other), count: h.count > 12 ? ceil(h.count / 2) : h.count, offset, rise: tidy(clamp(top / step ** i / 1.15, 0.28, 0.5)), standoff: 0.02 };
-    return { ...held(h.leaf), count: h.count, offset, rise: tidy(top / step ** i), ...(i && { standoff: 0.015 }) };
+    if (mixed && count > 1 && i === count - 1) return { ...held(h.other), count: h.count > 12 ? ceil(h.count / 2) : h.count, offset, rise: tidy(clamp(top / step ** i / 1.15, 0.28, 0.5)), standoff: 0.03 };
+    return { ...held(h.leaf), count: h.count, offset, rise: tidy(top / step ** i), ...(i && { standoff: 0.03 }) };
   });
 }
 
@@ -205,39 +228,41 @@ function pairsOf(h: Habits, { tiers, odd = false }: Leaves, held = (leaf: Raw) =
   const [here, between] = odd ? [0.5, 0] : [0, 0.5];
   const top = h.kind === 'acanthus' ? 0.94 : 0.97;
   const small = h.kind === 'lotus' ? h.leaf : look;
+  const low = h.shape === 'pot' ? 0.62 : clamp(0.7 / h.ratio, 0.4, 0.52); // past the belly of a pot, as on a bud
   return [
     { ...held(h.leaf), count: h.count, share: 0.6, offset: here, rise: top },
     { ...held(look), count: h.count, share: 0.42, offset: between, rise: tidy(top * rise) },
-    ...(tiers > 1 ? [{ ...held(small), count: h.count, share: 0.62, offset: here, rise: tidy(clamp(0.7 / h.ratio, 0.4, 0.52)), standoff: 0.015 }] : []),
+    ...(tiers > 1 ? [{ ...held(small), count: h.count, share: 0.62, offset: here, rise: tidy(low), standoff: 0.015 }] : []),
   ];
 }
 
 const leavesOf = (h: Habits, leaves: Leaves, held?: (leaf: Raw) => Raw) => (h.partner ? pairsOf : ringsOf)(h, leaves, held);
 
 /** Leaves that lie close to the bell and only turn at their tips. */
-const close = (from: number, turn: number) => (leaf: Raw): Raw => ({ ...leaf, turnStart: max(from, leaf.turnStart as number), turn: min(turn, leaf.turn as number) });
+const close = (from: number, turn: number) => (leaf: Raw): Raw => ({ ...leaf, arch: min(0.35, (leaf.arch as number) ?? 0.25), turnStart: max(from, leaf.turnStart as number), turn: min(turn, leaf.turn as number) });
 
 const cup = (h: Habits, height: number, leaves: Leaves): Storey =>
   ({ bell: bellOf(h, height), bead: cordOf(h, part(h, height, 0.12)), rings: leavesOf(h, leaves) });
 
 /** A swelling bell with its leaves still closed round it. */
 const bud = (h: Habits, height: number, tiers: number): Storey =>
-  ({ bell: bellOf(h, height, 'bud'), bead: cordOf(h, part(h, height, 0.12)), rings: ringsOf(h, { tiers }, close(0.8, 55)) });
+  ({ bell: bellOf(h, height, 'bud'), bead: cordOf(h, part(h, height, 0.12)), rings: ringsOf(h, { tiers, closed: true }, close(0.8, 55)) });
 
-/** Round stems side by side. */
+/** Round stems side by side, as many as they count, or it would be no bundle. */
 const stems = (h: Habits, height: number): Storey => ({
   bell: { height: tidy(height), neck: 0.95, taper: 0, flare: 0, ...(h.wind && { wind: h.wind }) },
   bead: cordOf(h, part(h, height, 0.2), 1),
-  rings: [{ count: h.count, share: 1, base: 1, widest: 0.5, tip: 1, thick: 0.05, hollow: -tidy(clamp(0.8 / h.count, 0.03, 0.11)), rise: 1, turnStart: 0.96, turn: 0 }],
+  rings: [{ count: h.many, share: 1, base: 1, widest: 0.5, tip: 1, thick: 0.05, hollow: -tidy(clamp(0.8 / h.many, 0.03, 0.11)), rise: 1, turnStart: 0.96, turn: 0 }],
 });
 
 /** A bell upside down, whose leaves hang. */
-const skirt = (h: Habits, height: number, tiers: number, bell = bellOf(h, height, h.shape === 'pot' ? 'cone' : h.shape)): Storey =>
+const skirt = (h: Habits, height: number, tiers = 1, bell = bellOf(h, height, h.shape === 'pot' ? 'cone' : h.shape)): Storey =>
   ({ hanging: true, bead: null, bell, rings: leavesOf(h, { tiers }, (leaf) => ({ ...close(0.82, 65)(leaf), reach: 1.4 })) });
 
 /** Like a skirt, but low and wide. */
 function roof(h: Habits, height: number, size = 1): Storey {
-  const bell = { height: tidy(height), neck: 0.95, taper: 0.3, flare: h.d.between('eaves', 0.3, 0.55), power: h.d.between('curve of the eaves', 1.5, 3), ...(h.wind && { wind: h.wind }) };
+  const low = clamp(height, 0.5, 1); // as steep as a high one
+  const bell = { height: tidy(height), neck: 0.95, taper: tidy(0.3 * low), flare: tidy(low * h.d.between('eaves', 0.3, 0.55)), power: h.d.between('curve of the eaves', 1.5, 3), ...(h.wind && { wind: h.wind }) };
   return { ...skirt(h, height, 1, bell), ...(size !== 1 && { size: tidy(size) }) };
 }
 
@@ -273,6 +298,8 @@ const band = (h: Habits, height: number): Storey => ({
 function basket(h: Habits, height: number, richer: number): Storey {
   const d = dice(`lost ${h.seed} net`);
   const bell = bellOf(h, height, 'basket') as Record<string, number>;
+  const bead = cordOf(h, part(h, height, 0.12));
+  if (h.plain) return { bell, bead };
   const net = d.one('net', ['scales', 'scales', 'plait', 'plait', 'lozenges', 'scrolls']);
   const count = inStep(h, d.between('meshes', 12, 17) + 2 * richer, 30);
   const mesh = (2 * PI * (bell.neck + 0.8 * bell.bulge)) / count; // as wide as this
@@ -282,7 +309,7 @@ function basket(h: Habits, height: number, richer: number): Storey {
     : net === 'plait' ? { count, strands: clamp(1 + round((0.94 * height) / (0.5 * mesh)), 3, 9), thick: d.between('thick', 0.75, 0.95), eyes: d.one('eyes', [0, 0.9]) }
     : net === 'lozenges' ? { count, rows: max(1, 2 * rows(d.between('lozenge', 1.1, 1.6), 4) - 1), steps: d.one('steps', [1, 2, 3]), stairs: d.one('stairs', [0, 0, 2]) }
     : { count: max(6, round(count * 0.7)), rows: rows(1.05, 5), turns: 1.1, thick: d.between('thick', 0.6, 0.9), eye: h.curl.eye };
-  return { bell, bead: cordOf(h, part(h, height, 0.12)), friezes: [{ kind: net, ...look, from: 0.03, to: 0.97, border: 0.04, relief: 0.05 }] };
+  return { bell, bead, friezes: [{ kind: net, ...look, from: 0.03, to: 0.97, border: 0.04, relief: 0.05 }] };
 }
 
 /** A slab, so high. If it is rich, their ornament is on its face. */
@@ -307,40 +334,45 @@ function slab(h: Habits, half: number, high: number, { rich = false, plan = h.pl
 }
 
 /** Eggs in step with their leaves. */
-const eggsOf = (h: Habits) => (h.d.chance('eggs', 0.7) ? h.count * (h.count < 12 ? 2 : 1) : 0);
+const eggsOf = (h: Habits) => (h.eggs ? h.count * (h.count < 12 ? 2 : 1) : 0);
 
-/** A round cushion with a slab on it, for what ends in a narrow neck. */
-const cushion = (h: Habits, high: number, rich = false): Storey =>
-  ({ bell: null, bead: cordOf(h, 0.18), echinus: { height: tidy(h.d.between('cushion', 0.24, 0.4)), out: h.d.between('swell of the cushion', 0.2, 0.32), eggs: eggsOf(h) }, abacus: slab(h, 1.32, high, { rich }) });
-
-/** Two scrolls that hang from one band. */
-function scrolls(h: Habits, size = 1): Storey {
-  const bead = cordOf(h, 0.2);
-  const echinus = { height: h.d.between('cushion', 0.28, 0.42), out: 0.22, eggs: eggsOf(h) };
-  const block = { height: h.d.between('block', 0.45, 0.8), half: h.d.between('apart', 1, 1.5), deep: 1.08 };
-  const room = block.height + echinus.height + (bead.size as number) * (bead.count as number); // they hang down as far as the bead
-  return { core: 'oblong', bell: null, bead, echinus, block, volutes: { attach: 'joined', ...h.curl, radius: tidy(room / 1.74) }, abacus: slab(h, block.half + 0.06, 0.26, { plan: 'oblong', deep: 1.08 }), ...(size !== 1 && { size }) };
+/** A round cushion with a slab on it, for what ends in a narrow neck. The first ones swell the most. */
+function cushion(h: Habits, high: number, rich = false): Storey {
+  const out = h.d.between('swell of the cushion', 0.2, h.plain ? 0.5 : 0.32);
+  return { bell: null, bead: cordOf(h, h.plain ? 0.12 : 0.18), echinus: { height: tidy(h.d.between('cushion', 0.24, 0.4)), out, eggs: eggsOf(h) }, abacus: slab(h, max(1.32, 1.06 + out), high, { rich }) };
 }
 
-/** Two scrolls that branch from one stem. */
+/** Two scrolls that hang from one band. */
+function scrolls(h: Habits, size = 1, rich = false): Storey {
+  const bead = cordOf(h, 0.2);
+  const echinus = { height: h.d.between('cushion', 0.28, 0.42), out: 0.22, eggs: eggsOf(h) };
+  const block = { height: h.d.between('block', 0.45, 0.8) * (h.plain ? 0.8 : 1), half: h.d.between('apart', 1, 1.5), deep: 1.08 };
+  const room = block.height + echinus.height + (bead.size as number) * (bead.count as number); // they hang down as far as the bead
+  return { core: 'oblong', bell: null, bead, echinus, block, volutes: { attach: 'joined', ...h.curl, radius: tidy(room / 1.74), ...(h.plain && { straps: 0, leaves: 0 }) }, abacus: slab(h, block.half + 0.06, 0.26, { rich, plan: 'oblong', deep: 1.08 }), ...(size !== 1 && { size }) };
+}
+
+/** Two scrolls that branch from one stem. The first ones are short and broad, with a plain slab on them. */
 function branches(h: Habits, tall: number, size = 1): Storey {
-  const height = tidy(tall * h.d.between('height of the branches', 1.05, 1.5));
+  const height = tidy(h.plain ? tall * 0.85 : tall * h.d.between('height of the branches', 1.05, 1.5));
+  const reach = h.d.between('reach of the branches', 0.42, 0.58);
   return {
     core: 'oblong', bell: null, bead: cordOf(h, 0.16, 1),
     block: { height, half: tidy(max(0.5, height * h.d.between('stem', 0.28, 0.5))), deep: 0.78 },
-    volutes: { attach: 'apart', ...h.curl, radius: tidy(max(0.5, height * h.d.between('reach of the branches', 0.42, 0.58))), turns: min(2.7, h.curl.turns), gap: h.d.between('gap', 0.05, 0.25), leaves: h.d.one('leaves between', [0, 3, 5, 7, 9]) },
-    abacus: null,
+    volutes: { attach: 'apart', ...h.curl, radius: tidy(max(0.5, height * (h.plain ? 0.6 : reach))), turns: min(2.7, h.curl.turns), gap: h.d.between('gap', 0.05, 0.25), leaves: h.plain ? 0 : h.d.one('leaves between', [3, 5, 7, 7, 9]) },
+    abacus: h.plain ? slab(h, 1.3, 0.24, { plan: 'oblong', deep: 0.95 }) : null,
     ...(size !== 1 && { size }),
   };
 }
 
-function beasts(h: Habits): Storey {
-  const height = h.d.between('beast', 1, 1.3);
+/** Two beasts back to back. The first ones are smooth, with short horns. Later ones have manes, and the last ones collars. */
+function beasts(h: Habits, rich = false): Storey {
+  const height = h.d.between('beast', 1, 1.3) * (h.plain ? 0.9 : 1);
   const horns = h.d.one('horns', [{ horns: 0.5 }, { horns: 1.5 }, { horns: 1, coil: 1.2 }, { horns: 1.2, coil: 0.8 }, { horns: 0 }]);
+  const look = h.plain ? { horns: min(0.5, horns.horns), mane: 0, beard: 0, collar: 0 } : { ...horns, collar: rich ? h.d.one('collar', [0.24, 0.28, 0.36]) : 0 };
   return {
     core: 'oblong', bell: null, bead: cordOf(h, 0.12, 1),
-    block: { height, half: tidy(max(0.5, 0.38 * height)), deep: tidy(0.56 * height) },
-    creatures: { kind: 'bull', ...horns, rise: h.d.between('rise', 0.8, 1.3), tuck: -h.d.between('tuck', 0, 14), locks: h.d.between('locks', 0.1, 0.18), collar: h.d.one('collar', [0, 0.28, 0.36]), studs: clamp(h.base, 5, 10) },
+    block: { height: tidy(height), half: tidy(max(0.5, 0.38 * height)), deep: tidy(0.56 * height) },
+    creatures: { kind: 'bull', ...look, rise: h.d.between('rise', 0.8, 1.3), tuck: -h.d.between('tuck', 0, 14), locks: h.d.between('locks', 0.1, 0.18), studs: clamp(h.base, 5, 10) },
     abacus: null,
   };
 }
@@ -363,127 +395,203 @@ export function found(name: string): Raw | undefined {
   return periods.includes(period as Period) ? lostCapital(Number(seed), period as Period) : undefined;
 }
 
-/** Every capital of a people grows out of the one before: 0 is the first period, 2 the last. */
-function build(h: Habits, age: number): Raw {
-  const { d } = h;
-  const tall = tidy(d.between('height', 0.92, 1.12) * [1.3, 1.6, 1.7][age]);
-  const thick = part(h, tall, d.one('slab height', [0.16, 0.2, 0.25]));
+/**
+ * Every capital of a people grows out of the one before: 0 is the first period, 2 the last. Real ones went much the same way. First came the
+ * bare idea, such as a cushion with a slab on it. Then it was worked out. In the end, builders joined what had been apart, as the Romans did
+ * with leaves and scrolls: that made capitals richer, but hardly any taller.
+ */
+function build(habits: Habits, age: number): Raw {
+  const { d } = habits;
+  const h = age ? habits : atFirst(habits);
+  const [last, soars] = [age === 2, age === 2 && h.towers];
+  const tall = tidy(d.between('height', 0.92, 1.12) * (soars ? 1.6 : [1.15, 1.5, 1.4][age]));
+  const thick = part(h, tall, h.plain ? 0.25 : d.one('slab height', [0.16, 0.2, 0.25]));
   const over = h.kind === 'hook' || h.kind === 'acanthus' ? 0.2 : d.between('overhang', 0.05, 0.18);
-  const rich = age === 2 && d.chance('rich slab', 0.6);
+  const rich = last && d.chance('rich slab', 0.75);
   /** With the slab on it that carries the beam. */
   const under = (storey: Storey, half = lipOf(storey) + over): Storey => ({ ...storey, abacus: slab(h, half, thick, { rich }) });
+  /** A bell with nothing on it. */
+  const bare = (share: number): Storey => ({ ...cup(h, part(h, tall, share), { tiers: 1 }), rings: [] });
   const frieze = () => band(h, part(h, tall, 0.34));
-  const leaves = (tiers: number, height = tall, more: Partial<Leaves> = {}) => cup(h, height, { tiers, ...more });
-  const [first, last] = [age === 0, age === 2];
-  /** Late capitals go one way or another. */
-  const way = <T,>(...ways: (() => T)[]) => d.one('late', ways)();
+  const leaves = (tiers: number, share = 1, more: Partial<Leaves> = {}) => cup(h, share === 1 ? tall : part(h, tall, share), { tiers, ...more });
+  const hanging = (share: number, tiers = 1) => skirt(h, part(h, tall, share), tiers);
+  type Way = () => Raw;
+  /** What they build first, and next. Late capitals go one way or another, and so do towers. */
+  const grown = (early: Way, high: Way, late: Way[], towers: Way[]) => (soars ? d.one('tower', towers) : last ? d.one('late', late) : age ? high : early)();
 
   switch (h.idea) {
     case 'cup':
-      if (first) return under(leaves(1));
-      if (!last) return stack(frieze(), under(leaves(2)));
-      return way(
-        () => stack(frieze(), under(leaves(3, tall, { mixed: true }))),
-        () => stack(skirt(h, part(h, tall, 0.6), 1), under(leaves(3, tall, { mixed: true }))),
-        () => stack(leaves(2), frieze(), under(leaves(1, part(h, tall, 0.62), { odd: true }))),
+      return grown(
+        () => under(leaves(1, 1, { low: d.chance('bare bell', 0.5) })),
+        () => under(leaves(2)),
+        [
+          () => stack(frieze(), under(leaves(3, 1, { mixed: true }))),
+          () => stack(hanging(0.5), under(leaves(2, 1, { mixed: true }))),
+          () => stack(leaves(2, 0.7), scrolls(h, 0.9, rich)),
+        ],
+        [
+          () => stack(hanging(0.6), leaves(3, 1, { mixed: true }), frieze(), under(leaves(1, 0.62, { odd: true }))),
+          () => stack(leaves(2), frieze(), leaves(2, 0.62, { odd: true }), scrolls(h, 0.9)),
+        ],
       );
     case 'bud': {
-      const over = 0.05 + d.between('overhang', 0.05, 0.18);
-      if (first) return under(bud(h, tall, 2), 1.05 + over);
-      if (!last) return stack(frieze(), under(bud(h, tall, 3), 1.05 + over));
-      return way(
-        () => stack(frieze(), bud(h, tall, 3), under(band(h, part(h, tall, 0.3)), 1.05 + over)),
-        () => stack(skirt(h, part(h, tall, 0.6), 1), under(bud(h, tall, 3), 1.05 + over)),
-        () => stack(bud(h, tall, 3), under(leaves(1, part(h, tall, 0.62)))),
+      const half = 1.1 + d.between('overhang', 0.05, 0.18);
+      return grown(
+        () => under(bud(h, tall, 1), half),
+        () => under(bud(h, tall, 2), half),
+        [
+          () => stack(frieze(), under(bud(h, tall, 3), half)),
+          () => stack(hanging(0.5), under(bud(h, tall, 3), half)),
+          () => stack(bud(h, tall, 3), under(band(h, part(h, tall, 0.3)), half)),
+        ],
+        [
+          () => stack(hanging(0.6), bud(h, tall, 3), frieze(), under(leaves(1, 0.62))),
+          () => stack(frieze(), bud(h, tall, 3), leaves(1, 0.62), under(bud(h, part(h, tall, 0.5), 2), half)),
+        ],
       );
     }
-    case 'basket': {
-      const main = basket(h, tall, age);
-      if (first) return under(main);
-      if (!last) return stack(frieze(), under(main));
-      return way(
-        () => stack(leaves(1, part(h, tall, 0.6)), under(main)),
-        () => stack(skirt(h, part(h, tall, 0.6), 1), under(main)),
-        () => stack(basket(h, part(h, tall, 0.8), age), scrolls(h)),
+    case 'basket':
+      return grown(
+        () => under(basket(h, tall, 0)),
+        () => under(basket(h, tall, 1)),
+        [
+          () => stack(leaves(1, 0.55), under(basket(h, tall, 2))),
+          () => stack(hanging(0.5), under(basket(h, tall, 2))),
+          () => stack(basket(h, tall * 0.8, 2), scrolls(h, 0.9, rich)),
+        ],
+        [
+          () => stack(hanging(0.6), basket(h, tall, 2), frieze(), scrolls(h)),
+          () => stack(leaves(1, 0.6), basket(h, tall, 2), leaves(1, 0.6), scrolls(h, 0.9)),
+        ],
       );
-    }
     case 'hourglass':
-      if (first) return stack(skirt(h, tall, 1), cushion(h, thick));
-      if (!last) return stack(skirt(h, part(h, tall, 0.65), 1), under(leaves(1)));
-      return way(
-        () => stack(skirt(h, part(h, tall, 0.8), 2), frieze(), under(leaves(2))),
-        () => stack(skirt(h, part(h, tall, 0.8), 2), under(basket(h, tall, 1))),
+      return grown(
+        () => stack(hanging(0.6), under(bare(0.5))),
+        () => stack(hanging(0.55), under(leaves(1, 0.7))),
+        [
+          () => stack(hanging(0.5, 2), frieze(), under(leaves(2, 0.7))),
+          () => stack(hanging(0.8, 2), frieze(), cushion(h, thick, rich)),
+          () => stack(hanging(0.6, 2), under(basket(h, tall * 0.8, 2))),
+          () => stack(hanging(0.5, 2), leaves(1, 0.6), scrolls(h, 0.9, rich)),
+        ],
+        [
+          () => stack(hanging(0.8, 2), frieze(), leaves(2), scrolls(h, 0.9)),
+          () => stack(hanging(0.8, 2), leaves(1, 0.7), { ...hanging(0.5), size: 0.85 }, under(leaves(1, 0.6))),
+        ],
       );
     case 'tower': {
-      if (first) return under(leaves(1));
-      const each = tall * (last ? 0.62 : 0.72);
-      const cups = Array.from({ length: age + 1 }, (_, i): Storey => ({ ...leaves(1, each, { odd: i % 2 > 0 }), ...(i && { size: tidy(clamp(h.ratio ** -0.35, 0.78, 0.94)) }) }));
-      // Where leaves wind, those of the next storey wind back.
-      if (h.wind) cups.forEach((cup, i) => i % 2 && ((cup.bell as Raw).wind = -h.wind));
-      return stack(...cups.slice(0, -1), under(cups.at(-1)!));
+      const cups = (count: number, share: number, tiers = 1) => {
+        const all = Array.from({ length: count }, (_, i): Storey => ({ ...leaves(tiers, share, { odd: i % 2 > 0 }), ...(i && { size: tidy(clamp(h.ratio ** -0.35, 0.78, 0.94)) }) }));
+        // Where leaves wind, those of the next storey wind back.
+        if (h.wind) all.forEach((cup, i) => i % 2 && ((cup.bell as Raw).wind = -h.wind));
+        return [...all.slice(0, -1), under(all.at(-1)!)];
+      };
+      return grown(
+        () => under(leaves(1)),
+        () => stack(...cups(2, 0.6)),
+        [() => stack(...cups(3, 0.5)), () => stack(frieze(), ...cups(2, 0.6)), () => stack(...cups(2, 0.7, 2))],
+        [() => stack(...cups(4, 0.7))],
+      );
     }
     case 'bundle': {
       // The cord that ties them goes round several times.
       const tied = (storey: Storey): Storey => ({ ...storey, bead: cordOf(h, part(h, tall, 0.22), d.one('rounds of the cord', [3, 4, 5])) });
-      const crown = tied(d.one('crown', [() => ({ ...bud(h, tall * 0.85, 2) }), () => leaves(2, tall * 0.85)])());
-      const [below, half] = [part(h, tall, last ? 0.45 : 0.55), max(1.1, lipOf(crown)) + over];
-      if (first) return stack(stems(h, below), under(crown, half));
-      if (!last) return stack(frieze(), stems(h, below), under(crown, half));
-      return way(
-        () => stack(stems(h, below), tied(leaves(1, below)), stems(h, below), under(crown, half)),
-        () => stack(stems(h, below), tied(frieze()), stems(h, below), under(crown, half)),
-        () => stack(skirt(h, below, 1), stems(h, below), under(crown, half)),
+      const crown = tied(d.one('crown', [() => bud(h, tall * 0.8, 2), () => leaves(2, 0.8)])());
+      const half = max(1.1, lipOf(crown)) + over;
+      const bound = (share: number) => stems(h, part(h, tall, share));
+      return grown(
+        () => stack(bound(0.7), cushion(h, thick)),
+        () => stack(bound(0.4), under(crown, half)),
+        [
+          () => stack(bound(0.35), frieze(), under(crown, half)),
+          () => stack(hanging(0.5), bound(0.35), under(crown, half)),
+        ],
+        [
+          () => stack(bound(0.45), tied(leaves(1, 0.45)), bound(0.45), under(crown, half)),
+          () => stack(bound(0.45), tied(frieze()), bound(0.45), under(crown, half)),
+          () => stack(hanging(0.6), bound(0.45), tied(frieze()), bound(0.45), under(crown, half)),
+        ],
       );
     }
     case 'canopy': {
       const smaller = h.ratio ** -0.4;
-      if (first) return stack(roof(h, tall * 0.75), cushion(h, thick));
-      if (!last) return stack(roof(h, tall * 0.6), roof(h, tall * 0.6, smaller), cushion(h, thick));
-      return way(
-        () => stack(roof(h, tall * 0.52), roof(h, tall * 0.52, smaller), roof(h, tall * 0.52, smaller), cushion(h, thick, rich)),
-        () => stack(roof(h, tall * 0.6), roof(h, tall * 0.6, smaller), under(leaves(1, part(h, tall, 0.7)))),
-        () => stack(frieze(), roof(h, tall * 0.6), roof(h, tall * 0.6, smaller), cushion(h, thick, rich)),
+      const roofs = (count: number, share: number) => Array.from({ length: count }, (_, i) => roof(h, tall * share, i ? smaller : 1));
+      return grown(
+        () => stack(...roofs(1, 0.75), cushion(h, thick)),
+        () => stack(...roofs(2, 0.5), cushion(h, thick)),
+        [
+          () => stack(frieze(), ...roofs(2, 0.5), cushion(h, thick, rich)),
+          () => stack(...roofs(2, 0.5), under(leaves(1, 0.55))),
+          () => stack(...roofs(3, 0.48), cushion(h, thick, rich)),
+        ],
+        [
+          () => stack(...roofs(5, 0.55), cushion(h, thick, rich)),
+          () => stack(frieze(), ...roofs(3, 0.55), under(leaves(2, 0.75))),
+        ],
       );
     }
     case 'scrolls':
-      if (first) return stack(frieze(), scrolls(h));
-      if (!last) return stack(skirt(h, tall, 1), scrolls(h));
-      return way(
-        () => stack(skirt(h, tall, 2), frieze(), scrolls(h)),
-        () => stack(skirt(h, part(h, tall, 0.8), 1), scrolls(h), scrolls(h, 0.8)),
+      return grown(
+        () => scrolls(h),
+        () => stack(frieze(), scrolls(h)),
+        [
+          () => stack(hanging(0.6), scrolls(h, 1, rich)),
+          () => stack(leaves(2, 0.7), scrolls(h, 1, rich)),
+        ],
+        [
+          () => stack(hanging(0.8, 2), frieze(), scrolls(h), scrolls(h, 0.8)),
+          () => stack(leaves(2), scrolls(h), scrolls(h, 0.8), scrolls(h, 0.8)),
+        ],
       );
     case 'branches': {
-      const lower = d.chance('hangs', 0.5) ? skirt(h, tall * 0.9, age) : leaves(age, tall * 0.8);
-      if (first) return branches(h, tall);
-      if (!last) return stack(lower, branches(h, tall));
-      return way(
-        () => stack(lower, frieze(), branches(h, tall)),
-        () => {
-          const plate = slab(h, 0.95, part(h, tall, 0.12), { plan: 'oblong', deep: 0.8 });
-          return stack(skirt(h, part(h, tall, 0.7), 1), { ...branches(h, tall * 0.9), abacus: plate }, branches(h, tall * 0.9, 0.74));
-        },
+      const lower = (share: number, tiers: number) => (d.chance('hangs', 0.5) ? hanging(share, tiers) : leaves(tiers, share));
+      const plate = slab(h, 0.95, part(h, tall, 0.12), { plan: 'oblong', deep: 0.8 });
+      return grown(
+        () => branches(h, tall),
+        () => branches(h, tall),
+        [
+          () => stack(lower(0.55, 1), branches(h, tall)),
+          () => stack(frieze(), branches(h, tall)),
+        ],
+        [
+          () => stack(lower(0.8, 2), frieze(), branches(h, tall)),
+          () => stack(hanging(0.6), { ...branches(h, tall * 0.9), abacus: plate }, branches(h, tall * 0.9, 0.74)),
+        ],
       );
     }
     case 'grove': {
-      if (first) return under(leaves(2));
-      const { bell, bead } = leaves(1, tall * 1.25);
-      const grown = {
-        bell: { ...(bell as Raw), neck: 0.98, taper: 0.07, flare: 0.14, power: 5, bulge: 0 }, bead,
-        rings: ringsOf(h, { tiers: 2 }).map((ring, i) => ({ ...ring, rise: i ? 0.33 : 0.52 })),
-        volutes: { attach: 'stalks', ...h.curl, rise: 0.53, reach: 0.83, radius: 0.23, turns: min(2.4, h.curl.turns) },
-        abacus: { ...slab(h, 1.28, 0.32, { plan: 'concave' }), half: 1.56, curve: 0.28, cut: h.d.one('cut', [0, 0.15, 0.2]), flower: { size: 0.2, petals: clamp(h.base, 5, 12) } },
+      /** Stalks with scrolls at their ends grow behind the leaves. */
+      const grove = (helix: number): Storey => {
+        const { bell, bead } = leaves(1);
+        return {
+          bell: { ...(bell as Raw), height: tidy(tall * (last ? 1.3 : 1.15)), neck: 0.98, taper: 0.07, flare: 0.14, power: 5, bulge: 0 }, bead,
+          rings: ringsOf(h, { tiers: last ? 2 : 1 }).slice(-2).map((ring, i, { length }) => ({ ...ring, rise: length > 1 && !i ? 0.52 : 0.33 })),
+          volutes: { attach: 'stalks', ...h.curl, rise: 0.53, reach: 0.83, radius: 0.23, turns: min(2.4, h.curl.turns), helix },
+          abacus: { ...slab(h, 1.28, 0.32, { plan: 'concave' }), half: 1.56, curve: 0.28, cut: d.one('cut', [0, 0.15, 0.2]), ...(last && { flower: { size: 0.2, petals: clamp(h.base, 5, 12) } }) },
+        };
       };
-      return last ? stack(frieze(), grown) : grown;
+      return grown(
+        () => under(leaves(1, 1, { low: true })),
+        () => grove(0),
+        [() => grove(0.85), () => stack(frieze(), grove(0.85))],
+        [() => stack(hanging(0.6), frieze(), grove(0.85)), () => stack(leaves(2), frieze(), grove(0.85))],
+      );
     }
     case 'beasts': {
       // They lie on a slab of their own.
       const plinth = (storey: Storey): Storey => ({ ...storey, abacus: slab(h, max(1.3, lipOf(storey) + over), part(h, tall, 0.14)) });
-      if (first) return stack(plinth(frieze()), beasts(h));
-      if (!last) return stack(plinth(leaves(1)), beasts(h));
-      return way(
-        () => stack(skirt(h, part(h, tall, 0.6), 1), plinth(leaves(2)), beasts(h)),
-        () => stack(plinth(basket(h, tall, 1)), beasts(h)),
-        () => stack(frieze(), plinth(leaves(2)), beasts(h)),
+      return grown(
+        () => stack(cushion(h, part(h, tall, 0.14)), beasts(h)),
+        () => stack(plinth(leaves(1, 0.6)), beasts(h)),
+        [
+          () => stack(plinth(leaves(2, 0.8)), beasts(h, true)),
+          () => stack(plinth(basket(h, tall * 0.7, 2)), beasts(h, true)),
+          () => stack(frieze(), plinth(leaves(1, 0.55)), beasts(h, true)),
+        ],
+        [
+          () => stack(hanging(0.6), leaves(2), plinth(frieze()), beasts(h, true)),
+          () => stack(frieze(), basket(h, tall, 2), plinth(leaves(1, 0.55)), beasts(h, true)),
+        ],
       );
     }
   }

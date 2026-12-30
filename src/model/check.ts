@@ -5,7 +5,7 @@ import { skin, solidsOf } from './leaf.ts';
 import { cuts, inspectMesh, merge, turned, type Mesh, type Part, type Point } from './mesh.ts';
 
 export interface Finding {
-  /** error: broken. warning: builds, but will probably look wrong. note: something was adjusted for you. */
+  /** error: broken. warning: builds, but will probably look wrong. note: something was adjusted for you, or is unusual. */
   level: 'error' | 'warning' | 'note';
   code: string;
   /** The preset path to look at. */
@@ -181,7 +181,7 @@ function checkStorey(capital: Capital, find: Find): Storey {
 
   // Stalks reach the abacus instead of the leaves.
   const short = core.soffit.y - Math.max(...rings.map((r) => r.top.built), volutes?.attach === 'stalks' ? volutes.top : -Infinity);
-  if (rings.length && short > 0.15 * core.soffit.y) find('warning', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the ${preset.abacus ? 'abacus' : 'top of the bell'}`);
+  if (rings.length && short > 0.15 * core.soffit.y) find('note', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the ${preset.abacus ? 'abacus' : 'top of the bell'}`);
   const lip = core.bell(core.soffit.y);
   if (preset.bell && preset.abacus && !preset.block && lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
 

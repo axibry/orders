@@ -57,8 +57,8 @@ it('shows what sliders do at both ends, and says what is wrong there', () => {
 
 it('introduces lost civilizations, and knows what they built by name', () => {
   expect(orders('peoples', '17..18').said).toMatch(/^lost:17 {2}Haluket\. To them .*\nlost:18 {2}Dorida\. To them .*\n$/);
-  const kept = JSON.parse(orders('preset', 'lost:17-late', '--set', 'rings.0.turn=90').said);
-  expect(kept).toMatchObject({ title: 'Haluket, late', seed: 17, rings: [{ count: 8, turn: 90 }], on: { on: { bell: {} } } });
+  const kept = JSON.parse(orders('preset', 'lost:17-late', '--set', 'on.rings.0.turn=90').said);
+  expect(kept).toMatchObject({ title: 'Haluket, late', seed: 17, volutes: { attach: 'joined' }, on: { rings: [{ count: 8, turn: 90 }, { count: 8 }] } });
   expect(orders('fuzz', 'lost:17').said).toBe('0 of 3 have errors\n');
   expect(orders('sheet', 'lost:17', '--dpi', '30', '-o', join(folder, 'finds.png')).code).toBe(0);
 });
