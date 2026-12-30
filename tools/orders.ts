@@ -15,8 +15,9 @@ import type { Probe } from '../src/ink/renderer.ts';
 import { inkSettings, readInk, readView, shows, SMALL, viewSettings } from '../src/ink/settings.ts';
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
+import { found, findsOf, peopleOf } from '../src/model/invent.ts';
 import { allTables, randomPreset, readPreset, tablesIn } from '../src/model/preset.ts';
-import { Mistake, whole, type Raw } from '../src/model/settings.ts';
+import { Mistake, whole } from '../src/model/settings.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { options, positionals } = readOptions(isMainThread ? process.argv.slice(2) : []);
@@ -50,6 +51,12 @@ const commands: Record<string, Command> = {
       const rows = tables.flatMap(({ at, table, kind = '' }) => Object.entries(table).map(([key, [def, min, max, help]]) => ({ path: at + key, kind, default: def, min, max, help })));
       return print(rows, () => columns(rows));
     },
+  },
+
+  preset: {
+    use: '<preset>',
+    help: 'the preset itself, with every --set; put it in a file in presets/ to keep a capital that was made up',
+    run: ([name]) => console.log(JSON.stringify(load(name).preset, null, 2)),
   },
 
   inspect: {
@@ -102,23 +109,42 @@ const commands: Record<string, Command> = {
     async run([name, under = '']) {
       const recipe = load(name);
       const settings = tablesIn(readPreset(recipe.preset)).flatMap(({ at, table }) => Object.entries(table).map(([key, [, min, max]]) => ({ path: at + key, ends: [min, max] })));
+      const refused: string[] = [];
       const items = settings.filter(({ path }) => path.startsWith(under)).flatMap(({ path, ends }) =>
-        ends.map((value) => ({ caption: `${path} ${value}`, recipe: verified(change({ ...recipe, view: { dpi: 120, ...recipe.view } }, path, value)) })),
+        ends.flatMap((value): Item[] => {
+          const caption = `${path} ${value}`;
+          try {
+            return [{ caption, recipe: verified(change({ ...recipe, view: { dpi: 120, ...recipe.view } }, path, value)) }];
+          } catch (error) {
+            if (!(error instanceof Mistake)) throw error;
+            refused.push(`${caption}: cannot be built. ${error.message}`);
+            return [];
+          }
+        }),
       );
-      if (!items.length) fail(`${name} has no settings under ${under}`);
-      return montage(items, 6, nameFor(name, 'extremes'), remarksOn(items));
+      if (!items.length) fail(refused[0] ?? `${name} has no settings under ${under}`);
+      return montage(items, 6, nameFor(name, 'extremes'), [...refused, ...remarksOn(items)]);
     },
   },
 
   sheet: {
     use: '[presets]',
-    help: 'a contact sheet of some presets, or all',
+    help: 'a contact sheet of some presets, or all; lost:17 stands for all capitals of that people, lost:1..4 for those of four',
     async run(names) {
-      const items = (names.length ? names : presetNames()).map((name) => {
+      const items = (names.length ? names.flatMap(expanded) : presetNames()).map((name) => {
         const recipe = load(name);
         return { recipe, caption: String(recipe.preset.title ?? name) };
       });
       return montage(items, 3, 'sheet');
+    },
+  },
+
+  peoples: {
+    use: '[from..to]',
+    help: 'lost civilizations, and their habits; then use lost:<number>-early, -high or -late as a preset name',
+    run([range = '1..12']) {
+      const rows = seedsIn(range).map(peopleOf);
+      return print(rows, () => rows.map(({ seed, name, habits }) => `lost:${seed}  ${name}. ${habits}`).join('\n'));
     },
   },
 
@@ -188,15 +214,15 @@ const commands: Record<string, Command> = {
   },
 
   fuzz: {
-    use: '[count] [first seed]',
-    help: 'build random presets and look for broken ones; then use random:<seed> as a preset name',
-    async run([count = '100', first = '1']) {
-      const seeds = Array.from({ length: number(count) }, (_, i) => number(first) + i);
+    use: '[count or presets] [first seed]',
+    help: 'build random presets and look for broken ones; then use random:<seed> as a preset name. Or say which, such as lost:1..100',
+    async run([what = '100', first = '1']) {
+      const names = /^\d+$/.test(what) ? Array.from({ length: number(what) }, (_, i) => `random:${number(first) + i}`) : expanded(what);
       const jobs = Math.min(availableParallelism(), 8);
-      const shares = Array.from({ length: jobs }, (_, j) => seeds.filter((_, i) => i % jobs === j));
-      const broken = (await Promise.all(shares.map(tryAll))).flat().sort((a, b) => a.seed - b.seed);
+      const shares = Array.from({ length: jobs }, (_, j) => names.filter((_, i) => i % jobs === j));
+      const broken = (await Promise.all(shares.map(tryAll))).flat().sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
       if (broken.length) process.exitCode = 1;
-      return print({ tried: seeds.length, broken }, () => [`${broken.length} of ${seeds.length} random presets have errors`, ...broken.map(({ seed, errors }) => `random:${seed}  ${errors.join('; ')}`)].join('\n'));
+      return print({ tried: names.length, broken }, () => [`${broken.length} of ${names.length} have errors`, ...broken.map(({ name, errors }) => `${name}  ${errors.join('; ')}`)].join('\n'));
     },
   },
 };
@@ -205,13 +231,25 @@ const commands: Record<string, Command> = {
 
 const presetNames = () => readdirSync(`${root}presets`).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
 
-/** A name in presets/, a path to a JSON file, a picture saved by these tools, or random:<seed>. Options are laid on top. */
+/** The preset of a name that is not a file: random:<seed>, or a capital of a lost civilization. */
+const made = (name: string) => (/^random:\d+$/.test(name) ? randomPreset(number(name.slice(7))) : found(name));
+
+/** Numbers of peoples: one, or from one to another. */
+function seedsIn(range: string) {
+  const [, from, to = from] = /^(\d+)(?:\.\.(\d+))?$/.exec(range) ?? fail(`Expected a number or a range such as 1..12, not ${range}`);
+  return Array.from({ length: Math.max(0, number(to) - number(from) + 1) }, (_, i) => number(from) + i);
+}
+
+/** The names of single capitals that a name stands for: three for a people, such as lost:17, and more for a range of them. */
+const expanded = (name: string) => (/^lost:[\d.]+$/.test(name) ? seedsIn(name.slice(5)).flatMap((seed) => findsOf(seed).map(({ name }) => name)) : [name]);
+
+/** A name in presets/, a path to a JSON file, a picture saved by these tools, random:<seed>, or a capital of a people, such as lost:17-late. Options are laid on top. */
 function load(name: string | undefined, changed = true): Recipe {
   if (!name) fail(`Which preset? There are ${presetNames().join(', ')}`);
   let recipe: Recipe;
   if (name.endsWith('.png')) {
     recipe = recipeIn(readFileSync(name)) ?? fail(`${name} has no recipe in it, so it was not made by \`shot\``);
-  } else if (name.startsWith('random:')) recipe = { preset: randomPreset(number(name.slice(7))) };
+  } else if (/^(random|lost):/.test(name)) recipe = { preset: made(name) ?? fail(`${name} is no single capital. Write random:<seed>, or a people and a period, such as ${findsOf(17).map(({ name }) => name).join(', ')}`) };
   else {
     const file = name.endsWith('.json') ? name : presetNames().includes(name) ? `${root}presets/${name}.json` : fail(`There is no preset called ${name}. There are ${presetNames().join(', ')}`);
     try {
@@ -343,8 +381,9 @@ const flag = (report: Report) => {
 
 function describe(report: Report) {
   const f = (x: number) => x.toFixed(3);
-  const rings = report.rings.map((r) => ({
-    ring: r.ring,
+  const storeys = [report, ...report.below].map(({ rings, volutes, creatures }, i) => ({ at: 'on.'.repeat(i), rings, volutes, creatures }));
+  const rings = storeys.flatMap(({ at, rings }) => rings.map((r) => ({
+    ring: at + r.ring,
     leaves: r.leaves,
     'top asked': f(r.top.asked),
     'top built': f(r.top.built),
@@ -353,14 +392,13 @@ function describe(report: Report) {
     'furthest out': f(r.furthest),
     'room left': f(-r.overReach),
     'moved out': f(r.nested),
-  }));
-  const { volutes, creatures } = report;
+  })));
   return [
     `${report.title}: ${report.parts} parts, ${report.triangles} triangles`,
     `sits on a neck ${f(report.neck.diameter)} across at height ${f(report.neck.y)}; carries a beam on a flat top ${f(report.bearing.width)} by ${f(report.bearing.depth)} at ${f(report.bearing.y)}`,
     columns(rings),
-    ...(volutes ? [columns([{ volutes: volutes.attach, 'radius asked': f(volutes.radius.asked), 'radius built': f(volutes.radius.built), top: f(volutes.top), bottom: f(volutes.bottom), 'furthest out': f(volutes.furthest) }])] : []),
-    ...(creatures ? [columns([{ creatures: creatures.kind, top: f(creatures.top), bottom: f(creatures.bottom), 'furthest out': f(creatures.furthest) }])] : []),
+    ...storeys.flatMap(({ at, volutes }) => (volutes ? [columns([{ [`${at}volutes`]: volutes.attach, 'radius asked': f(volutes.radius.asked), 'radius built': f(volutes.radius.built), top: f(volutes.top), bottom: f(volutes.bottom), 'furthest out': f(volutes.furthest) }])] : [])),
+    ...storeys.flatMap(({ at, creatures }) => (creatures ? [columns([{ [`${at}creatures`]: creatures.kind, top: f(creatures.top), bottom: f(creatures.bottom), 'furthest out': f(creatures.furthest) }])] : [])),
     ...(report.findings.length ? problems(report) : ['nothing to report']),
   ].join('\n');
 }
@@ -378,29 +416,35 @@ function fail(message: string): never {
   throw new Mistake(message);
 }
 
-// ---- Random presets, on every core ----------------------------------------------------------------------------------
+// ---- Many presets, on every core ------------------------------------------------------------------------------------
 
-type Broken = { seed: number; errors: string[] };
+type Broken = { name: string; errors: string[] };
 
-const tryAll = (seeds: number[]) =>
+const tryAll = (names: string[]) =>
   new Promise<Broken[]>((done, failed) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: seeds, execArgv: ['--disable-warning=ExperimentalWarning'] });
+    const worker = new Worker(new URL(import.meta.url), { workerData: names, execArgv: ['--disable-warning=ExperimentalWarning'] });
     worker.on('message', done);
     worker.on('error', failed);
   });
 
-function tryRandom(seed: number): Broken {
+function tryOut(name: string): Broken {
   try {
-    const { findings } = check(build(randomPreset(seed) as Raw));
-    return { seed, errors: findings.filter((f) => f.level === 'error').map((f) => `${f.at} ${f.message}`) };
+    const { findings } = check(build(load(name, false).preset));
+    const found = findings.filter(({ level }) => level === 'error');
+    const kindOf = ({ code, at }: (typeof found)[number]) => `${code} ${at}`;
+    const errors = [...new Set(found.map(kindOf))].map((kind) => {
+      const [{ at, message }, ...more] = found.filter((each) => kindOf(each) === kind);
+      return `${at} ${message}${more.length ? ` (and ${more.length} more like it)` : ''}`; // every leaf of a ring can have the same flaw
+    });
+    return { name, errors };
   } catch (error) {
-    return { seed, errors: [String(error)] };
+    return { name, errors: [String(error)] };
   }
 }
 
 // ---- Start --------------------------------------------------------------------------------------------------------
 
-if (!isMainThread) parentPort!.postMessage((workerData as number[]).map(tryRandom).filter((b) => b.errors.length));
+if (!isMainThread) parentPort!.postMessage((workerData as string[]).map(tryOut).filter((b) => b.errors.length));
 else {
   const [name, ...args] = positionals;
   const command = commands[name];
@@ -408,7 +452,7 @@ else {
     if (name) console.log(`There is no command called ${name}.\n`);
     console.log(`npm run orders -- <command> [options]\n
 ${Object.entries(commands).map(([name, { use, help }]) => `  ${`${name} ${use}`.padEnd(46)}${help}`).join('\n')}\n
-A preset is a name in presets/, a JSON file, a picture made by \`shot\`, or random:<seed>.\n
+A preset is a name in presets/, a JSON file, a picture made by \`shot\`, random:<seed>, or lost:<number>-early, -high or -late.\n
   --set path=value   change a setting, as often as you like; \`settings\` lists the paths
   --show view        ${shows.join(', ')}
                      (why: outlines black, edges blue, folds red, lobes purple, seams green, creases orange;

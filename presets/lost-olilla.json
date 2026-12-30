@@ -1,0 +1,145 @@
+{
+  "title": "Olilla, late",
+  "note": "To them a capital was roof upon roof. They counted in eights, divided heights by 4 : 3, carved blunt tongues, and loved palmettes. All their leaves wind to the left.",
+  "seed": 144,
+  "bell": null,
+  "bead": {
+    "size": 0.18,
+    "count": 1,
+    "cuts": 40
+  },
+  "echinus": {
+    "height": 0.396,
+    "out": 0.295,
+    "eggs": 16
+  },
+  "abacus": {
+    "plan": "square",
+    "half": 1.32,
+    "moldings": [
+      {
+        "type": "ovolo",
+        "h": 0.069,
+        "from": -0.05,
+        "to": 0
+      },
+      {
+        "type": "flat",
+        "h": 0.24,
+        "from": 0.02
+      },
+      {
+        "type": "flat",
+        "h": 0.053,
+        "from": 0.07
+      }
+    ],
+    "frieze": {
+      "kind": "fans",
+      "tip": 0.8,
+      "spread": 193.331,
+      "rays": 7,
+      "crown": 0.282,
+      "heart": 0.182,
+      "curls": 0.8,
+      "links": 0,
+      "count": 40,
+      "from": 0.03,
+      "to": 0.97,
+      "border": 0,
+      "relief": 0.035
+    }
+  },
+  "on": {
+    "hanging": true,
+    "bead": null,
+    "bell": {
+      "height": 1.069,
+      "neck": 0.95,
+      "taper": 0.3,
+      "flare": 0.33,
+      "power": 1.962,
+      "wind": -38.882
+    },
+    "rings": [
+      {
+        "share": 0.98,
+        "base": 1,
+        "widest": 0.873,
+        "tip": 0.947,
+        "splay": 0.789,
+        "hollow": 0.059,
+        "rim": 0.029,
+        "arch": 0.356,
+        "blunt": 0.5,
+        "turnStart": 0.82,
+        "turn": 57.365,
+        "reach": 1.4,
+        "count": 16,
+        "offset": 0,
+        "rise": 0.97
+      }
+    ],
+    "size": 0.891,
+    "on": {
+      "hanging": true,
+      "bead": null,
+      "bell": {
+        "height": 1.069,
+        "neck": 0.95,
+        "taper": 0.3,
+        "flare": 0.33,
+        "power": 1.962,
+        "wind": -38.882
+      },
+      "rings": [
+        {
+          "share": 0.98,
+          "base": 1,
+          "widest": 0.873,
+          "tip": 0.947,
+          "splay": 0.789,
+          "hollow": 0.059,
+          "rim": 0.029,
+          "arch": 0.356,
+          "blunt": 0.5,
+          "turnStart": 0.82,
+          "turn": 57.365,
+          "reach": 1.4,
+          "count": 16,
+          "offset": 0,
+          "rise": 0.97
+        }
+      ],
+      "on": {
+        "bell": {
+          "height": 0.564,
+          "neck": 1,
+          "taper": 0,
+          "flare": 0
+        },
+        "bead": {
+          "size": 0.178,
+          "count": 1,
+          "cuts": 40
+        },
+        "friezes": [
+          {
+            "kind": "fans",
+            "tip": 0.8,
+            "spread": 193.331,
+            "rays": 7,
+            "crown": 0.282,
+            "heart": 0.182,
+            "curls": 0.8,
+            "links": 0,
+            "count": 16,
+            "from": 0.02,
+            "to": 0.98,
+            "border": 0.03
+          }
+        ]
+      }
+    }
+  }
+}

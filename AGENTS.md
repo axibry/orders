@@ -13,14 +13,16 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
 | `src/model/spiral.ts` | The one volute function. It lays out a band that winds into an eye. |
 | `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. |
+| `src/model/frieze.ts` | Patterns that run round a bell or a slab, and beads cut into pearls or a rope. |
 | `src/model/bull.ts` | The Persian double bull. Tables of sections give the shape of its trunk, head, legs and horns. |
 | `src/model/body.ts` | The one function for bodies in the round. It also puts other things on their skin. |
 | `src/model/hair.ts` | Locks of hair that end in curls, and curls alone. |
 | `src/model/flat.ts` | How ornament is laid out flat, in pieces, and made solid where it belongs. |
-| `src/model/assemble.ts` | Divides rings into slots and lays each ring on those behind it. |
+| `src/model/assemble.ts` | Divides rings into slots and lays each ring on those behind it. Stacks capitals on each other. |
 | `src/model/shape.ts` | Bends a leaf to fill its slot, and says where it is so that others keep clear of it. |
 | `src/model/leaf.ts` | The one leaf function. It makes solids of the bent shape. |
 | `src/model/acanthus.ts` | Leaves with lobes. `layout` is the flat leaf, `bent` puts it on the curve of a plain one. |
+| `src/model/invent.ts` | Makes up lost civilizations: a number gives a people with habits, and those give its capitals, as presets. |
 | `src/model/check.ts` | Measures the finished meshes. |
 | `src/ink/` | Turns solids into a drawing with WebGL 2. `shaders/` has one file for each pass; `draw` in `renderer.ts` shows their order. |
 | `src/ink/guides.ts` | The lines on paper that the shading of a leaf runs beside. |
@@ -43,6 +45,7 @@ The [README](README.md) says what this is and how to run it.
 | Where does it break? | `extremes ionic volutes` draws every slider at both ends. Look at the picture too: it has shown flaws that no check saw. |
 | What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
 | Does the leaf still fit everywhere? | `fuzz 300`, then use `random:<seed>` as a preset |
+| What do lost civilizations build, and does it stand? | `peoples 1..20`, `sheet lost:1..4`, `fuzz lost:1..100`, then use `lost:17-late` as a preset |
 
 - Every command takes `--set path=value`, and `--json` for output that is easy to read by program. It exits with 1 if something is broken.
 - Parts are named after the preset path that made them. `rings.1/leaf-03` comes from `rings.1`, and `creatures/right/front/horn` from `creatures`. On a bull, `front` is the side that the viewer sees.
@@ -60,6 +63,9 @@ The [README](README.md) says what this is and how to run it.
 - A body is a table of sections. Each has a point on the line of its back, one on that of its front, and how thick it is there. A smooth line runs through them all, so points far apart let it swing: that is why the trunk repeats its first section when the saddle gets long. A body whose other half is its mirror image has to be `mirrored`, or all its shading lines kink where the two meet.
 - Volutes are true spirals in a front view, because that is how the plates draw them. Corinthian ones are laid out as seen from the front and hang at their place by depth alone.
 - Only one of a pair is built. `reflected` and `turned` make the others.
+- A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
+- In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others.
+- The checks only say that an invented capital stands. Whether it is any good, you have to see. Look at whole peoples side by side, a dozen at a time, with `sheet lost:1..4`. What helped most was weight: slabs thick enough for what they lie on, bands as high as their ornament needs, and nothing repeated without a change in size.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
 - Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes less than 0.1 s.
 - Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
@@ -69,12 +75,13 @@ The [README](README.md) says what this is and how to run it.
 
 ## Before you finish
 
-1. `npm test` takes about two minutes on four cores.
-2. `npm run orders -- fuzz 300` takes a little over three minutes. Half of the presets are bells with leaves, and the others mix whatever parts there are. Thirteen are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 2, 13, 69, 114, 136, 159, 188, 197, 209, 236, 261, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others.
-3. Look at `npm run orders -- sheet`.
+1. `npm test` takes about two and a half minutes on four cores.
+2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Fifteen are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 2, 13, 88, 114, 136, 143, 153, 188, 197, 209, 215, 221, 229, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before: pots and wound leaves put six on this list and took four off.
+3. `npm run orders -- fuzz lost:1..100` takes about a minute. None may fail.
+4. Look at `npm run orders -- sheet` and `npm run orders -- sheet lost:1..4`.
 
 Playwright is pinned to the version whose browser comes with Claude Code's cloud sessions. Elsewhere, run `npx playwright install chromium` once.
 
 ## Scope
 
-Phase 1b adds one creature, the Persian double bull, in the place of volutes. It is done when the creature and the leaves look drawn by the same hand: `presets/persian-leaves.json` shows both. More creatures, and the shafts, bases and entablatures of phase 2, wait until that has been approved. Don't build ahead for later milestones.
+Capitals are done: leaves, volutes, and one creature, the Persian double bull. Now the program also makes up capitals of its own, those of lost civilizations. The shafts, bases and entablatures of phase 2 wait until that has been approved. Don't build ahead for later milestones.

@@ -1,0 +1,150 @@
+{
+  "title": "Cadinba, late",
+  "note": "To them a capital was two beasts that carry the beam. They counted in eights, divided heights by 3 : 2, carved leaves that curl into hooks with lotus petals between them, and loved lozenges. All their leaves wind to the left.",
+  "seed": 131,
+  "core": "oblong",
+  "bell": null,
+  "bead": {
+    "size": 0.12,
+    "count": 1
+  },
+  "block": {
+    "height": 1.038,
+    "half": 0.5,
+    "deep": 0.581
+  },
+  "creatures": {
+    "kind": "bull",
+    "horns": 1.2,
+    "coil": 0.8,
+    "rise": 1.082,
+    "tuck": -2.858,
+    "locks": 0.157,
+    "collar": 0,
+    "studs": 8
+  },
+  "abacus": null,
+  "on": {
+    "bell": {
+      "height": 1.64,
+      "neck": 0.95,
+      "taper": 0,
+      "flare": 0.3,
+      "power": 8,
+      "bulge": 0.225,
+      "belly": 0.317,
+      "wind": -44.599
+    },
+    "bead": {
+      "size": 0.216,
+      "count": 1
+    },
+    "rings": [
+      {
+        "reach": 1.565,
+        "base": 0.603,
+        "widest": 0.408,
+        "tip": 0.508,
+        "thick": 0.092,
+        "hollow": 0.007,
+        "turnStart": 0.627,
+        "turn": 221.921,
+        "tightness": 1.048,
+        "count": 8,
+        "share": 0.6,
+        "offset": 0,
+        "rise": 0.97
+      },
+      {
+        "share": 0.42,
+        "base": 0.913,
+        "widest": 0.502,
+        "tip": 0.137,
+        "hollow": -0.036,
+        "rib": 0.014,
+        "thick": 0.06,
+        "turnStart": 0.864,
+        "turn": 57.757,
+        "count": 8,
+        "offset": 0.5,
+        "rise": 0.846
+      },
+      {
+        "share": 0.62,
+        "base": 0.913,
+        "widest": 0.502,
+        "tip": 0.137,
+        "hollow": -0.036,
+        "rib": 0.014,
+        "thick": 0.06,
+        "turnStart": 0.864,
+        "turn": 57.757,
+        "count": 8,
+        "offset": 0,
+        "rise": 0.467,
+        "standoff": 0.015
+      }
+    ],
+    "abacus": {
+      "plan": "square",
+      "half": 1.45,
+      "moldings": [
+        {
+          "type": "cavetto",
+          "h": 0.13,
+          "from": 0,
+          "to": 0.12
+        },
+        {
+          "type": "flat",
+          "h": 0.086,
+          "from": 0.12
+        }
+      ]
+    },
+    "on": {
+      "hanging": true,
+      "bead": null,
+      "bell": {
+        "height": 1.093,
+        "neck": 0.95,
+        "taper": 0.262,
+        "flare": 0.082,
+        "power": 4,
+        "wind": -44.599
+      },
+      "rings": [
+        {
+          "reach": 1.4,
+          "base": 0.603,
+          "widest": 0.408,
+          "tip": 0.508,
+          "thick": 0.092,
+          "hollow": 0.007,
+          "turnStart": 0.82,
+          "turn": 65,
+          "tightness": 1.048,
+          "count": 8,
+          "share": 0.6,
+          "offset": 0,
+          "rise": 0.97
+        },
+        {
+          "share": 0.42,
+          "base": 0.913,
+          "widest": 0.502,
+          "tip": 0.137,
+          "hollow": -0.036,
+          "rib": 0.014,
+          "thick": 0.06,
+          "turnStart": 0.864,
+          "turn": 57.757,
+          "reach": 1.4,
+          "count": 8,
+          "offset": 0.5,
+          "rise": 0.846
+        }
+      ]
+    }
+  }
+}

@@ -23,42 +23,85 @@ canvas {
   mix-blend-mode: multiply;
 }
 
-/* ---- Contact sheet ---- */
+/* ---- Contact sheet, and lost civilizations ---- */
+
+.sheet {
+  max-width: calc(230mm * var(--zoom));
+  margin: auto;
+  padding: 6mm 4mm 9mm;
+}
+
+.sheet nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 2rem;
+  margin-bottom: 7mm;
+}
+
+.sheet nav b {
+  font-weight: normal;
+  border-bottom: 1px solid;
+}
+
+.sheet a {
+  text-decoration: none;
+}
+
+.sheet nav a:hover,
+.places a:hover span,
+.places a:focus-visible span {
+  text-decoration: underline;
+}
+
+.sheet p {
+  max-width: 42rem;
+  margin: 9mm auto 0;
+  text-align: center;
+  font-style: italic;
+}
 
 /* About three to a row. Capitals with volutes take more room than others. */
-.sheet {
+.places {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: end;
   gap: 9mm 3mm;
-  max-width: calc(230mm * var(--zoom));
-  margin: auto;
-  padding: 9mm 4mm;
 }
 
-.sheet a {
+.places a {
   display: grid;
   justify-items: center;
   gap: 1.5mm;
-  text-decoration: none;
 }
 
-.sheet a:hover span,
-.sheet a:focus-visible span {
-  text-decoration: underline;
-}
-
-.sheet canvas {
+.places canvas {
   width: calc(var(--mm, 57) * 1mm * var(--zoom));
   max-width: 100%;
 }
 
-.sheet p {
-  flex-basis: 100%;
+.lost p {
+  margin-top: 0;
+}
+
+.lost section {
+  margin: 14mm 0;
+  break-inside: avoid;
+}
+
+.lost h2 {
   margin: 0;
   text-align: center;
-  font-style: italic;
+  font-size: 1.4rem;
+  font-weight: normal;
+}
+
+/* What a people built stands on one line, in the order they built it. */
+.lost .places {
+  flex-wrap: nowrap;
+  min-height: calc(40mm * var(--zoom));
+  margin-top: 5mm;
 }
 
 @media (max-width: 1000px) {
@@ -80,13 +123,16 @@ canvas {
     background: none;
   }
   .sheet {
-    gap: 9mm 2mm;
     padding: 0;
   }
-  .sheet a {
+  .places {
+    gap: 9mm 2mm;
+  }
+  .places a {
     break-inside: avoid;
   }
-  .sheet p {
+  .sheet nav,
+  .sheet > p {
     display: none;
   }
 }

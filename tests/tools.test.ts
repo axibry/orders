@@ -55,6 +55,14 @@ it('shows what sliders do at both ends, and says what is wrong there', () => {
   expect(said).toMatch(/block\.half 2\.5: note {2}block\.half .*\[foot-narrowed\]/);
 });
 
+it('introduces lost civilizations, and knows what they built by name', () => {
+  expect(orders('peoples', '17..18').said).toMatch(/^lost:17 {2}Haluket\. To them .*\nlost:18 {2}Dorida\. To them .*\n$/);
+  const kept = JSON.parse(orders('preset', 'lost:17-late', '--set', 'rings.0.turn=90').said);
+  expect(kept).toMatchObject({ title: 'Haluket, late', seed: 17, rings: [{ count: 8, turn: 90 }], on: { on: { bell: {} } } });
+  expect(orders('fuzz', 'lost:17').said).toBe('0 of 3 have errors\n');
+  expect(orders('sheet', 'lost:17', '--dpi', '30', '-o', join(folder, 'finds.png')).code).toBe(0);
+});
+
 it('takes negative numbers for values, not for options', () => {
   const { code, said } = orders('inspect', 'pergamene', '--yaw', '-30', '--set', 'rings.1.hollow=-0.02', '--json');
   expect({ code, rings: JSON.parse(said).rings.length }).toEqual({ code: 0, rings: 2 });
@@ -63,6 +71,7 @@ it('takes negative numbers for values, not for options', () => {
 it.each([
   [['inspect', 'pergamene', '--set', 'rings.0.turnstart=0.5'], 'did you mean turnStart?'],
   [['inspect', 'pergamon'], 'There is no preset called pergamon. There are aeolic, '],
+  [['inspect', 'lost:17'], 'lost:17 is no single capital. Write random:<seed>, or a people and a period, such as lost:17-early, '],
   [['shot', 'pergamene', '--show', 'colour'], 'There are ink, lines'],
   [['shot', 'pergamene', '--yaw', 'left'], 'view.yaw: expected a number'],
   [['shot', 'pergamene', '--jaw', '30'], "Unknown option '--jaw'"],

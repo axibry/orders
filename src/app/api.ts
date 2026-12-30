@@ -2,9 +2,10 @@
 import { createInk, type Probe } from '../ink/renderer.ts';
 import { readInk, readView, type Box } from '../ink/settings.ts';
 import { layout } from '../model/acanthus.ts';
-import { assemble, type Capital } from '../model/assemble.ts';
+import { assemble, storeysOf, type Capital } from '../model/assemble.ts';
 import { check, type Report } from '../model/check.ts';
 import type { Piece } from '../model/flat.ts';
+import { found } from '../model/invent.ts';
 import { readPreset } from '../model/preset.ts';
 import { Mistake, type Raw } from '../model/settings.ts';
 import { stamp } from './png.ts';
@@ -14,6 +15,9 @@ import type { Recipe } from './recipe.ts';
 export const presets: Record<string, Raw> = Object.fromEntries(
   Object.entries(import.meta.glob<Raw>('../../presets/*.json', { eager: true, import: 'default' })).map(([path, preset]) => [path.slice(path.lastIndexOf('/') + 1, -5), preset]),
 );
+
+/** The preset of a name: that of a file, or `lost:<number>-<period>` for a capital of a lost civilization. */
+export const presetOf = (name: string): Raw | undefined => (Object.hasOwn(presets, name) ? presets[name] : found(name));
 
 /** Dots per inch for pictures that go to a printer. */
 export const PRINTER = 600;
@@ -28,17 +32,22 @@ export interface Drawing {
 }
 
 let ink: ReturnType<typeof createInk> | undefined;
-let last: { key: string; capital: Capital; ms: number } | undefined;
+/** The last few capitals, newest first. A people built three, and a row of drawings needs to know the width of all before the first is drawn. */
+const recent: { key: string; capital: Capital; ms: number }[] = [];
+const KEPT = 3;
 
-/** Build a preset, or take it from last time if nothing changed. */
+/** Build a preset, or take it from before if nothing changed. */
 function capitalFrom(preset: Raw) {
   const key = JSON.stringify(preset);
-  if (last?.key !== key) {
+  const known = recent.findIndex((each) => each.key === key);
+  if (known >= 0) recent.unshift(...recent.splice(known, 1));
+  else {
     const started = performance.now();
     const capital = assemble(readPreset(preset));
-    last = { key, capital, ms: performance.now() - started };
+    recent.unshift({ key, capital, ms: performance.now() - started });
+    recent.splice(KEPT);
   }
-  return last;
+  return recent[0];
 }
 
 /** Draw a recipe on `canvas()`. It stays there, ready for `probe`, until the next drawing. */
@@ -75,11 +84,14 @@ export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capita
  * locks of hair, the first has its name and the others only their number.
  */
 export function flat(preset: Raw) {
-  const { rings, core } = capitalFrom(preset).capital;
   type Shown = Piece & { lobe: number; sunk?: boolean };
-  const sheets: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => ({ title: `rings.${index}`, pieces: layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) })); // the floors of the eyes lie below everything
-  if (core.volute) sheets.push({ title: 'volutes', pieces: [core.volute.channel, ...core.volute.edges.flat(), ...(core.volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
-  if (core.creature) sheets.push({ title: 'creatures', pieces: core.creature.map((piece, lobe) => ({ ...piece, lobe })) });
+  const sheets = storeysOf(capitalFrom(preset).capital).reverse().flatMap(({ at, capital: { preset, rings, core } }) => {
+    const own: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => ({ title: `${at}rings.${index}`, pieces: layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) })); // the floors of the eyes lie below everything
+    if (core.volute) own.push({ title: `${at}volutes`, pieces: [core.volute.channel, ...core.volute.edges.flat(), ...(core.volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
+    core.friezes.forEach((sheet, i) => own.push({ title: `${at}${i < preset.friezes.length ? `friezes.${i}` : 'abacus.frieze'}`, pieces: sheet as Shown[] }));
+    if (core.creature) own.push({ title: `${at}creatures`, pieces: core.creature.map((piece, lobe) => ({ ...piece, lobe })) });
+    return own;
+  });
   if (!sheets.length) throw new Mistake('This capital has no leaves with lobes, no volutes and no creatures, and nothing else is laid out flat');
   const drawn = sheets.map((sheet) => {
     const outlines = sheet.pieces.map(({ rows, at }) => [...rows.map((t) => at(-1, t)), ...rows.map((t) => at(1, t)).reverse()]);

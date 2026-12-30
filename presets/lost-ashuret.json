@@ -1,0 +1,134 @@
+{
+  "title": "Ashuret, late",
+  "note": "To them a capital was cup upon cup. They counted in nines, divided heights by 3 : 2, carved narrow reeds, and loved palmettes. Their leaves wind to the left, and those of the next cup back again.",
+  "seed": 194,
+  "bell": {
+    "height": 1.179,
+    "neck": 0.95,
+    "taper": 0.04,
+    "flare": 0.189,
+    "power": 6,
+    "wind": -31.913
+  },
+  "bead": {
+    "size": 0.097,
+    "count": 2,
+    "cuts": 36
+  },
+  "rings": [
+    {
+      "share": 0.97,
+      "base": 0.868,
+      "widest": 0.532,
+      "tip": 0.711,
+      "hollow": 0.045,
+      "rib": 0,
+      "turnStart": 0.781,
+      "turn": 123.21,
+      "count": 18,
+      "offset": 0,
+      "rise": 0.97
+    }
+  ],
+  "size": 0.868,
+  "abacus": {
+    "plan": "many",
+    "half": 1.261,
+    "sides": 9,
+    "bow": -0.08,
+    "moldings": [
+      {
+        "type": "ovolo",
+        "h": 0.077,
+        "from": -0.05,
+        "to": 0
+      },
+      {
+        "type": "flat",
+        "h": 0.271,
+        "from": 0.02
+      },
+      {
+        "type": "flat",
+        "h": 0.06,
+        "from": 0.07
+      }
+    ],
+    "frieze": {
+      "kind": "fans",
+      "tip": 0.1,
+      "spread": 220.309,
+      "rays": 9,
+      "crown": 0.282,
+      "heart": 0.165,
+      "curls": 0,
+      "links": 0,
+      "count": 36,
+      "from": 0.03,
+      "to": 0.97,
+      "border": 0,
+      "relief": 0.035
+    }
+  },
+  "on": {
+    "bell": {
+      "height": 1.179,
+      "neck": 0.95,
+      "taper": 0.04,
+      "flare": 0.189,
+      "power": 6,
+      "wind": 31.913
+    },
+    "bead": {
+      "size": 0.097,
+      "count": 2,
+      "cuts": 36
+    },
+    "rings": [
+      {
+        "share": 0.97,
+        "base": 0.868,
+        "widest": 0.532,
+        "tip": 0.711,
+        "hollow": 0.045,
+        "rib": 0,
+        "turnStart": 0.781,
+        "turn": 123.21,
+        "count": 18,
+        "offset": 0.5,
+        "rise": 0.97
+      }
+    ],
+    "size": 0.868,
+    "on": {
+      "bell": {
+        "height": 1.179,
+        "neck": 0.95,
+        "taper": 0.04,
+        "flare": 0.189,
+        "power": 6,
+        "wind": -31.913
+      },
+      "bead": {
+        "size": 0.097,
+        "count": 2,
+        "cuts": 36
+      },
+      "rings": [
+        {
+          "share": 0.97,
+          "base": 0.868,
+          "widest": 0.532,
+          "tip": 0.711,
+          "hollow": 0.045,
+          "rib": 0,
+          "turnStart": 0.781,
+          "turn": 123.21,
+          "count": 18,
+          "offset": 0,
+          "rise": 0.97
+        }
+      ]
+    }
+  }
+}

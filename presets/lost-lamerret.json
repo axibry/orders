@@ -1,0 +1,110 @@
+{
+  "title": "Lamerret, late",
+  "note": "To them a capital was a basket. They counted in tens, divided heights by 3 : 2, carved lotus petals with palm fronds between them, and loved stepped lozenges. All their leaves wind to the right.",
+  "seed": 188,
+  "bell": {
+    "height": 1.744,
+    "neck": 0.95,
+    "taper": 0.039,
+    "flare": 0.069,
+    "power": 8,
+    "bulge": 0.261,
+    "belly": 0.527,
+    "wind": 46.866
+  },
+  "bead": {
+    "size": 0.23,
+    "count": 1,
+    "cuts": 30,
+    "twist": 1.331
+  },
+  "friezes": [
+    {
+      "kind": "scales",
+      "count": 20,
+      "rows": 8,
+      "tip": 0.15,
+      "rib": 0,
+      "from": 0.03,
+      "to": 0.97,
+      "border": 0.04,
+      "relief": 0.05
+    }
+  ],
+  "abacus": {
+    "plan": "round",
+    "half": 1.14,
+    "moldings": [
+      {
+        "type": "ovolo",
+        "h": 0.071,
+        "from": -0.05,
+        "to": 0
+      },
+      {
+        "type": "flat",
+        "h": 0.248,
+        "from": 0.02
+      },
+      {
+        "type": "flat",
+        "h": 0.055,
+        "from": 0.07
+      }
+    ],
+    "frieze": {
+      "kind": "lozenges",
+      "steps": 2,
+      "stairs": 2,
+      "count": 30,
+      "from": 0.03,
+      "to": 0.97,
+      "border": 0,
+      "relief": 0.035
+    }
+  },
+  "on": {
+    "hanging": true,
+    "bead": null,
+    "bell": {
+      "height": 1.163,
+      "neck": 0.95,
+      "taper": 0.194,
+      "flare": 0.069,
+      "power": 4,
+      "wind": 46.866
+    },
+    "rings": [
+      {
+        "share": 0.6,
+        "base": 0.851,
+        "widest": 0.521,
+        "tip": 0.008,
+        "hollow": -0.021,
+        "rib": 0.03,
+        "thick": 0.06,
+        "turnStart": 0.829,
+        "turn": 44.93,
+        "reach": 1.4,
+        "count": 10,
+        "offset": 0,
+        "rise": 0.97
+      },
+      {
+        "share": 0.42,
+        "reach": 1.4,
+        "base": 0.433,
+        "widest": 0.794,
+        "tip": 0.487,
+        "hollow": -0.046,
+        "arch": 0.355,
+        "rib": 0.049,
+        "turnStart": 0.82,
+        "turn": 65,
+        "count": 10,
+        "offset": 0.5,
+        "rise": 0.874
+      }
+    ]
+  }
+}

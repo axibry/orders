@@ -5,7 +5,7 @@ import { DPI, inkSettings, readInk, readView, shows, viewSettings } from '../ink
 import { clamp } from '../model/math.ts';
 import { readPreset, tablesIn, type Preset } from '../model/preset.ts';
 import { Mistake, whole, type Raw, type Table } from '../model/settings.ts';
-import { canvas, draw, frameOf, inspect, pictureOf, presets, PRINTER, probe } from './api.ts';
+import { canvas, draw, frameOf, inspect, pictureOf, presetOf, PRINTER, probe } from './api.ts';
 import { change, parsed, type Recipe } from './recipe.ts';
 import { explain, problems } from './words.ts';
 
@@ -14,17 +14,18 @@ const CLEAR = 2.6; // pixels of the screen between two shading lines; any closer
 
 /** `left` is aborted when the visitor moves on. */
 export function showEditor(main: HTMLElement, name: string, given: string[], left: AbortSignal) {
+  const own = presetOf(name)!;
   const changes = new Map(given.map((each) => [each.slice(0, each.indexOf('=')), parsed(each.slice(each.indexOf('=') + 1))]));
   const changed = (recipe: Recipe) => [...changes].reduce((r, [path, value]) => change(r, path, value), recipe);
   // With every default spelled out, each slider has a value to start from.
-  const original = { preset: readPreset(presets[name]) as unknown as Raw, ink: readInk() as Raw, view: readView() as unknown as Raw };
+  const original = { preset: readPreset(own) as unknown as Raw, ink: readInk() as Raw, view: readView() as unknown as Raw };
 
   const [zoom, click] = matchMedia('(pointer: coarse)').matches ? ['Pinch', 'Tap'] : ['Scroll', 'Click'];
   main.className = 'editor';
-  document.title = String(presets[name].title ?? name);
+  document.title = String(own.title ?? name);
   main.innerHTML = `
     <section>
-      <header><a href="#">All capitals</a><h1></h1><p></p></header>
+      <header><a class="back"></a><h1></h1><p></p></header>
       <div class="drawing"></div>
       <footer><pre class="findings"></pre></footer>
     </section>
@@ -34,7 +35,9 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     </aside>`;
   const part = (selector: string) => main.querySelector<HTMLElement>(selector)!;
   part('h1').textContent = document.title;
-  part('header p').textContent = String(presets[name].note ?? '');
+  part('header p').textContent = String(own.note ?? '');
+  const [, people] = /^lost:(\d+)/.exec(name) ?? [];
+  Object.assign(part('.back'), people ? { href: `#lost:${people}`, textContent: 'Lost civilizations' } : { href: '#', textContent: 'All capitals' });
   const room = part('.drawing');
 
   // ---- Drawing ----
@@ -166,9 +169,15 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     }
   };
 
-  for (const { title, at, table, values } of tablesIn(now.preset as unknown as Preset)) {
-    const folder = gui.addFolder(title);
-    if (!/^(rings|volutes|creatures)/.test(at)) folder.close(); // what gives a capital its character stays open
+  // If capitals stand on each other, each has a folder of its own, and only that of the one on top is open.
+  const tables = tablesIn(now.preset as unknown as Preset);
+  const below = (at: string) => at.split('on.').length - 1;
+  const most = Math.max(0, ...tables.map(({ at }) => below(at)));
+  const storeys = Array.from({ length: most + 1 }, (_, k) => (most ? gui.addFolder(`Storey ${most + 1 - k}${k ? '' : ', on top'}`) : gui));
+  for (const storey of storeys.slice(1)) storey.close();
+  for (const { title, at, table, values } of tables) {
+    const folder = storeys[below(at)].addFolder(title);
+    if (!/^(on\.)*(rings|friezes|volutes|creatures)/.test(at)) folder.close(); // what gives a capital its character stays open
     sliders(folder, table, values, at);
   }
   sliders(gui.addFolder('Ink, in mm on paper').close(), inkSettings, now.ink, 'ink.');
@@ -189,13 +198,13 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     part('.findings').before(made);
   };
   const quoted = (value: unknown) => (typeof value === 'object' ? `'${JSON.stringify(value)}'` : value);
-  button('Copy preset', () => navigator.clipboard.writeText(JSON.stringify(changed({ preset: presets[name] }).preset, null, 2)));
+  button('Copy preset', () => navigator.clipboard.writeText(JSON.stringify(changed({ preset: own }).preset, null, 2)));
   button('Copy command', () => navigator.clipboard.writeText(['npm run orders -- shot', name, ...[...changes].map(([path, value]) => `--set ${path}=${quoted(value)}`)].join(' ')));
   button('Save picture', async () => {
     const link = document.createElement('a');
     const dpi = Math.max(PRINTER, density(changed(original)).dpi); // a detail is saved as sharp as it is on the screen
-    link.href = URL.createObjectURL(await pictureOf(change(changed({ preset: presets[name] }), 'view.dpi', dpi)));
-    link.download = `${name}.png`;
+    link.href = URL.createObjectURL(await pictureOf(change(changed({ preset: own }), 'view.dpi', dpi)));
+    link.download = `${name.replace(':', '-')}.png`;
     link.click();
     URL.revokeObjectURL(link.href);
     redraw();
