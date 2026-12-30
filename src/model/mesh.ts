@@ -37,6 +37,8 @@ export interface Part {
   mesh: Mesh;
   /** The leaf it belongs to, for lines that are laid along that. All parts of a leaf share this. */
   leaf?: { azimuth: number; middles: Middles };
+  /** It lies behind ornament. The ink gives it an even tone at least, so that the ornament stands out. */
+  ground?: boolean;
 }
 
 export type Middles = { face: Middle; back: Middle };
@@ -55,7 +57,7 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
   const normals = new Float32Array(positions.length);
   const indices = new Uint32Array(6 * nu * nv);
   let used = 0;
-  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) [positions[k], positions[k + 1], positions[k + 2]] = f(i, j);
+  for (let j = 0, k = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, k += 3) positions.set(f(i, j), k);
 
   const triangle = (a: number, b: number, c: number) => {
     const [p, q, r] = [3 * a, 3 * b, 3 * c];
@@ -64,14 +66,18 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     const wx = positions[r] - positions[q], wy = positions[r + 1] - positions[q + 1], wz = positions[r + 2] - positions[q + 2];
     // A leaf narrows to one point at its tip, so some triangles there have two corners in the same place.
     if ((!ux && !uy && !uz) || (!vx && !vy && !vz) || (!wx && !wy && !wz)) return;
-    [indices[used], indices[used + 1], indices[used + 2]] = [a, b, c];
-    used += 3;
+    indices[used++] = a;
+    indices[used++] = b;
+    indices[used++] = c;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const at of [p, q, r]) {
-      normals[at] += nx;
-      normals[at + 1] += ny;
-      normals[at + 2] += nz;
-    }
+    add(p, nx, ny, nz);
+    add(q, nx, ny, nz);
+    add(r, nx, ny, nz);
+  };
+  const add = (at: number, x: number, y: number, z: number) => {
+    normals[at] += x;
+    normals[at + 1] += y;
+    normals[at + 2] += z;
   };
   for (let j = 0; j < nv; j++) {
     for (let i = 0; i < nu; i++) {
@@ -130,7 +136,7 @@ export function merge(meshes: Mesh[]): Mesh {
     out.positions.set(m.positions, vertex * 3);
     out.normals.set(m.normals, vertex * 3);
     out.rulings.set(m.rulings, vertex * 3);
-    for (const i of m.indices) out.indices[index++] = i + vertex;
+    for (let k = 0; k < m.indices.length; k++) out.indices[index++] = m.indices[k] + vertex;
     vertex += m.positions.length / 3;
   }
   return out;
@@ -149,6 +155,19 @@ export function turned(mesh: Mesh, angle: number): Mesh {
     return to;
   };
   return { ...mesh, positions: spin(mesh.positions), normals: spin(mesh.normals) };
+}
+
+/** Its mirror image, left for right as the viewer sees it. Rulings are shared with the original. */
+export function reflected({ positions, normals, rulings, indices }: Mesh): Mesh {
+  const mirror = (from: Float32Array) => {
+    const to = from.slice();
+    for (let k = 0; k < to.length; k += 3) to[k] = -to[k];
+    return to;
+  };
+  // In a mirror, the corners of a triangle run the other way round.
+  const back = indices.slice();
+  for (let k = 0; k < back.length; k += 3) [back[k + 1], back[k + 2]] = [indices[k + 2], indices[k + 1]];
+  return { positions: mirror(positions), normals: mirror(normals), rulings, indices: back };
 }
 
 /** Is the mesh one watertight solid, facing outward? Vertices that share a position count as one. */
@@ -182,14 +201,37 @@ export function inspectMesh({ positions, normals, indices }: Mesh) {
 
 /** Where does one surface cut through another? Gives the points where an edge of either passes through a triangle of the other. */
 export function cuts(a: Mesh, b: Mesh): Point[] {
+  const [mine, theirs] = [boxesOf(a), boxesOf(b)];
+  const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]; // of b
+  for (let k = 0; k < theirs.length; k++) {
+    const q = k % 3;
+    if (k % 6 < 3) low[q] = Math.min(low[q], theirs[k]);
+    else high[q] = Math.max(high[q], theirs[k]);
+  }
   // Sort the triangles of b into upright columns, so that each triangle of a is only compared with those near it.
   const CELL = 0.01;
-  const boxes = [a, b].map(boxesOf);
-  const cells = new Map<number, number[]>();
-  const each = (box: Float32Array, t: number, visit: (key: number) => void) => {
-    for (let x = Math.floor(box[6 * t] / CELL); x * CELL <= box[6 * t + 3]; x++) for (let y = Math.floor(box[6 * t + 1] / CELL); y * CELL <= box[6 * t + 4]; y++) visit(x * 4096 + y);
+  const [wide, tall] = [0, 1].map((q) => Math.max(0, Math.floor((high[q] - low[q]) / CELL) + 1));
+  /** From which column and row to which a triangle reaches. */
+  const span = new Int32Array(4);
+  const cover = (boxes: Float32Array, t: number) => {
+    span[0] = Math.max(0, Math.floor((boxes[6 * t] - low[0]) / CELL));
+    span[1] = Math.min(wide - 1, Math.floor((boxes[6 * t + 3] - low[0]) / CELL));
+    span[2] = Math.max(0, Math.floor((boxes[6 * t + 1] - low[1]) / CELL));
+    span[3] = Math.min(tall - 1, Math.floor((boxes[6 * t + 4] - low[1]) / CELL));
   };
-  for (let t = 0; t < b.indices.length / 3; t++) each(boxes[1], t, (key) => (cells.get(key) ?? cells.set(key, []).get(key)!).push(t));
+  const count = b.indices.length / 3;
+  const ends = new Int32Array(wide * tall + 1); // where the triangles of each cell end in the list below
+  for (let u = 0; u < count; u++) {
+    cover(theirs, u);
+    for (let x = span[0]; x <= span[1]; x++) for (let y = span[2]; y <= span[3]; y++) ends[x * tall + y]++;
+  }
+  for (let cell = 1; cell < ends.length; cell++) ends[cell] += ends[cell - 1];
+  const starts = ends.slice();
+  const inCell = new Int32Array(ends[ends.length - 1]);
+  for (let u = 0; u < count; u++) {
+    cover(theirs, u);
+    for (let x = span[0]; x <= span[1]; x++) for (let y = span[2]; y <= span[3]; y++) inCell[--starts[x * tall + y]] = u;
+  }
 
   const points: Point[] = [];
   const pierce = (from: Mesh, t: number, into: Mesh, u: number) => {
@@ -198,17 +240,25 @@ export function cuts(a: Mesh, b: Mesh): Point[] {
       if (point) points.push(point);
     }
   };
-  const seen = new Int32Array(b.indices.length / 3).fill(-1);
+  const seen = new Int32Array(count).fill(-1);
   for (let t = 0; t < a.indices.length / 3; t++) {
-    each(boxes[0], t, (key) => {
-      for (const u of cells.get(key) ?? []) {
-        if (seen[u] === t) continue;
-        seen[u] = t;
-        let apart = false;
-        for (let q = 0; q < 3; q++) apart ||= boxes[0][6 * t + q] > boxes[1][6 * u + 3 + q] || boxes[1][6 * u + q] > boxes[0][6 * t + 3 + q];
-        if (!apart) pierce(a, t, b, u), pierce(b, u, a, t);
+    const [x0, y0, z0, x1, y1, z1] = [mine[6 * t], mine[6 * t + 1], mine[6 * t + 2], mine[6 * t + 3], mine[6 * t + 4], mine[6 * t + 5]];
+    if (x0 > high[0] || y0 > high[1] || z0 > high[2] || x1 < low[0] || y1 < low[1] || z1 < low[2]) continue;
+    cover(mine, t);
+    for (let x = span[0]; x <= span[1]; x++) {
+      for (let y = span[2]; y <= span[3]; y++) {
+        const cell = x * tall + y;
+        for (let k = starts[cell]; k < ends[cell]; k++) {
+          const u = inCell[k];
+          if (seen[u] === t) continue;
+          seen[u] = t;
+          const at = 6 * u;
+          if (x0 > theirs[at + 3] || y0 > theirs[at + 4] || z0 > theirs[at + 5] || x1 < theirs[at] || y1 < theirs[at + 1] || z1 < theirs[at + 2]) continue;
+          pierce(a, t, b, u);
+          pierce(b, u, a, t);
+        }
       }
-    });
+    }
   }
   return points;
 }

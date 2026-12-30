@@ -1,0 +1,164 @@
+// Ornament is laid out flat and then put in its place: the leaflets of an acanthus, the band of a volute, the leaves of a
+// palmette, an egg, a petal. This is what they share.
+import { clamp, levelOff, mix, smooth } from './math.ts';
+import { merge, patch, type Lay, type Mesh, type Point } from './mesh.ts';
+import { narrowing } from './shape.ts';
+
+/** A point on the flat sheet, in neck radii: across, and up. */
+export type Flat = [x: number, y: number];
+
+/** Flow lines that start side by side (t = 0) and fan out to the tips (t = 1). q goes across, from 0 to 1. */
+export type Fan = (q: number, t: number) => Flat;
+
+/** One piece on the sheet, from its lower end (t = 0) to its upper one (t = 1), and from its left edge (a = -1) to its right one (1). */
+export interface Piece {
+  name: string;
+  /** The values of t at which the mesh has a row. */
+  rows: number[];
+  at(a: number, t: number): Flat;
+  /** Height above the surface it is laid on. */
+  relief(a: number, t: number): number;
+  /** The same for its back, if that does not lie on the surface. */
+  back?(a: number, t: number): number;
+  /** How far along its free end you are: 0 up to where a leaflet parts from the next, 1 at its tip. */
+  free?(t: number): number;
+}
+
+/** Where a point of the sheet ends up, some way above the surface. */
+export type Place = (x: number, y: number, height: number) => Point;
+
+const ACROSS = 8; // cells across a piece
+const { PI, abs, cos, hypot, max, min, sign, sin, sqrt } = Math;
+
+/** A closed solid between a face and a back, with two sides and two ends. `corner` says where a corner of the grid lies on both. */
+export function slab(across: number, up: number, corner: (i: number, j: number) => [face: Point, back: Point], lay?: Lay): Mesh {
+  const corners = Array.from({ length: up + 1 }, (_, j) => Array.from({ length: across + 1 }, (_, i) => corner(i, j)));
+  const [face, back] = [0, 1];
+  return merge([
+    patch(across, up, (i, j) => corners[j][i][face], { lay }),
+    patch(across, up, (i, j) => corners[j][i][back], { lay, flip: true }),
+    patch(1, up, (i, j) => corners[j][0][i ? face : back], { lay }),
+    patch(1, up, (i, j) => corners[j][across][i ? back : face], { lay }),
+    patch(across, 1, (i, j) => corners[0][i][j ? face : back], { lay }),
+    patch(across, 1, (i, j) => corners[up][i][j ? back : face], { lay }),
+  ]);
+}
+
+/** A piece as a solid that reaches `deep` below the surface it is laid on. */
+export const solidOf = ({ rows, at, relief, back = () => -deep }: Piece, place: Place, deep: number, across = ACROSS, lay?: Lay) =>
+  slab(across, rows.length - 1, (i, j) => {
+    const [a, t] = [(2 * i) / across - 1, rows[j]];
+    const [x, y] = at(a, t);
+    return [place(x, y, relief(a, t)), place(x, y, back(a, t))];
+  }, lay);
+
+/** A round boss, `radius` wide and `high`, whose foot reaches `deep` below the surface. It is ruled in circles. */
+export function boss([x, y]: Flat, radius: number, high: number, place: Place, deep: number): Mesh {
+  const [around, rings] = [64, 12];
+  const at = (i: number, j: number, height: number) => {
+    const [r, angle] = [radius * (1 - j / rings), ((i % around) / around) * 2 * PI];
+    return place(x + r * cos(angle), y + r * sin(angle), height);
+  };
+  return merge([
+    patch(around, rings, (i, j) => at(i, j, high * sqrt(1 - (1 - j / rings) ** 2)), { wrap: true, rule: (_, _i, j) => [radius * (1 - j / rings), 0] }),
+    patch(around, 1, (i, j) => at(i, 0, j ? 0 : -deep), { wrap: true }),
+    patch(around, 1, (i, j) => at(i, j * rings, -deep), { wrap: true, flip: true }),
+  ]);
+}
+
+/** Rule solids that lie side by side as if they were one surface, or each would have to find room for a shading line of its own. */
+export function asOne<T extends { mesh: Mesh }>(solids: T[], across = ACROSS): T[] {
+  if (!solids.length) return solids;
+  const all = solids.map(({ mesh }) => mesh.rulings);
+  const widths = all.map((rulings) => rulings[3 * across] - rulings[0]);
+  let left = -widths.reduce((sum, width) => sum + width, 0) / 2;
+  all.forEach((rulings, j) => {
+    const move = left - rulings[0];
+    for (let k = 0; k < rulings.length; k += 3) rulings[k] += move;
+    left += widths[j];
+  });
+  return solids;
+}
+
+/** The same piece on the other half of the sheet. */
+export const mirrored = <P extends Piece>(piece: P): P => ({
+  ...piece,
+  at: (a, t) => { const [x, y] = piece.at(-a, t); return [-x, y]; },
+  relief: (a, t) => piece.relief(-a, t),
+  ...(piece.back && { back: (a, t) => piece.back!(-a, t) }),
+});
+
+export interface Leafy {
+  count: number;
+  /** Up to where each leaflet hangs together with the next. */
+  web: number;
+  /** Rows of the mesh up to there. */
+  rows: number;
+  /** Outline of the tips, from pointed (0) to round (1). */
+  tip: number;
+  /** The most that the ridges between two leaflets stand up. */
+  ridge: number;
+  /** How much of that is left near the foot. */
+  fade: number;
+  /** Shape of the fan as a whole. */
+  lift?(q: number, t: number): number;
+}
+
+/** Cut a fan into leaflets. They are hollow, and meet in ridges. */
+export const leaflets = (fan: Fan, { count, web, rows, tip, ridge: most, fade, lift = () => 0 }: Leafy) =>
+  Array.from({ length: count }, (_, j): Piece => {
+    const middle = (j + 0.5) / count;
+    const half = (t: number) => (0.5 / count) * (t <= web ? 1 : narrowing((t - web) / (1 - web), tip));
+    // Both sides of a ridge take its height from the same place on the fan.
+    const ridge = remembered((q, t) => {
+      const [[x0, y0], [x1, y1]] = [fan(q - 0.01, t), fan(q + 0.01, t)];
+      // Toward the foot they fade, and leave the fan one broad channel.
+      return levelOff((hypot(x1 - x0, y1 - y0) / 0.02) * half(t) * 0.5, most) * mix(fade, 1, smooth(0.35 * web, web, t));
+    });
+    const groove = mix(1.25, 2.2, tip); // Greek leaflets are cut like a V, Roman ones like a U
+    return {
+      name: `leaflet-${j}`,
+      rows: [...Array.from({ length: rows }, (_, k) => (web * k) / rows), ...Array.from({ length: 13 }, (_, k) => mix(web, 1, 1 - (1 - k / 12) ** 1.6))],
+      at: (a, t) => fan(middle + a * half(t), t),
+      relief: (a, t) => lift(middle + a * half(t), t) + (a ? ridge(middle + sign(a) * half(t), t) * abs(a) ** groove : 0),
+      free: (t) => clamp((t - web) / (1 - web)),
+    };
+  });
+
+/** A line on the sheet, and the direction to the right of it as you follow it. */
+export interface Line {
+  at(t: number): Flat;
+  right(t: number): Flat;
+}
+
+/** Any curve between two values of t as such a line. */
+export const lineOf = (at: Line['at'], from: number, to: number): Line => ({
+  at,
+  right(t) {
+    const [[x0, y0], [x1, y1]] = [at(max(from, t - 1e-3)), at(min(to, t + 1e-3))];
+    const length = hypot(x1 - x0, y1 - y0) || 1;
+    return [(y1 - y0) / length, (x0 - x1) / length];
+  },
+});
+
+/** A point some way to the right of a line. */
+export const beside = ({ at, right }: Line, t: number, by: number): Flat => {
+  const [[x, y], [u, v]] = [at(t), right(t)];
+  return [x + by * u, y + by * v];
+};
+
+/** A cubic Bezier curve. */
+export function curve(a: Flat, b: Flat, c: Flat, d: Flat, t: number): Flat {
+  const u = 1 - t;
+  const [i, j, k, l] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return [i * a[0] + j * b[0] + k * c[0] + l * d[0], i * a[1] + j * b[1] + k * c[1] + l * d[1]];
+}
+
+/** The same function, but it remembers its last answer, because it will be asked for it again straight away. */
+function remembered(f: (q: number, t: number) => number) {
+  let [lastQ, lastT, last] = [NaN, NaN, NaN];
+  return (q: number, t: number) => {
+    if (q !== lastQ || t !== lastT) [lastQ, lastT, last] = [q, t, f(q, t)];
+    return last;
+  };
+}
