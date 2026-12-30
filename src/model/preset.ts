@@ -139,6 +139,12 @@ export function readPreset(raw: Raw): Preset {
 export function randomPreset(seed: number): Raw {
   const next = random(seed);
   const pick = (table: Table) =>
-    Object.fromEntries(Object.entries(table).map(([key, [, min, max]]) => [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))]));
+    Object.fromEntries(
+      Object.entries(table).map(([key, [normal, min, max]]) => {
+        // What is off unless asked for stays off half of the time, because that is a case of its own.
+        if (normal === min && next() < 0.5) return [key, min];
+        return [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))];
+      }),
+    );
   return { title: `Random ${seed}`, seed, bell: pick(bellSettings), rings: Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(ringSettings)) };
 }

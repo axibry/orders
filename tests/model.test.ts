@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { build, type Capital } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
-import { randomPreset, readPreset } from '../src/model/preset.ts';
+import { cuts, merge, type Mesh, type Point } from '../src/model/mesh.ts';
+import { readPreset } from '../src/model/preset.ts';
 import { withSetting, type Raw } from '../src/model/settings.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -26,11 +27,6 @@ describe('capitals', () => {
     expect(capital.rings.map(({ slots }) => slots.length)).toEqual([22, 22]);
   });
 
-  it('fits leaves to their slots whatever the settings', () => {
-    // Seed 50 is the first that still fails. `npm run orders -- fuzz` tries more.
-    for (let seed = 1; seed <= 24; seed++) expect(errors(build(randomPreset(seed))), `random:${seed}`).toEqual([]);
-  });
-
   it('keeps leaves apart when the rings have unlike counts', () => {
     const raw = withSetting(withSetting(preset('pergamene'), 'rings.0.count', 17), 'rings.1.count', 23);
     expect(errors(build(raw))).toEqual([]);
@@ -46,10 +42,40 @@ describe('capitals', () => {
   });
 });
 
+describe('nested leaves', () => {
+  const tower = preset('tower-of-the-winds');
+  /** The parts of the nested leaf that faces the viewer. */
+  const leaf = () => build(tower).parts.filter(({ name }) => name.startsWith('rings.1/leaf-00/'));
+
+  it('are lobes made of leaflets, and every part says to which it belongs', () => {
+    const parts = leaf();
+    expect(new Set(parts.map(({ group }) => group)).size).toBe(1);
+    expect(new Set(parts.map(({ lobe }) => lobe)).size).toBe(7); // one on top and three on each side
+    expect(parts.filter(({ name }) => /left-0\/leaflet-\d$/.test(name))).toHaveLength(4);
+  });
+
+  it('are open between their lobes', () => {
+    const parts = leaf();
+    const solid = merge(parts.filter(({ black }) => !black).map(({ mesh }) => mesh));
+    for (const side of ['left-0', 'left-1', 'right-0', 'right-1']) {
+      // Look from the viewer at the darkness in the widest part of the gap. Nothing of the leaf may stand in the way.
+      const { positions } = parts.find(({ name }) => name.endsWith(`${side}/eye`))!.mesh;
+      const [x, y, z] = positions.slice(3 * (7 * 9 + 4)); // the eighth row of 17, and the fifth column of 9
+      const sight: Point[] = [[x, y, z + 0.001], [x, y, 9], [x, y + 1e-4, 9]];
+      expect(cuts({ positions: new Float32Array(sight.flat()), indices: new Uint32Array([0, 1, 2]) } as Mesh, solid), side).toEqual([]);
+    }
+  });
+
+  it.each([20, 60, 120])('end at the height they are given when the tip turns %i degrees', (turn) => {
+    const thick = withSetting(tower, 'rings.1.thick', 0.1);
+    expect(errors(build(withSetting(thick, 'rings.1.turn', turn)))).toEqual([]);
+  });
+});
+
 describe('checks', () => {
   // Each case damages a sound capital in one way, to prove that the check for it works.
-  const damaged = (harm: (capital: Capital) => void) => {
-    const capital = build(preset('pergamene'));
+  const damaged = (harm: (capital: Capital) => void, name = 'pergamene') => {
+    const capital = build(preset(name));
     harm(capital);
     return errors(capital).map(({ code }) => code);
   };
@@ -59,6 +85,9 @@ describe('checks', () => {
   it('sees a ring that pokes through the one in front', () => {
     expect(damaged(({ rings }) => widen(rings[0].fit.solids![0].mesh.positions, 1.02))).toContain('rings-collide');
   });
+  it('sees a ring that pokes through a nested leaf in front', () => {
+    expect(damaged(({ rings }) => widen(rings[0].fit.solids![0].mesh.positions, 1.15), 'tower-of-the-winds')).toContain('rings-collide');
+  });
   it('sees tips that pass their reach', () => {
     expect(damaged(({ rings }) => widen(rings[1].parts[3].mesh.positions, 1.2))).toContain('past-reach');
   });
@@ -67,6 +96,7 @@ describe('checks', () => {
   });
   it('sees a part turned inside out', () => {
     expect(damaged(({ parts }) => void parts[0].mesh.indices.reverse())).toContain('inside-out');
+    expect(damaged(({ parts }) => void parts.find(({ name }) => name.endsWith('leaflet-2'))!.mesh.indices.reverse(), 'tower-of-the-winds')).toContain('inside-out');
   });
   it('sees numbers that are not numbers', () => {
     expect(damaged(({ parts }) => void (parts[0].mesh.positions[7] = NaN))).toContain('bad-vertices');

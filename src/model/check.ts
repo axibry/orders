@@ -2,7 +2,7 @@
 // so a mistake in the solver shows up as a finding.
 import { gaps, type Capital } from './assemble.ts';
 import { skin, solidsOf } from './leaf.ts';
-import { cuts, inspectMesh, turned } from './mesh.ts';
+import { cuts, inspectMesh, merge, turned } from './mesh.ts';
 
 export interface Finding {
   /** error: broken. warning: builds, but will probably look wrong. note: something was adjusted for you. */
@@ -80,8 +80,8 @@ export function check(capital: Capital): Report {
 
   // Leaves that vary only hold back from the common shape, so comparing the common shapes covers them too.
   for (const [behind, front] of pairs(capital.rings)) {
-    const face = skin(front.fit.shape);
-    const points = gaps(behind.slots, front.slots).flatMap((gap) => solidsOf(behind.fit).flatMap(({ mesh }) => cuts(mesh, turned(face, gap))));
+    const [leaf, face] = [merge(solidsOf(behind.fit).map(({ mesh }) => mesh)), skin(front.fit.shape)];
+    const points = gaps(behind.slots, front.slots).flatMap((gap) => cuts(leaf, turned(face, gap)));
     if (!points.length) continue;
     const heights = points.map(([, y]) => y);
     find('error', 'rings-collide', `rings.${front.index}.standoff`, `rings.${behind.index} pokes through rings.${front.index} at heights ${f(Math.min(...heights))} to ${f(Math.max(...heights))}; raise this standoff, or change the rise of either ring`);

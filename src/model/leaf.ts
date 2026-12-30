@@ -3,7 +3,7 @@ import { acanthus, faceOf } from './acanthus.ts';
 import type { Solid } from './core.ts';
 import { mix, random, type RZ } from './math.ts';
 import { merge, patch, turned, type Mesh, type Point } from './mesh.ts';
-import { ARC, EDGE, fitLeaf, hangs, LATEST_TURN, shapeAt, shoulder, type Fit, type LeafShape, type Look, type Row, type Slot } from './shape.ts';
+import { ARC, EDGE, fitLeaf, hangs, LATEST_TURN, shapeAt, type Fit, type LeafShape, type Look, type Row, type Slot } from './shape.ts';
 
 const ACROSS = 14;
 
@@ -49,7 +49,7 @@ export function skin(shape: LeafShape): Mesh {
   const { rows, at } = shape;
   const sheet = (some: Row[], side: 1 | -1) =>
     patch(12, some.length - 1, (i, j): Point => {
-      const u = (i / 6 - 1) * shoulder(some[j]);
+      const u = (i / 6 - 1) * some[j].shoulder;
       const [r, y] = at(some[j], u, side);
       return [r * Math.sin(u * some[j].spread), y, r * Math.cos(u * some[j].spread)];
     });

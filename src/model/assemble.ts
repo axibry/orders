@@ -5,7 +5,7 @@ import { mix, smooth, type RZ } from './math.ts';
 import type { Part } from './mesh.ts';
 import { readPreset, type Preset, type Ring } from './preset.ts';
 import type { Raw } from './settings.ts';
-import { crown, faceAt, fitLeaf, LATEST_TURN, ridges, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './shape.ts';
+import { crown, faceAt, fitLeaf, LATEST_TURN, pointsOn, shapeAt, SWELL, touches, turnsAt, type Fit, type InFront, type LeafShape, type Slot } from './shape.ts';
 
 /** One ring after fitting. Checks and debug views use it to compare what was asked for with what was built. */
 export interface BuiltRing {
@@ -133,13 +133,13 @@ const spread = <T>(list: T[], most: number) => (list.length <= most ? list : Arr
 function nest(shape: LeafShape, slots: Slot[], behind: BuiltRing[]) {
   let out = 0;
   const cover = (theirs: LeafShape, gap: number) => {
-    const top = Math.min(turnsAt(shape), turnsAt(theirs));
+    const top = Math.min(shape.spine.top, turnsAt(theirs));
     // Look from each leaf at the other, because the highest point of either can lie under or over any part of its neighbour.
-    for (const [angle, y, r] of ridges(theirs, top)) {
+    for (const [angle, y, r] of pointsOn(theirs, top, true)) {
       const mine = faceAt(shape, angle + gap, y);
       if (mine) out = Math.max(out, (r - mine) / shape.slot.press(y) + GAP);
     }
-    for (const [angle, y, r] of ridges(shape, top)) {
+    for (const [angle, y, r] of pointsOn(shape, top, false)) {
       const other = faceAt(theirs, angle - gap, y);
       if (other) out = Math.max(out, (other - r) / shape.slot.press(y) + GAP);
     }

@@ -95,9 +95,35 @@ const tightest = (look: Look) => {
 /** The leaf as it lies in its slot when it starts to turn at a given point. Its length is solved so that it reaches the top. */
 export function shapeAt(slot: Slot, look: Look, turnStart: number): LeafShape {
   const rise = slot.top - slot.foot;
-  const length = whereReaches(slot.top, rise * 0.9, rise * 4, (l) => trace(slot, look, turnStart, l).top);
-  return bend(slot, look, trace(slot, look, turnStart, length));
+  const reaching = (top: number) => bend(slot, look, trace(slot, look, turnStart, whereReaches(top, rise * 0.9, rise * 4, (l) => trace(slot, look, turnStart, l).top)));
+  // That is the height of its spine. A tip that points up ends a little lower, because it is rounded off, so aim higher by as much.
+  return reaching(2 * slot.top - summit(reaching(slot.top)));
 }
+
+/** The highest point of the finished leaf. */
+function summit({ look, rows, row, at, on }: LeafShape) {
+  const plain = (row: Row) => [0, row.shoulder, 1].map((u) => at(row, u, -1)[1]);
+  if (!look.lobes) return Math.max(...rows.flatMap(plain));
+  // Here it is on the back of the leaflets in the middle, somewhere between where they part and their tips.
+  const nested = (row: Row, free = 0) => [0, 0.5].map((u) => on(row, u * row.width, -1, undercut(row, free), Math.max(row.free, freed(free)))[1]);
+  const ends = Array.from({ length: 13 }, (_, i) => nested(row(1 - (1 - i / 12) * fringe(look)), i / 12));
+  return Math.max(...[...rows.filter(({ s }) => s <= 1 - fringe(look)).map((row) => nested(row)), ...ends].flat());
+}
+
+/** The share of a nested leaf, at its end, where its leaflets stand apart. */
+export const fringe = ({ cut }: Look) => 0.33 * cut;
+
+/** How far the back of a leaflet has come out of what lies behind it, `free` of the way along its free end. */
+export const freed = (free: number) => smooth(0, 0.5, free);
+
+/**
+ * How far the back of a leaflet is raised toward its face, `free` of the way along its free end.
+ * Where the leaf turns over, it is the face that sinks instead, as far as the leaf has lifted. That leaves the crest where it was.
+ */
+export const undercut = (row: Row, free: number) => thinned(row, free) - Math.min(thinned(row, free) * smooth(0.6, 1.2, row.lean), 0.5 * row.lift);
+
+/** How much of a leaflet's thickness is gone. At first it goes right through the leaf, and it thins toward its tip. */
+export const thinned = ({ sheet }: Row, free: number) => mix(0.5 * freed(free), 0.9, free ** 3) * sheet;
 
 export interface Fit {
   shape: LeafShape;
@@ -122,7 +148,7 @@ export function fitLeaf(slot: Slot, look: Look, inFront: InFront = []): Fit {
     rows.every((row) => {
       const hanging = hangs(row);
       const [middle, side] = [crown(look, 0), crown(look, 1)];
-      return row.s < spine.turnStart || ([1, -1] as const).every((way) => inside(at(row, 0, way, middle), hanging) && inside(at(row, shoulder(row), way, side), hanging) && inside(at(row, 1, way), hanging));
+      return row.s < spine.turnStart || ([1, -1] as const).every((way) => inside(at(row, 0, way, middle), hanging) && inside(at(row, row.shoulder, way, side), hanging) && inside(at(row, 1, way), hanging));
     });
   const isClear = (shape: LeafShape) => inFront.every(({ front, gap }) => turnsAt(shape) >= turnsAt(front) && !touches(shape, front, gap));
   const at = (turnStart: number) => shapeAt(slot, look, turnStart);
@@ -169,8 +195,12 @@ export interface Row {
   width: number;
   /** Half the angle a leaf would cover if it used the whole width. */
   fan: number;
+  /** How far across the leaf keeps its full thickness, from 0 to 1. Beyond that, the edge of a plain leaf rounds off. A nested leaf has no such edge. */
+  shoulder: number;
   /** 0 while the leaf is carved from the core, 1 once it stands free. */
   free: number;
+  /** How far the leaf has come away from what it lies against. */
+  lift: number;
   /** Thickness away from the edges. */
   sheet: number;
   /** Share of a bulging face's bulge that is left here. */
@@ -218,7 +248,9 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       spread: slot.halfAngle * width,
       width,
       fan: slot.halfAngle,
+      shoulder: 1,
       free,
+      lift,
       // The leaf thins and flattens toward its tip, but only as fast as it lifts, so its face never sinks into what lies behind.
       sheet: Math.max(look.thick * thinning((s - turnStart) / (1 - turnStart), look), look.thick - 0.5 * lift),
       bulge: look.hollow < 0 ? clamp(1 + (0.4 * lift) / look.hollow) : 0,
@@ -227,7 +259,8 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     // A leaf that leans out keeps its width, not its angle, or it would fan out as it leaves the surface.
     const [edge] = at(flat, 1, 1);
     const fan = slot.halfAngle * mix(1, Math.min(1, lifted / edge), free);
-    return { ...flat, fan, spread: width * fan };
+    const spread = width * fan;
+    return { ...flat, fan, spread, shoulder: look.lobes ? 1 : spread ? 1 - Math.min(EDGE / (spread * r), 0.5) : 0 };
   };
 
   /** A point `height` off the leaf's centre line, toward the outside of an upright leaf, which is the inside of its curl. */
@@ -235,7 +268,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     // Hollow below 0 bulges in the middle, above 0 it lifts the edges. As the leaf turns over, its edges droop instead.
     // All of it flattens as the leaf narrows, so the curve across the leaf stays the same up to the tip.
     const { hollow, arch } = look;
-    const cup = hollow > 0 ? hollow * x * x : -hollow * (width * width - x * x) * bulge;
+    const cup = hollow > 0 ? hollow * x * x : -hollow * Math.max(0, width * width - x * x) * bulge;
     const droop = arch * slot.halfAngle * r * smooth(0.2, 1.4, lean) * x * x;
     // Leaflets that droop to the middle of a tight curl would shrink to a line.
     const drooped = look.lobes ? levelOff(droop, 0.35 * room) : droop;
@@ -255,7 +288,7 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
   const at = (row: Row, u: number, side: 1 | -1, lift = 0): RZ => {
     const { s, r, spread, width, free } = row;
     const surface = side > 0 ? face(row, u * width, lift) : back(row, u * width);
-    const rounded = edgeProfile(u, s, spread * r, length);
+    const rounded = look.lobes ? 1 : edgeProfile(u, s, spread * r, length);
     if (rounded === 1) return pressed(surface, free);
     const rim = between(back(row, width), between(face(row, width, lift), back(row, width), 0.5), free);
     return pressed(between(rim, surface, rounded), free);
@@ -279,24 +312,25 @@ function lengthwise({ y, turnStart, length }: Spine) {
 /** Height at which a leaf leaves the surface it lies against. */
 export const turnsAt = ({ spine }: LeafShape) => spine.y[Math.floor(spine.turnStart * STEPS)];
 
-/** Points where the face stands out most, up to a height: the midrib, both rims, and halfway between them. */
-export function ridges({ rows, look, at }: LeafShape, top: number): [angle: number, y: number, r: number][] {
+/** Points on the face up to a height: in the middle, at both sides, and halfway between them. `proud` counts what stands out from it there. */
+export function pointsOn({ rows, look, at }: LeafShape, top: number, proud: boolean): [angle: number, y: number, r: number][] {
   return rows.flatMap((row) => {
     if (row.y > top) return [];
     return [-1, -0.5, 0, 0.5, 1].map((share): [number, number, number] => {
-      const u = share * shoulder(row);
-      const [r, y] = at(row, u, 1, crown(look, u));
+      const u = share * row.shoulder;
+      const [r, y] = at(row, u, 1, proud ? crown(look, u) : 0);
       return [u * row.spread, y, r];
     });
   });
 }
 
-/** Radius of the face at a height, `angle` away from the centre line, while the leaf still lies on its seat. Undefined outside it. */
-export function faceAt({ rows, spine, at }: LeafShape, angle: number, y: number) {
+/** Radius of the face at a height, `angle` away from the centre line, up to where the leaf turns over. Above that, it is that of the crest. Undefined to either side. */
+export function faceAt({ rows, at }: LeafShape, angle: number, y: number) {
   const point = (i: number) => at(rows[i], clamp(angle / rows[i].spread, -1, 1), 1);
-  const covers = (i: number) => Math.abs(angle) <= shoulder(rows[i]) * rows[i].spread;
-  let [low, high] = [0, rows.findIndex(({ s }) => s >= spine.turnStart)];
-  if (point(low)[1] > y || point(high)[1] < y) return undefined;
+  const covers = (i: number) => Math.abs(angle) <= rows[i].shoulder * rows[i].spread;
+  let [low, high] = [0, rows.findLastIndex(({ lean, s }) => lean < Math.PI / 2 && s < 1)];
+  if (point(low)[1] > y) return undefined;
+  if (point(high)[1] < y) low = high;
   while (high - low > 1) {
     const middle = (low + high) >> 1;
     if (point(middle)[1] > y) high = middle;
@@ -304,11 +338,8 @@ export function faceAt({ rows, spine, at }: LeafShape, angle: number, y: number)
   }
   if (!covers(low) || !covers(high)) return undefined;
   const [a, b] = [point(low), point(high)];
-  return mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]));
+  return low === high ? a[0] : mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]));
 }
-
-/** How far across a row the leaf keeps its full thickness, before its edge rounds off. */
-export const shoulder = ({ spread, r }: Row) => (spread ? 1 - Math.min(EDGE / (spread * r), 0.5) : 0);
 
 /** Does the leaf hang in the open here, past its crest? */
 export const hangs = ({ lean }: Row) => lean > Math.PI * 0.6;
@@ -340,7 +371,7 @@ function section(shape: LeafShape, angle: number, from = 0, to = 1) {
   const lip: RZ[] = [];
   const end = Math.min(to, 1 - EDGE / shape.spine.length);
   for (const row of shape.rows) {
-    if (row.s < from || row.s > end || (row.spread - Math.abs(angle)) * row.r < EDGE) continue; // in the rounded edge, or past it
+    if (row.s < from || row.s > end || Math.abs(angle) >= row.shoulder * row.spread) continue; // in the rounded edge, or past it
     const u = angle / row.spread;
     face.push(shape.at(row, u, 1, crown(shape.look, u)));
     floor.push(shape.look.lobes ? shape.at(row, u, 1) : face.at(-1)!);
