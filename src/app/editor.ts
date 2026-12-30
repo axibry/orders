@@ -3,7 +3,7 @@
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { DPI, inkSettings, readInk, readView, shows, viewSettings } from '../ink/settings.ts';
 import { clamp } from '../model/math.ts';
-import { abacusSettings, beadSettings, bellSettings, moldingSettings, readPreset, ringSettings } from '../model/preset.ts';
+import { readPreset, tablesIn, type Preset } from '../model/preset.ts';
 import { Mistake, whole, type Raw, type Table } from '../model/settings.ts';
 import { canvas, draw, frameOf, inspect, pictureOf, presets, PRINTER, probe } from './api.ts';
 import { change, parsed, type Recipe } from './recipe.ts';
@@ -60,7 +60,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     });
   };
   /** Make the drawing as large as fits, with one of its pixels for each pixel of the screen. */
-  const fill = (recipe: Recipe, draft: boolean) => {
+  const fill = (recipe: Recipe, draft: boolean): void => {
     const { x0, y0, x1, y1 } = frameOf(recipe);
     scene = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, perPixel: Math.max((x1 - x0) / room.clientWidth, (y1 - y0) / room.clientHeight) };
     const { dpi, enlarged } = density(recipe);
@@ -161,13 +161,11 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     }
   };
 
-  const { bell, bead, rings, abacus } = now.preset as unknown as ReturnType<typeof readPreset>;
-  sliders(gui.addFolder('Bell').close(), bellSettings, bell, 'bell.');
-  if (bead) sliders(gui.addFolder('Bead').close(), beadSettings, bead, 'bead.');
-  rings.forEach((ring, i) => sliders(gui.addFolder(`Ring ${i}`), ringSettings, ring, `rings.${i}.`));
-  const block = gui.addFolder('Abacus').close();
-  sliders(block, abacusSettings, abacus, 'abacus.');
-  abacus.moldings.forEach((molding, i) => sliders(block.addFolder(`Molding ${i} (${molding.type})`), moldingSettings, molding, `abacus.moldings.${i}.`));
+  for (const { title, at, table, values } of tablesIn(now.preset as unknown as Preset)) {
+    const folder = gui.addFolder(title);
+    if (!/^(rings|volutes)/.test(at)) folder.close(); // what gives a capital its character stays open
+    sliders(folder, table, values, at);
+  }
   sliders(gui.addFolder('Ink, in mm on paper').close(), inkSettings, now.ink, 'ink.');
   const view = gui.addFolder('View').close();
   slider(view, now.view, 'show', 'view.show', shows);

@@ -42,10 +42,11 @@ describe('capitals', () => {
   });
 });
 
-it.each(names)('never lets shading lines cross on a leaf of %s', (name) => {
-  const crossed = build(preset(name)).parts.filter(({ mesh }) => mesh.rulings.some((lay, k) => k % 3 === 2 && lays[lay] === 'flat'));
-  expect(crossed.map(({ name }) => name)).toContain('bell');
-  expect(crossed.filter(({ source }) => source.startsWith('rings'))).toEqual([]);
+it.each(names)('lets shading lines cross on nothing but the flat faces of the body of %s', (name) => {
+  const { core, parts } = build(preset(name));
+  const crossed = parts.filter(({ mesh }) => mesh.rulings.some((lay, k) => k % 3 === 2 && lays[lay] === 'flat')).map(({ name }) => name);
+  expect(crossed).toContain('neck');
+  expect(crossed.filter((name) => !core.solids.some((solid) => solid.name === name))).toEqual([]);
 });
 
 describe('blunt leaves', () => {
@@ -148,7 +149,21 @@ describe('presets', () => {
     const wrong = { rings: [{ cuont: 8, rise: 3 }], abacus: 'round' };
     expect(() => readPreset(wrong)).toThrow(/cuont: no such setting; did you mean count\?/);
     expect(() => readPreset(wrong)).toThrow(/rings\.0\.rise: 3 is outside 0\.2 to 1/);
-    expect(() => readPreset(wrong)).toThrow(/abacus\.plan: only "square" exists so far/);
+    expect(() => readPreset(wrong)).toThrow(/abacus\.plan: expected "square" or "oblong" or "concave"/);
+  });
+
+  it.each([
+    [{ core: 'lathed', volutes: 'apart' }, 'when they are apart, they need a block'],
+    [{ core: 'lathed', volutes: 'joined' }, 'when they are joined, they need a block'],
+    [{ core: 'oblong', volutes: 'stalks' }, 'stalks need a bell to grow on'],
+    [{ core: 'lathed', block: {} }, 'only a capital with "core": "oblong" has one'],
+    [{ core: 'oblong', bell: null, rings: [{}] }, 'leaves need a bell to grow on'],
+  ])('says why %j cannot be built', (raw, why) => expect(() => readPreset(raw)).toThrow(why));
+
+  it('needs no more than one word for a part', () => {
+    const { core, block, volutes, abacus } = readPreset({ volutes: 'joined', abacus: 'oblong' });
+    expect({ core, attach: volutes?.attach, plan: abacus?.plan }).toEqual({ core: 'oblong', attach: 'joined', plan: 'oblong' });
+    expect(block?.height).toBeGreaterThan(0);
   });
 
   it('reads back what it wrote', () => {

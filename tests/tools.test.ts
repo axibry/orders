@@ -32,6 +32,13 @@ it('answers in JSON', () => {
   expect(findings).toEqual([]);
 });
 
+it('says how large volutes are and what carries the beam', () => {
+  const { code, said } = orders('inspect', 'aeolic');
+  expect(code).toBe(0);
+  expect(said).toMatch(/carries a beam on a flat top [\d.]+ by [\d.]+ at 3\.070/);
+  expect(said).toMatch(/apart +1\.650 +1\.650/);
+});
+
 it('takes negative numbers for values, not for options', () => {
   const { code, said } = orders('inspect', 'pergamene', '--yaw', '-30', '--set', 'rings.1.hollow=-0.02', '--json');
   expect({ code, rings: JSON.parse(said).rings.length }).toEqual({ code: 0, rings: 2 });
@@ -39,11 +46,11 @@ it('takes negative numbers for values, not for options', () => {
 
 it.each([
   [['inspect', 'pergamene', '--set', 'rings.0.turnstart=0.5'], 'did you mean turnStart?'],
-  [['inspect', 'pergamon'], 'There is no preset called pergamon. There are crocket'],
+  [['inspect', 'pergamon'], 'There is no preset called pergamon. There are aeolic, '],
   [['shot', 'pergamene', '--show', 'colour'], 'There are ink, lines'],
   [['shot', 'pergamene', '--yaw', 'left'], 'view.yaw: expected a number'],
   [['shot', 'pergamene', '--jaw', '30'], "Unknown option '--jaw'"],
-  [['flat', 'pergamene'], 'No ring of this capital has lobes'],
+  [['flat', 'pergamene'], 'neither leaves with lobes nor volutes'],
 ])('explains %j without a stack trace', (args, hint) => {
   const { code, said } = orders(...args);
   expect({ code, said }).toEqual({ code: 1, said: expect.stringContaining(hint) });

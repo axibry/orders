@@ -1,0 +1,19 @@
+{
+  "title": "Ionic, after the temple on the Ilissus",
+  "note": "One band joins two volutes across the top of an oblong block, above a cushion of eggs and darts.",
+  "core": "oblong",
+  "bell": null,
+  "bead": { "size": 0.12 },
+  "echinus": { "height": 0.36, "out": 0.21, "eggs": 22 },
+  "block": { "height": 0.57, "half": 1.15, "deep": 1.13 },
+  "volutes": { "attach": "joined", "radius": 0.88, "turns": 3.2, "power": 2.7, "eye": 0.165, "edge": 0.08, "rounds": 2, "hollow": 0.2, "waist": 0.3, "straps": 4, "leaves": 4 },
+  "abacus": {
+    "plan": "oblong",
+    "half": 1.17,
+    "deep": 1.05,
+    "moldings": [
+      { "type": "ovolo", "h": 0.15, "from": 0, "to": 0.155 },
+      { "type": "flat", "h": 0.03, "from": 0.13 }
+    ]
+  }
+}

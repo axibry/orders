@@ -57,27 +57,145 @@ export const moldingSettings = {
   to: [0, -0.4, 0.4, 'overhang at the top edge; same as `from` if left out'],
 } as const satisfies Table;
 
+export const moldingTypes = ['flat', 'ovolo', 'cavetto'] as const;
+
+/** One table for each plan. */
 export const abacusSettings = {
-  half: [1.36, 0.7, 2, 'half the width of the square'],
+  square: {
+    half: [1.36, 0.7, 2, 'half the width of the square'],
+  },
+  oblong: {
+    half: [1.36, 0.7, 3, 'half the width from side to side'],
+    deep: [1.2, 0.7, 2, 'half the width from front to back'],
+  },
+  concave: {
+    half: [1.54, 0.9, 2.2, 'half the width, up to where the sides meet in the corners'],
+    curve: [0.35, 0.05, 0.6, 'how far the sides curve in'],
+    cut: [0.12, 0, 0.5, 'width of the cut corners; 0 leaves them pointed'],
+  },
+} as const satisfies Record<string, Table>;
+
+export const flowerSettings = {
+  size: [0.28, 0.1, 0.5, 'radius of the flower in the middle of each side; smaller if the abacus is too low for it'],
+  petals: [6, 4, 16, 'number of its petals'],
 } as const satisfies Table;
 
-export const moldingTypes = ['flat', 'ovolo', 'cavetto'] as const;
+export const echinusSettings = {
+  height: [0.36, 0.1, 0.8, 'height of the cushion'],
+  out: [0.2, 0.05, 0.6, 'how far it swells out'],
+  eggs: [0, 0, 32, 'eggs carved into it, with darts between them; 0 leaves it plain'],
+} as const satisfies Table;
+
+export const blockSettings = {
+  height: [0.6, 0.2, 4, 'height of the block'],
+  half: [1.15, 0.5, 2.5, 'half its width from side to side; joined volutes have their eyes under its ends'],
+  deep: [1.1, 0.5, 2, 'half its width from front to back'],
+} as const satisfies Table;
+
+/** What all volutes have. Most lengths are shares of the radius, so that a volute keeps its looks at any size. */
+const spiralSettings = (radius: number, turns: number, power: number) =>
+  ({
+    radius: [radius, 0.1, 2.5, 'from the middle of the eye to the edge of the volute, where its spiral begins; smaller if there is no room'],
+    turns: [turns, 1.25, 4, 'how often the band winds round'],
+    power: [power, 1, 3.5, 'how the turns draw together: evenly at 1; the higher, the sooner'],
+    eye: [0.17, 0.06, 0.4, 'radius of the eye, as a share of the radius'],
+    edge: [0.07, 0.02, 0.2, 'width of the raised edge where the spiral begins, as a share of the radius; it has a spiral of its own, and narrows on the way in'],
+    rounds: [1, 1, 3, 'rounds that the raised edge is carved into'],
+    hollow: [0.2, -0.3, 0.4, 'depth of the channel between the edges, as a share of its width; below 0 it bulges'],
+    boss: [0.5, 0, 1, 'how far the eye bulges, as a share of its own radius'],
+  }) satisfies Record<string, Setting>;
+
+/** One table for each way to attach volutes. */
+export const voluteSettings = {
+  /** Aeolic: they stand side by side on the block, with a palmette between them. */
+  apart: {
+    ...spiralSettings(1.6, 2.5, 1.5),
+    gap: [0.15, 0.02, 0.6, 'half the space between the two volutes, where the palmette is rooted'],
+    leaves: [5, 0, 11, 'leaves of the palmette, besides the two that lie on the volutes; 0 leaves it out'],
+  },
+  /** Ionic: one band joins them across the top of the block. */
+  joined: {
+    ...spiralSettings(0.88, 3.2, 2.7),
+    waist: [0.3, 0, 0.6, 'how much the bolsters, the rolls at the sides, narrow in the middle'],
+    straps: [3, 0, 6, 'bands tied round their middle'],
+    leaves: [4, 0, 7, 'leaves of the small palmettes that fill the corners beside the volutes; 0 leaves them out'],
+  },
+  /** Corinthian: they spring from eight stalks between the leaves, two for each corner of the abacus and two for the middle of each side. */
+  stalks: {
+    ...spiralSettings(0.23, 2, 1.6),
+    rise: [0.52, 0.2, 0.8, 'height of the stalks, up to where they open, as a share of the bell'],
+    reach: [0.9, 0.5, 1, 'how far the volutes reach out toward the corners of the abacus'],
+    helix: [0.85, 0, 1.2, 'size of the helices, the volutes beside the middle of each side, as a share of the others; 0 leaves them out'],
+    leaves: [7, 0, 9, 'leaflets on the leaves from which the volutes spring; 0 leaves those out'],
+  },
+} as const satisfies Record<string, Table>;
+
+type OneOf<T extends Record<string, Table>, Key extends string> = { [K in keyof T]: Record<Key, K> & Values<T[K]> }[keyof T];
 
 export type Bell = Values<typeof bellSettings>;
 export type Bead = Values<typeof beadSettings>;
 export type Ring = Values<typeof ringSettings>;
+export type Echinus = Values<typeof echinusSettings>;
+export type Block = Values<typeof blockSettings>;
+export type Spiral = Values<ReturnType<typeof spiralSettings>>;
+export type Volutes = OneOf<typeof voluteSettings, 'attach'>;
 export type Molding = Values<typeof moldingSettings> & { type: (typeof moldingTypes)[number] };
-export type Abacus = { plan: 'square'; half: number; moldings: Molding[] };
+export type Flower = Values<typeof flowerSettings>;
+type Planned = OneOf<typeof abacusSettings, 'plan'>;
+export type Abacus = Planned & { moldings: Molding[]; flower: Flower | null };
 
-/** A preset with every default filled in. */
+/** A preset with every default filled in. What is null is left out of the capital. */
 export interface Preset {
   title: string;
   note: string;
   seed: number;
-  bell: Bell;
+  /** Lathed, or with an oblong block on top. */
+  core: 'lathed' | 'oblong';
+  bell: Bell | null;
   bead: Bead | null;
   rings: Ring[];
-  abacus: Abacus;
+  echinus: Echinus | null;
+  block: Block | null;
+  volutes: Volutes | null;
+  abacus: Abacus | null;
+}
+
+/** A table and the path of its settings. If a choice of kind decides whether it applies, `kind` is that choice. */
+interface TableAt {
+  at: string;
+  table: Table;
+  kind?: string;
+}
+
+const kinds = (at: string, tables: Record<string, Table>): TableAt[] => Object.entries(tables).map(([kind, table]) => ({ at, table, kind }));
+
+/** Every table there is. */
+export const allTables: TableAt[] = [
+  { at: 'bell.', table: bellSettings },
+  { at: 'bead.', table: beadSettings },
+  { at: 'rings.0.', table: ringSettings },
+  { at: 'echinus.', table: echinusSettings },
+  { at: 'block.', table: blockSettings },
+  ...kinds('volutes.', voluteSettings),
+  ...kinds('abacus.', abacusSettings),
+  { at: 'abacus.flower.', table: flowerSettings },
+  { at: 'abacus.moldings.0.', table: moldingSettings },
+];
+
+/** The tables that a preset uses, each with a title and the values it has there. */
+export function tablesIn({ bell, bead, rings, echinus, block, volutes, abacus }: Preset): (TableAt & { title: string; values: object })[] {
+  const all: [title: string, at: string, table: Table, values: object | null | undefined][] = [
+    ['Bell', 'bell.', bellSettings, bell],
+    ['Bead', 'bead.', beadSettings, bead],
+    ...rings.map((ring, i): (typeof all)[number] => [`Ring ${i}`, `rings.${i}.`, ringSettings, ring]),
+    ['Echinus', 'echinus.', echinusSettings, echinus],
+    ['Block', 'block.', blockSettings, block],
+    [`Volutes, ${volutes?.attach}`, 'volutes.', voluteSettings[volutes?.attach ?? 'apart'], volutes],
+    [`Abacus, ${abacus?.plan}`, 'abacus.', abacusSettings[abacus?.plan ?? 'square'], abacus],
+    ['Flower', 'abacus.flower.', flowerSettings, abacus?.flower],
+    ...(abacus?.moldings ?? []).map((molding, i): (typeof all)[number] => [`Molding ${i}, ${molding.type}`, `abacus.moldings.${i}.`, moldingSettings, molding]),
+  ];
+  return all.flatMap(([title, at, table, values]) => (values ? [{ title, at, table, values }] : []));
 }
 
 const seedSetting: Setting = [1, 0, 2 ** 31, 'picks the small differences that `vary` makes'];
@@ -96,34 +214,38 @@ export function readPreset(raw: Raw): Preset {
     if (value !== undefined && typeof value !== 'string') problems.push(`${at}: expected text`);
     return typeof value === 'string' ? value : '';
   };
-
-  // Structural choices that have only one option so far.
-  const only = (at: string, value: unknown, option: unknown) => {
-    if (value !== undefined && value !== option) problems.push(`${at}: only ${JSON.stringify(option)} exists so far`);
+  /** A structural choice. */
+  const oneOf = <T extends string>(at: string, value: unknown, options: readonly T[]): T => {
+    if (!options.includes(value as T)) problems.push(`${at}: expected ${options.map((option) => JSON.stringify(option)).join(' or ')}`);
+    return options.includes(value as T) ? (value as T) : options[0];
+  };
+  /** A part whose choice of kind decides which settings it has. The kind alone will do: "square" is short for { "plan": "square" }. */
+  const kindOf = <T>(at: string, given: unknown, key: string, tables: Record<string, Table>, others: string[] = []) => {
+    const all: Raw = typeof given === 'string' ? { [key]: given } : isObject(given) ? given : {};
+    const kind = oneOf(`${at}.${key}`, all[key], Object.keys(tables));
+    return { all, values: { [key]: kind, ...numbers(`${at}.`, all, tables[kind], [key, ...others]) } as T };
   };
 
-  unknownKeys('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'volutes', 'abacus'], problems);
-  only('core', raw.core, 'lathed');
-  only('volutes', raw.volutes, null);
+  unknownKeys('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'echinus', 'block', 'volutes', 'abacus'], problems);
 
+  const volutes = raw.volutes ? kindOf<Volutes>('volutes', raw.volutes, 'attach', voluteSettings).values : null;
+  const onBlock = volutes !== null && volutes.attach !== 'stalks';
+  const core = raw.core === undefined ? (onBlock ? 'oblong' : 'lathed') : oneOf('core', raw.core, ['lathed', 'oblong']);
+  if (onBlock && core === 'lathed') problems.push(`volutes: when they are ${volutes.attach}, they need a block to lie on: "core": "oblong"`);
+  if (volutes && !onBlock && (core === 'oblong' || raw.bell === null)) problems.push('volutes: stalks need a bell to grow on, and "core": "lathed"');
+  if (raw.block && core === 'lathed') problems.push('block: only a capital with "core": "oblong" has one');
+
+  if (raw.rings !== undefined && !Array.isArray(raw.rings)) problems.push('rings: expected a list of rings of leaves');
   const rings = Array.isArray(raw.rings) ? raw.rings : [];
-  if (!rings.length) problems.push('rings: expected a list with at least one ring of leaves');
+  if (rings.length && raw.bell === null) problems.push('rings: leaves need a bell to grow on, and here there is none');
 
-  const abacus = typeof raw.abacus === 'string' ? { plan: raw.abacus } : isObject(raw.abacus) ? raw.abacus : {};
-  only('abacus.plan', abacus.plan, 'square');
-  const moldings = abacus.moldings === undefined ? defaultMoldings : Array.isArray(abacus.moldings) ? abacus.moldings : [];
-  if (!moldings.length) problems.push('abacus.moldings: expected a list with at least one molding');
-
-  const preset: Preset = {
-    title: text('title', raw.title),
-    note: text('note', raw.note),
-    seed: readNumber('seed', raw.seed, seedSetting, problems),
-    bell: numbers('bell.', raw.bell, bellSettings),
-    bead: raw.bead === null ? null : numbers('bead.', raw.bead, beadSettings),
-    rings: rings.map((ring, i) => numbers(`rings.${i}.`, ring, ringSettings)),
-    abacus: {
-      plan: 'square',
-      half: numbers('abacus.', abacus, abacusSettings, ['plan', 'moldings']).half,
+  const readAbacus = (given: unknown): Abacus => {
+    const { all, values } = kindOf<Planned>('abacus', isObject(given) ? { plan: 'square', ...given } : given, 'plan', abacusSettings, ['moldings', 'flower']);
+    const moldings = all.moldings === undefined ? defaultMoldings : Array.isArray(all.moldings) ? all.moldings : [];
+    if (!moldings.length) problems.push('abacus.moldings: expected a list with at least one molding');
+    return {
+      ...values,
+      flower: all.flower ? numbers('abacus.flower.', all.flower, flowerSettings) : null,
       moldings: moldings.map((given: unknown, i) => {
         const at = `abacus.moldings.${i}.`;
         const type = isObject(given) ? given.type : undefined;
@@ -132,7 +254,21 @@ export function readPreset(raw: Raw): Preset {
         if (!isObject(given) || given.to === undefined) values.to = values.from;
         return { ...values, type: type as Molding['type'] };
       }),
-    },
+    };
+  };
+
+  const preset: Preset = {
+    title: text('title', raw.title),
+    note: text('note', raw.note),
+    seed: readNumber('seed', raw.seed, seedSetting, problems),
+    core,
+    bell: raw.bell === null ? null : numbers('bell.', raw.bell, bellSettings),
+    bead: raw.bead === null ? null : numbers('bead.', raw.bead, beadSettings),
+    rings: rings.map((ring, i) => numbers(`rings.${i}.`, ring, ringSettings)),
+    echinus: raw.echinus ? numbers('echinus.', raw.echinus, echinusSettings) : null,
+    block: core === 'oblong' ? numbers('block.', raw.block ?? undefined, blockSettings) : null,
+    volutes,
+    abacus: raw.abacus === null ? null : readAbacus(raw.abacus ?? {}),
   };
   if (problems.length) throw new Mistake(problems.join('\n'));
   return preset;
@@ -140,10 +276,11 @@ export function readPreset(raw: Raw): Preset {
 
 /**
  * A preset with every number picked at random, however odd the result. For finding settings that break something.
- * Each number has a random sequence of its own, so a new setting leaves all others as they were.
+ * Half of them are no more than a bell with leaves and an abacus. The others mix whatever parts there are.
+ * Each choice has a random sequence of its own, so a new setting leaves all others as they were.
  */
 export function randomPreset(seed: number): Raw {
-  const pick = (at: string, table: Table) =>
+  const pick = (at: string, table: Table): Raw =>
     Object.fromEntries(
       Object.entries(table).map(([key, [normal, min, max]]) => {
         const next = randomFor(`${seed} ${at}${key}`);
@@ -152,8 +289,23 @@ export function randomPreset(seed: number): Raw {
         return [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))];
       }),
     );
-  const rings = 1 + Math.floor(randomFor(`${seed} rings`)() * 3);
-  return { title: `Random ${seed}`, seed, bell: pick('bell.', bellSettings), rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
+  const chance = (what: string) => randomFor(`${seed} ${what}`)();
+  const oneOf = <T>(what: string, options: T[]) => options[Math.floor(chance(what) * options.length)];
+  const rings = 1 + Math.floor(chance('rings') * 3);
+  const plain: Raw = { title: `Random ${seed}`, seed, bell: pick('bell.', bellSettings), rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
+  if (chance('mixed') < 0.5) return plain;
+
+  const attach = oneOf('volutes', [undefined, ...(Object.keys(voluteSettings) as Volutes['attach'][])]);
+  const core = attach === 'apart' || attach === 'joined' ? 'oblong' : 'lathed';
+  const plan = oneOf('abacus', core === 'oblong' ? [undefined, ...(Object.keys(abacusSettings) as Abacus['plan'][])] : (Object.keys(abacusSettings) as Abacus['plan'][]));
+  return {
+    ...plain,
+    ...(core === 'oblong' && { core, block: pick('block.', blockSettings), ...(chance('bell') < 0.5 && { bell: null, rings: [] }) }),
+    bead: pick('bead.', beadSettings),
+    ...(chance('echinus') < 0.5 && { echinus: pick('echinus.', echinusSettings) }),
+    ...(attach && { volutes: { attach, ...pick('volutes.', voluteSettings[attach]) } }),
+    abacus: plan ? { plan, ...pick('abacus.', abacusSettings[plan]), ...(chance('flower') < 0.5 && { flower: pick('abacus.flower.', flowerSettings) }) } : null,
+  };
 }
 
 /** Repeatable random numbers that belong to a name (FNV-1a). */

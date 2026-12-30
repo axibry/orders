@@ -33,7 +33,7 @@ const GAP = 0.012; // clear space between the faces of two rings
 export const build = (raw: Raw) => assemble(readPreset(raw));
 
 export function assemble(preset: Preset): Capital {
-  const core = buildCore(preset.bell, preset.bead, preset.abacus);
+  const core = buildCore(preset);
 
   // Taller rings stand behind shorter ones, whatever their order in the file.
   const order = preset.rings.map((ring, index) => ({ ring, index })).sort((a, b) => b.ring.rise - a.ring.rise);
@@ -71,6 +71,7 @@ export function assemble(preset: Preset): Capital {
     });
   };
   for (const solid of core.solids) add([solid]);
+  for (const solids of core.attached) add(solids);
   for (const { ring, index, slots, fit, parts: own } of rings) {
     for (const [i, slot] of slots.entries()) own.push(...add(leaf(slot, ring, preset.seed * 7919 + index * 131 + i, fit)));
   }
@@ -82,7 +83,7 @@ const relief = (ring: Ring, thick = ring.thick) => thick + Math.abs(ring.hollow)
 
 /** Divide a ring into slots, one for each leaf. `out` moves the whole ring away from the bell. */
 function makeSlots(core: Core, preset: Preset, ring: Ring, index: number, out: number): Slot[] {
-  const { height } = preset.bell;
+  const { height } = preset.bell!; // or it would have no rings
   const seat = (y: number) => core.bell(y) + out;
 
   // How far may a tip project? The roadmap leaves that open. Here: up to a straight line from the bead to the edge of

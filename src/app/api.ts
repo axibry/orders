@@ -4,6 +4,7 @@ import { readInk, readView, type Box } from '../ink/settings.ts';
 import { layout } from '../model/acanthus.ts';
 import { assemble, type Capital } from '../model/assemble.ts';
 import { check, type Report } from '../model/check.ts';
+import type { Piece } from '../model/flat.ts';
 import { readPreset } from '../model/preset.ts';
 import { Mistake, type Raw } from '../model/settings.ts';
 import { stamp } from './png.ts';
@@ -68,27 +69,33 @@ export const probe = (x: number, y: number): Probe => ink!.probe(x, y);
 /** Is anything wrong with this preset, and what did the solver change? */
 export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capital);
 
-/** The nested leaves of a capital as they are laid out flat, before they are bent. Each lobe has its colour, each leaflet its number at its tip. */
+/**
+ * What is laid out flat, before it is bent into place: leaves with lobes, and the volute at the right of the front with the leaves
+ * beside it. Each lobe has its colour, each leaflet its number at its tip.
+ */
 export function flat(preset: Raw) {
-  const scale = 900; // pixels for each neck radius
-  const leaves = capitalFrom(preset).capital.rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => {
-    const pieces = layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)); // the floors of the eyes lie below everything
-    const outlines = pieces.map(({ rows, at }) => [...rows.map((t) => at(-1, t)), ...rows.map((t) => at(1, t)).reverse()]);
-    const [x, y] = [0, 1].map((k) => Math.max(...outlines.flat().map((point) => point[k])));
-    return { index, pieces, outlines, width: 2 * x * scale + 80, height: y * scale + 80 };
+  const { rings, core } = capitalFrom(preset).capital;
+  type Shown = Piece & { lobe: number; sunk?: boolean };
+  const sheets: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => ({ title: `rings.${index}`, pieces: layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) })); // the floors of the eyes lie below everything
+  if (core.volute) sheets.push({ title: 'volutes', pieces: [core.volute.channel, ...core.volute.edges.flat(), ...(core.volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
+  if (!sheets.length) throw new Mistake('This capital has neither leaves with lobes nor volutes, and nothing else is laid out flat');
+  const drawn = sheets.map((sheet) => {
+    const outlines = sheet.pieces.map(({ rows, at }) => [...rows.map((t) => at(-1, t)), ...rows.map((t) => at(1, t)).reverse()]);
+    const [xs, ys] = [0, 1].map((k) => outlines.flat().map((point) => point[k]));
+    return { ...sheet, outlines, x0: Math.min(...xs), y0: Math.min(...ys), wide: Math.max(...xs) - Math.min(...xs), high: Math.max(...ys) - Math.min(...ys) };
   });
-  if (!leaves.length) throw new Mistake('No ring of this capital has lobes, and only leaves with lobes are laid out flat');
+  const scale = Math.min(900, 1600 / Math.max(...drawn.flatMap(({ wide, high }) => [wide, high]))); // pixels for each neck radius
   const sheet = document.createElement('canvas');
-  sheet.width = leaves.reduce((sum, { width }) => sum + width, 0);
-  sheet.height = Math.max(...leaves.map(({ height }) => height));
+  sheet.width = drawn.reduce((sum, { wide }) => sum + wide * scale + 80, 0);
+  sheet.height = Math.max(...drawn.map(({ high }) => high)) * scale + 80;
   const pen = sheet.getContext('2d')!;
   pen.fillStyle = '#fff';
   pen.fillRect(0, 0, sheet.width, sheet.height);
   pen.font = '14px sans-serif';
   pen.textAlign = 'center';
   let left = 0;
-  for (const { index, pieces, outlines, width } of leaves) {
-    const onSheet = ([x, y]: [number, number]) => [left + width / 2 + x * scale, sheet.height - 40 - y * scale] as const;
+  for (const { title, pieces, outlines, x0, y0, wide } of drawn) {
+    const onSheet = ([x, y]: [number, number]) => [left + 40 + (x - x0) * scale, sheet.height - 40 - (y - y0) * scale] as const;
     pieces.forEach(({ lobe, sunk }, i) => {
       const outline = new Path2D();
       for (const point of outlines[i]) outline.lineTo(...onSheet(point));
@@ -98,12 +105,12 @@ export function flat(preset: Raw) {
       pen.stroke(outline);
     });
     pen.fillStyle = '#000';
-    pen.fillText(`rings.${index}`, left + width / 2, sheet.height - 12);
+    pen.fillText(title, left + 40 + (wide * scale) / 2, sheet.height - 12);
     for (const { name, at } of pieces) {
       if (name.includes('leaflet')) pen.fillText(name.slice(name.lastIndexOf('-') + 1), ...onSheet(at(0, 0.96)));
       else if (!name.endsWith('eye')) pen.fillText(name, ...onSheet(at(0, 0.5)));
     }
-    left += width;
+    left += wide * scale + 80;
   }
   return sheet;
 }

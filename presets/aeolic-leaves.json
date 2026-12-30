@@ -1,0 +1,16 @@
+{
+  "title": "Aeolic volutes above Pergamene leaves",
+  "note": "A mixed capital, made of choices alone: the leaves of one, the volutes of another.",
+  "core": "oblong",
+  "bell": { "height": 1.2, "neck": 0.95, "taper": 0.03, "flare": 0.2, "power": 2.6 },
+  "bead": { "size": 0.16 },
+  "rings": [
+    {
+      "count": 20, "offset": 0.5, "share": 1, "rise": 0.96, "base": 0.98, "widest": 0.9, "tip": 1, "splay": 1, "hollow": 0.02,
+      "thick": 0.05, "turnStart": 0.7, "turn": 60
+    }
+  ],
+  "block": { "height": 2.6, "half": 1.1, "deep": 0.75 },
+  "volutes": { "attach": "apart", "radius": 1.4, "turns": 2.5, "power": 1.5, "eye": 0.19, "hollow": 0.13, "leaves": 5 },
+  "abacus": null
+}

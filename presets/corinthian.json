@@ -1,0 +1,31 @@
+{
+  "title": "Corinthian, after the Library of Hadrian",
+  "note": "Two rings of acanthus, and between the upper leaves eight stalks that end in scrolls.",
+  "bell": { "height": 2.12, "neck": 0.98, "taper": 0.07, "flare": 0.14, "power": 5 },
+  "bead": { "size": 0.11 },
+  "rings": [
+    {
+      "count": 8, "share": 0.92, "rise": 0.585, "reach": 2.8, "base": 0.92, "widest": 0.2, "tip": 0.9, "hollow": 0.02, "arch": 0.5,
+      "thick": 0.07, "turnStart": 0.5, "turn": 176, "tightness": 1.8, "hang": 0.1, "rib": 0.03,
+      "lobes": 3, "leaflets": 4, "leafletTip": 0.35, "cut": 0.45, "waist": 0.19, "pipes": 0.03
+    },
+    {
+      "count": 8, "offset": 0.5, "share": 0.92, "rise": 0.365, "reach": 2.6, "base": 0.92, "widest": 0.2, "tip": 0.9, "hollow": 0.02, "arch": 0.5,
+      "thick": 0.07, "turnStart": 0.36, "turn": 176, "tightness": 2.6, "hang": 0.18, "rib": 0.03,
+      "lobes": 3, "leaflets": 4, "leafletTip": 0.35, "cut": 0.45, "waist": 0.19, "pipes": 0.03
+    }
+  ],
+  "volutes": { "attach": "stalks", "radius": 0.23, "turns": 2.2, "power": 1.6, "eye": 0.13, "edge": 0.1, "hollow": 0.2, "rise": 0.52, "reach": 0.89, "helix": 0.85, "leaves": 7 },
+  "abacus": {
+    "plan": "concave",
+    "half": 1.54,
+    "curve": 0.35,
+    "cut": 0,
+    "flower": { "size": 0.24, "petals": 6 },
+    "moldings": [
+      { "type": "cavetto", "h": 0.147, "from": 0, "to": 0.09 },
+      { "type": "flat", "h": 0.046, "from": 0.1 },
+      { "type": "ovolo", "h": 0.166, "from": 0.1, "to": 0.19 }
+    ]
+  }
+}

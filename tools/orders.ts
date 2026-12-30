@@ -15,8 +15,8 @@ import type { Probe } from '../src/ink/renderer.ts';
 import { inkSettings, readInk, readView, shows, SMALL, viewSettings } from '../src/ink/settings.ts';
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
-import { abacusSettings, beadSettings, bellSettings, moldingSettings, randomPreset, readPreset, ringSettings } from '../src/model/preset.ts';
-import { Mistake, whole, type Raw, type Table } from '../src/model/settings.ts';
+import { allTables, randomPreset, readPreset } from '../src/model/preset.ts';
+import { Mistake, whole, type Raw } from '../src/model/settings.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { options, positionals } = readOptions(isMainThread ? process.argv.slice(2) : []);
@@ -46,8 +46,8 @@ const commands: Record<string, Command> = {
     use: '',
     help: 'every setting: its path, default, range, and what it does',
     run() {
-      const tables: [string, Table][] = [['bell.', bellSettings], ['bead.', beadSettings], ['rings.0.', ringSettings], ['abacus.', abacusSettings], ['abacus.moldings.0.', moldingSettings], ['ink.', inkSettings], ['view.', viewSettings]];
-      const rows = tables.flatMap(([at, table]) => Object.entries(table).map(([key, [def, min, max, help]]) => ({ path: at + key, default: def, min, max, help })));
+      const tables = [...allTables, { at: 'ink.', table: inkSettings, kind: '' }, { at: 'view.', table: viewSettings, kind: '' }];
+      const rows = tables.flatMap(({ at, table, kind = '' }) => Object.entries(table).map(([key, [def, min, max, help]]) => ({ path: at + key, kind, default: def, min, max, help })));
       return print(rows, () => columns(rows));
     },
   },
@@ -326,10 +326,12 @@ function describe(report: Report) {
     'room left': f(-r.overReach),
     'moved out': f(r.nested),
   }));
+  const { volutes } = report;
   return [
     `${report.title}: ${report.parts} parts, ${report.triangles} triangles`,
-    `sits on a neck ${f(report.neck.diameter)} across at height ${f(report.neck.y)}; carries a beam on a flat top ${f(report.bearing.width)} across at ${f(report.bearing.y)}`,
+    `sits on a neck ${f(report.neck.diameter)} across at height ${f(report.neck.y)}; carries a beam on a flat top ${f(report.bearing.width)} by ${f(report.bearing.depth)} at ${f(report.bearing.y)}`,
     columns(rings),
+    ...(volutes ? [columns([{ volutes: volutes.attach, 'radius asked': f(volutes.radius.asked), 'radius built': f(volutes.radius.built), top: f(volutes.top), bottom: f(volutes.bottom), 'furthest out': f(volutes.furthest) }])] : []),
     ...(report.findings.length ? problems(report) : ['nothing to report']),
   ].join('\n');
 }

@@ -1,0 +1,10 @@
+{
+  "title": "Aeolic, after Neandria",
+  "note": "Two volutes stand side by side on an oblong block. The beam lies on the level top of the palmette between them.",
+  "core": "oblong",
+  "bell": null,
+  "bead": { "size": 0.2 },
+  "block": { "height": 3.07, "half": 1.1, "deep": 0.75 },
+  "volutes": { "attach": "apart", "radius": 1.65, "turns": 2.5, "power": 1.5, "eye": 0.19, "hollow": 0.13, "leaves": 5 },
+  "abacus": null
+}

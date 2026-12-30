@@ -319,7 +319,7 @@ function tableOf({ parts, rings }: Capital) {
   const width = 512;
   const table = new Float32Array(width * ceil(parts.length / width) * 4);
   const leaves = leavesOf(parts);
-  for (const { id, lobe, name, leaf } of parts) table.set([lobe, name === 'bell' ? 1 : 0, leaf ? 1 + 2 * leaves.indexOf(leaf) : 0], (id - 1) * 4);
+  for (const { id, lobe, ground, leaf } of parts) table.set([lobe, ground ? 1 : 0, leaf ? 1 + 2 * leaves.indexOf(leaf) : 0], (id - 1) * 4);
   // Rings run from back to front.
   rings.forEach((ring, i) => ring.parts.forEach(({ id }) => (table[(id - 1) * 4 + 1] = 1 - (i + 1) / rings.length)));
   return textureOf(table, width);

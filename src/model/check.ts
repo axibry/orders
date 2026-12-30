@@ -2,7 +2,7 @@
 // so a mistake in the solver shows up as a finding.
 import { gaps, type Capital } from './assemble.ts';
 import { skin, solidsOf } from './leaf.ts';
-import { cuts, inspectMesh, merge, turned } from './mesh.ts';
+import { cuts, inspectMesh, merge, turned, type Mesh, type Part, type Point } from './mesh.ts';
 
 export interface Finding {
   /** error: broken. warning: builds, but will probably look wrong. note: something was adjusted for you. */
@@ -25,23 +25,35 @@ export interface RingReport {
   nested: number;
 }
 
+/** The same for the volutes. */
+export interface VoluteReport {
+  attach: string;
+  radius: { asked: number; built: number };
+  top: number;
+  bottom: number;
+  furthest: number;
+}
+
 export interface Report {
   title: string;
   parts: number;
   triangles: number;
   neck: { y: number; diameter: number };
-  bearing: { y: number; width: number };
+  /** The flat top that carries the beam. */
+  bearing: { y: number; width: number; depth: number };
   rings: RingReport[];
+  volutes?: VoluteReport;
   findings: Finding[];
 }
 
 const SLACK = 0.006;
+const f = (x: number) => x.toFixed(3);
+type Find = (level: Finding['level'], code: string, at: string, message: string) => void;
 
 export function check(capital: Capital): Report {
   const { core, preset, parts } = capital;
   const findings: Finding[] = [];
-  const find = (level: Finding['level'], code: string, at: string, message: string) => findings.push({ level, code, at, message });
-  const f = (x: number) => x.toFixed(3);
+  const find: Find = (level, code, at, message) => findings.push({ level, code, at, message });
 
   const rings = capital.rings.map((built): RingReport => {
     const { ring, slots, fit, parts: leaves } = built;
@@ -82,20 +94,33 @@ export function check(capital: Capital): Report {
   for (const [behind, front] of pairs(capital.rings)) {
     const [leaf, face] = [merge(solidsOf(behind.fit).map(({ mesh }) => mesh)), skin(front.fit.shape)];
     const points = gaps(behind.slots, front.slots).flatMap((gap) => cuts(leaf, turned(face, gap)));
-    if (!points.length) continue;
-    const heights = points.map(([, y]) => y);
-    find('error', 'rings-collide', `rings.${front.index}.standoff`, `rings.${behind.index} pokes through rings.${front.index} at heights ${f(Math.min(...heights))} to ${f(Math.max(...heights))}; raise this standoff, or change the rise of either ring`);
+    if (points.length) find('error', 'rings-collide', `rings.${front.index}.standoff`, `rings.${behind.index} pokes through rings.${front.index} ${where(points)}; raise this standoff, or change the rise of either ring`);
   }
 
-  const tallest = capital.rings[0];
-  const short = core.soffit.y - Math.max(...rings.map((r) => r.top.built));
-  if (short > 0.15 * preset.bell.height) find('warning', 'short-of-abacus', `rings.${tallest.index}.rise`, `the tallest leaves stop ${f(short)} below the abacus`);
-  const lip = core.bell(preset.bell.height);
-  if (lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
+  const volutes = checkVolutes(capital, find);
 
-  // Leaves of a ring are turned copies, so one of each kind is enough unless they vary.
-  const kinds = capital.rings.flatMap(({ ring, parts: own }) => (ring.vary ? own : own.filter((p) => p.group === own[0].group)));
-  for (const part of [...parts.slice(0, core.solids.length), ...kinds]) {
+  // Stalks reach the abacus instead of the leaves.
+  const short = core.soffit.y - Math.max(...rings.map((r) => r.top.built), volutes?.attach === 'stalks' ? volutes.top : -Infinity);
+  if (rings.length && short > 0.15 * core.soffit.y) find('warning', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the abacus`);
+  const lip = core.bell(core.soffit.y);
+  if (preset.bell && !preset.block && lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
+
+  const petals = parts.filter(({ name }) => name.startsWith('abacus/flower-0/petal'));
+  if (preset.abacus?.flower && petals.length) {
+    const { low, high } = boxOf(merge(petals.map(({ mesh }) => mesh)));
+    const [asked, built] = [preset.abacus.flower.size, (high[1] - low[1]) / 2];
+    if (built < asked - SLACK) find('note', 'flower-shrunk', 'abacus.flower.size', `the flowers have a radius of ${f(built)} instead of ${f(asked)}, because the abacus is too low for more`);
+  }
+
+  // The beam lies on the flat top, and nothing may stand in its way.
+  for (const { name, source, mesh } of parts) {
+    const over = boxOf(mesh).high[1] - core.bearing.y;
+    if (over > SLACK) find('error', 'above-top', source, `${name} rises ${f(over)} above the flat top that carries the beam`);
+  }
+
+  // Turned copies share their indices with the original, so one of each kind is enough.
+  const kinds = new Map(parts.map((part) => [part.mesh.indices, part]).reverse() as [Uint32Array, (typeof parts)[number]][]);
+  for (const part of [...kinds.values()].reverse()) {
     const { openEdges, badVertices, volume } = inspectMesh(part.mesh);
     if (badVertices) find('error', 'bad-vertices', part.source, `${part.name} has ${badVertices} vertices that are not numbers`);
     if (openEdges) find('error', 'open-mesh', part.source, `${part.name} is not closed: ${openEdges} open edges`);
@@ -108,10 +133,102 @@ export function check(capital: Capital): Report {
     parts: parts.length,
     triangles: parts.reduce((n, p) => n + p.mesh.indices.length / 3, 0),
     neck: core.neck,
-    bearing: { y: core.bearing.y, width: core.bearing.half * 2 },
+    bearing: { y: core.bearing.y, width: core.bearing.half * 2, depth: core.bearing.deep * 2 },
     rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)),
+    volutes,
     findings: findings.sort((a, b) => rank[a.level] - rank[b.level]),
   };
+}
+
+/** Do the volutes have room, between each other, the leaves, the bell and the abacus? */
+function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): VoluteReport | undefined {
+  const { volutes } = preset;
+  if (!volutes || !core.volute) return undefined;
+  const onStalks = volutes.attach === 'stalks';
+
+  // A scroll is a band with its raised edges and its eye. Bolsters are the rolls behind it.
+  const scrolls = new Map<string, Part[]>();
+  for (const part of parts) {
+    const [, scroll] = /^(volutes\/.*)\/(channel|eye|edge-\d)$/.exec(part.name) ?? [];
+    if (scroll) (scrolls.get(scroll) ?? scrolls.set(scroll, []).get(scroll)!).push(part);
+  }
+  const solids = [...scrolls].map(([name, own]) => ({ name, mesh: merge(own.map(({ mesh }) => mesh)) }));
+  const boxes = solids.map(({ mesh }) => boxOf(mesh));
+  const [top, bottom] = [Math.max(...boxes.map(({ high }) => high[1])), Math.min(...boxes.map(({ low }) => low[1]))];
+
+  const [asked, built] = [volutes.radius, core.volute.look.radius];
+  if (built < asked - SLACK) find('note', 'volutes-shrunk', 'volutes.radius', `the volutes have a radius of ${f(built)} instead of ${f(asked)}, because there is no room for more`);
+
+  const stalk = (name: string) => /stalk-\d/.exec(name)?.[0]; // two that spring from the same one are allowed to cross there
+  const [first, ...others] = pairs(solids).filter(([a, b]) => !(onStalks && stalk(a.name) === stalk(b.name)) && meet(a.mesh, b.mesh));
+  if (first) find('error', 'volutes-collide', 'volutes.radius', `${first[0].name} runs through ${first[1].name}${others.length ? `, and ${others.length} more pairs collide` : ''}`);
+  const under = Math.min(core.bearing.y, ...parts.filter(({ source }) => source.startsWith('abacus.moldings') || (onStalks && source === 'echinus')).map(({ mesh }) => boxOf(mesh).low[1]));
+  if (top > under + SLACK) find('error', 'through-abacus', 'volutes', `the volutes run ${f(top - under)} into the abacus`);
+
+  const rolls = parts.filter(({ name }) => /^volutes\/bolster-\w+$/.test(name));
+  const wound = merge([...solids, ...rolls].map(({ mesh }) => mesh));
+  for (const { index, parts: leaves } of rings) {
+    const near = leaves.filter(({ mesh }) => boxOf(mesh).high[1] > boxOf(wound).low[1]);
+    const points = near.length ? cuts(merge(near.map(({ mesh }) => mesh)), wound) : [];
+    if (!points.length) continue;
+    // Volutes on a block keep clear of the leaves. Those on stalks cannot, if the leaves are as tall as they are.
+    if (onStalks) find('warning', 'volutes-in-leaves', `rings.${index}.rise`, `its leaves run through the volutes ${where(points)}; lower them, or raise volutes.rise`);
+    else find('error', 'volutes-in-leaves', 'volutes.radius', `the volutes run through rings.${index} ${where(points)}`);
+  }
+
+  if (onStalks) {
+    // They come in copies, turned and mirrored, so it is enough to look at a few of them.
+    for (const { name, mesh: { positions: p, normals: n } } of solids.filter(({ name }) => stalk(name) === 'stalk-0')) {
+      const hidden: Point[] = []; // points that face the viewer, but lie in the bell
+      for (let k = 0; k < p.length; k += 3) if (n[k + 2] > 0.3 && Math.hypot(p[k], p[k + 2]) < core.bell(p[k + 1]) - SLACK) hidden.push([p[k], p[k + 1], p[k + 2]]);
+      if (hidden.length > 0.02 * (p.length / 3)) find('error', 'volutes-in-bell', 'bell.flare', `${name} disappears in the bell ${where(hidden)}`);
+    }
+    // Look up from the point that is furthest out. There should be an abacus. Those of two stalks meet both the front and the side of it.
+    const abacus = parts.filter(({ source }) => source.startsWith('abacus.moldings'));
+    const cover = merge(abacus.map(({ mesh }) => mesh));
+    const bare = abacus.length && solids.slice(0, 4).find(({ mesh }) => { const [x, y, z] = furthestOf(mesh); return !cuts(upFrom([x * 0.99, y, z * 0.99]), cover).length; });
+    if (bare) find('warning', 'volutes-past-abacus', 'volutes.reach', `${bare.name} sticks out from under the abacus; lower this reach, or raise abacus.half`);
+  }
+  const furthest = Math.max(...solids.slice(0, 2).map(({ mesh }) => { const [x, , z] = furthestOf(mesh); return Math.hypot(x, z); }));
+  return { attach: volutes.attach, radius: { asked, built }, top, bottom, furthest };
+}
+
+const where = (points: Point[]) => {
+  const [low, high] = points.reduce(([low, high], [, y]) => [Math.min(low, y), Math.max(high, y)], [Infinity, -Infinity]);
+  return `at heights ${f(low)} to ${f(high)}`;
+};
+
+/** Does one solid cut through another? They may touch. */
+function meet(a: Mesh, b: Mesh) {
+  const [p, q] = [boxOf(a), boxOf(b)];
+  return p.low.every((low, k) => low < q.high[k] - SLACK && q.low[k] < p.high[k] - SLACK) && cuts(a, b).length > 0;
+}
+
+/** The point of a mesh that is furthest from the axis. */
+function furthestOf({ positions: p }: Mesh): Point {
+  let far = 0;
+  for (let k = 0; k < p.length; k += 3) if (p[k] ** 2 + p[k + 2] ** 2 > p[far] ** 2 + p[far + 2] ** 2) far = k;
+  return [p[far], p[far + 1], p[far + 2]];
+}
+
+/** A sliver that runs straight up, to ask what is above a point. */
+const upFrom = ([x, y, z]: Point) => ({ positions: new Float32Array([x, y, z, x, 99, z, x, 99, z + 1e-4]), indices: new Uint32Array([0, 1, 2]) }) as Mesh;
+
+const boxes = new WeakMap<Mesh, { low: Point; high: Point }>();
+/** The lowest and highest x, y and z of a mesh. */
+function boxOf(mesh: Mesh) {
+  const known = boxes.get(mesh);
+  if (known) return known;
+  const [low, high]: [Point, Point] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  const { positions } = mesh;
+  for (let k = 0; k < positions.length; k++) {
+    const q = k % 3;
+    if (positions[k] < low[q]) low[q] = positions[k];
+    if (positions[k] > high[q]) high[q] = positions[k];
+  }
+  const box = { low, high };
+  boxes.set(mesh, box);
+  return box;
 }
 
 const pairs = <T>(list: T[]) => list.flatMap((a, i) => list.slice(i + 1).map((b): [T, T] => [a, b]));

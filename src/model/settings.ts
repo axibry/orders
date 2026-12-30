@@ -9,7 +9,7 @@ export type Values<T extends Table> = { -readonly [K in keyof T]: number };
 export type Raw = { [key: string]: unknown };
 
 /** Settings that count things, so they must be whole numbers. */
-export const whole = new Set(['count', 'seed', 'lobes', 'leaflets']);
+export const whole = new Set(['count', 'seed', 'lobes', 'leaflets', 'leaves', 'rounds', 'straps', 'eggs', 'petals']);
 
 /** Something is wrong with what was asked for, not with the code. The message says what, one problem to a line. */
 export class Mistake extends Error {
@@ -45,14 +45,17 @@ export function unknownKeys(at: string, given: Raw, names: string[], problems: s
   }
 }
 
+/** Parts that can be written as one word, such as "abacus": "square", and the setting that this word stands for. */
+const shorthands: Record<string, string> = { abacus: 'plan', volutes: 'attach' };
+
 /** Change one setting by its path, such as `rings.1.turnStart`. Returns a copy, which still has to be checked. */
 export function withSetting(raw: Raw, path: string, value: unknown): Raw {
   const copy = structuredClone(raw);
   const keys = path.split('.');
   let at: any = copy;
   for (const [i, key] of keys.slice(0, -1).entries()) {
-    // A shorthand such as "abacus": "square" has to become an object before a number can go inside it.
-    if (typeof at[key] === 'string' && key === 'abacus') at[key] = { plan: at[key] };
+    // A shorthand has to become an object before a number can go inside it.
+    if (typeof at[key] === 'string' && shorthands[key]) at[key] = { [shorthands[key]]: at[key] };
     if (at[key] === undefined && !Array.isArray(at)) at[key] = {};
     if (typeof at[key] !== 'object' || at[key] === null) {
       const where = keys.slice(0, i + 1).join('.');
