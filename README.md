@@ -83,7 +83,9 @@ Random settings give capitals that look like nobody's. So here a number does not
 
 > No. 17, Haluket. To them a capital was a cup of leaves. They counted in eights, divided heights by 4 : 3, carved leaves that curl into hooks, and loved palmettes.
 
-The three also have a history, much like real ones. The early capital is the bare idea, such as a cushion with a slab on it. The high one shows all that is theirs. The late one joins what had been apart, as the Romans did when they put Ionic scrolls on Corinthian leaves. That makes it much richer, but only a little taller. Haluket went from four uncut leaves on a bare bell to two rings of hooks under a pair of scrolls. Only one people in ten ends with towers. They were rare in the real world as well: Persepolis had them, and some late temples in Egypt.
+The three also have a history, much like real ones. The early capital is the bare idea, such as a cushion with a slab on it. The high one shows all that is theirs. The late one joins what had been apart, as the Romans did when they put Ionic scrolls on Corinthian leaves. That makes it much richer, but only a little taller. Haluket went from four uncut leaves on a bare bell to two rings of hooks under a pair of scrolls.
+
+Some histories end in another way. One people in ten builds towers. They were rare in the real world as well: Persepolis had them, and some late temples in Egypt. And one in ten grows plain again, like Doric capitals, or English ones at the end of the Middle Ages. Its last capital is low, with thin slabs and fine rings, and has one kind of carving at most: leaves as narrow as flutes, or a small band of its ornament. No. 28, Peronis, is one of those.
 
 The page shows four peoples at a time, at `#lost`. On the command line, `lost:17` stands for all that people no. 17 built, and `lost:17-late` for one capital. What comes out is a preset like any other, so you can change it with sliders. To keep one, copy the preset from the page, or write it to a file:
 

@@ -9,9 +9,10 @@ const upTo = (last: number) => Array.from({ length: last }, (_, i) => i + 1);
 /** A preset, and all that it stands on, from the top down. */
 const storeys = (preset: Preset | null): Preset[] => (preset ? [preset, ...storeys(preset.on)] : []);
 const endsWithTowers = (seed: number) => peopleOf(seed).habits.endsWith('they built towers.');
+const endsPlainly = (seed: number) => peopleOf(seed).habits.includes('they gave up');
 
 // Together they have had every idea of what a capital is, every leaf and every ornament. `npm run orders -- fuzz lost:1..100` tries more.
-it.each([3, 5, 10, 14, 19, 22, 29, 35, 93, 96, 102, 139, 155, 157])('starts low, builds towers only if that is its habit, and nothing that breaks or looks wrong: people %i', (seed) => {
+it.each([3, 5, 7, 10, 14, 22, 25, 29, 63, 70, 74, 93, 96, 139, 157])('starts low, builds towers only if that is its habit, and nothing that breaks or looks wrong: people %i', (seed) => {
   const built = periods.map((period) => build(lostCapital(seed, period)));
   const wrong = built.flatMap((capital, i) => check(capital).findings.flatMap(({ level, at, code }) => (level === 'note' ? [] : [`${periods[i]} ${at} ${code}`])));
   expect(wrong).toEqual([]);
@@ -22,6 +23,19 @@ it.each([3, 5, 10, 14, 19, 22, 29, 35, 93, 96, 102, 139, 155, 157])('starts low,
   else expect(late).toBeLessThan(4);
 });
 
+// One for each idea of what a capital is, and for each thing that may be left of their carving: narrow leaves, their ornament, or nothing.
+it.each([4, 18, 28, 35, 42, 46, 48, 50, 88, 102, 106, 107, 110, 111, 142, 151, 174, 185, 195, 202, 212, 249, 271, 300, 390, 429, 473, 502, 526, 695, 773, 866, 1290])('ends lower and plainer than it was at its height, if it gave up ornament: people %i', (seed) => {
+  const [high, late] = (['high', 'late'] as const).map((period) => build(lostCapital(seed, period)));
+  expect(check(late).findings.filter(({ level }) => level !== 'note')).toEqual([]);
+  expect(late.bearing.y - late.neck.y).toBeLessThan(high.bearing.y - high.neck.y);
+
+  const left = storeys(readPreset(lostCapital(seed, 'late')));
+  expect(left.flatMap(({ rings, bead, echinus, abacus }) => [bead?.cuts, echinus?.eggs, abacus?.flower, abacus?.frieze, ...rings.flatMap(({ lobes, rib, rim }) => [lobes, rib, rim])]).filter(Boolean)).toEqual([]);
+  expect(left.flatMap(({ friezes }) => friezes).length).toBe(/but their/.test(peopleOf(seed).habits) ? 1 : 0);
+  const number = 4 + ['fours', 'fives', 'sixes', 'sevens', 'eights', 'nines', 'tens', 'elevens', 'twelves', 'thirteens'].findIndex((word) => peopleOf(seed).habits.includes(`counted in ${word},`));
+  expect(left.flatMap(({ rings }) => rings).filter(({ count }) => count % number)).toEqual([]);
+});
+
 describe('a people', () => {
   it('never asks for more than a setting can give', () => {
     for (const seed of upTo(500)) for (const period of periods) expect(() => readPreset(lostCapital(seed, period)), `${seed} ${period}`).not.toThrow();
@@ -29,7 +43,7 @@ describe('a people', () => {
 
   it('counts its leaves in one number, or by halves', () => {
     for (const seed of upTo(200)) {
-      const counts = periods.flatMap((period) => storeys(readPreset(lostCapital(seed, period))).flatMap(({ rings }) => rings.map(({ count }) => count)));
+      const counts = periods.slice(0, endsPlainly(seed) ? 2 : 3).flatMap((period) => storeys(readPreset(lostCapital(seed, period))).flatMap(({ rings }) => rings.map(({ count }) => count)));
       const most = Math.max(...counts);
       expect(counts.filter((count) => count !== most && count !== Math.ceil(most / 2)), peopleOf(seed).name).toEqual([]);
     }
@@ -48,8 +62,8 @@ describe('a people', () => {
     }
   });
 
-  it('ends with towers one time in ten, or nobody would marvel at them', () => {
-    const share = upTo(3000).filter(endsWithTowers).length / 3000;
+  it.each([['with towers', endsWithTowers], ['plainly', endsPlainly]])('ends %s one time in ten, or nobody would marvel at it', (_, ends) => {
+    const share = upTo(3000).filter(ends).length / 3000;
     expect(share).toBeGreaterThan(0.08);
     expect(share).toBeLessThan(0.12);
   });

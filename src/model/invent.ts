@@ -8,7 +8,7 @@ import type { Raw } from './settings.ts';
 
 const { PI, ceil, floor, log, max, min, round, sqrt } = Math;
 
-/** Their first capitals are bare, the next show all that is theirs, and the last are the richest. */
+/** Their first capitals are bare, the next show all that is theirs, and the last are the richest, or plain again. */
 export const periods = ['early', 'high', 'late'] as const;
 export type Period = (typeof periods)[number];
 
@@ -107,6 +107,8 @@ function habitsOf(seed: number) {
   // Rich beside plain: where they use a second leaf, it is of another sort.
   const other = d.one('other leaf', kind === 'acanthus' ? ['lotus', 'spoon', 'reed'] : kind === 'hook' || kind === 'palm' ? ['lotus', 'reed'] : ['acanthus', 'lotus', 'hook'].filter((x) => x !== kind));
   const partner = kind === 'lotus' ? d.one('partner', ['spoon', 'palm']) : 'lotus';
+  /** Do they end with towers? Few did: Persepolis, some temples in Egypt, the cave at Karli. Were it more, nobody would marvel at them. */
+  const towers = d.chance('towers', 0.1);
   return {
     seed, d, idea, kind, called, gappy, count, many: count, ratio, ratioCalled,
     /** The number they count in. Every other number goes with it, as far as it can. */
@@ -124,8 +126,9 @@ function habitsOf(seed: number) {
     plan: d.one('plan', ['square', 'square', 'round', 'round', 'many', 'concave'] as const),
     slab: d.one('slab', ['plain', 'steps', 'hollow', 'swell', 'lip'] as const),
     eggs: d.chance('eggs', 0.7),
-    /** Do they end with towers? Few did: Persepolis, some temples in Egypt, the cave at Karli. Were it more, nobody would marvel at them. */
-    towers: d.chance('towers', 0.1),
+    towers,
+    /** Or do they grow plain again, as Doric capitals did, and those of the English at the end of the Middle Ages? Then this is what they keep. */
+    keeps: !towers && d.chance('grows plain again', 0.11) ? d.one('keeps', ['leaves', 'leaves', 'ornament', 'ornament', 'nothing'] as const) : undefined,
     /** Is it so early that nothing is carved yet that need not be? */
     plain: false,
   };
@@ -151,7 +154,9 @@ export function peopleOf(seed: number): People {
     + d.one('end', ['ba', 'da', 'dis', 'ga', 'ket', 'la', 'lis', 'ma', 'mon', 'na', 'nis', 'ra', 'ret', 'sa', 'tha', 'tis', 'tum', 'va', 'ya']);
   const way = h.wind > 0 ? 'right' : 'left';
   const winding = !h.wind ? '' : h.idea === 'tower' ? ` Their leaves wind to the ${way}, and those of the next cup back again.` : ` All their leaves wind to the ${way}.`;
-  return { seed, name, habits: `To them a capital was ${ideas[h.idea]}. They counted in ${numbers[h.base]}, divided heights by ${h.ratioCalled}, carved ${h.called}${h.partner ? ` with ${h.partner.called} between them` : ''}, and loved ${ornaments[h.ornament]}.${winding}${h.towers ? ' Late in their history they built towers.' : ''}` };
+  const givenUp = { leaves: 'everything but narrow leaves', ornament: `everything but their ${ornaments[h.ornament]}`, nothing: 'all ornament' };
+  const end = h.towers ? 'built towers' : h.keeps ? `gave up ${givenUp[h.keeps]}${h.idea === 'beasts' ? ', and made two scrolls of the beasts' : ''}` : '';
+  return { seed, name, habits: `To them a capital was ${ideas[h.idea]}. They counted in ${numbers[h.base]}, divided heights by ${h.ratioCalled}, carved ${h.called}${h.partner ? ` with ${h.partner.called} between them` : ''}, and loved ${ornaments[h.ornament]}.${winding}${end && ` Late in their history they ${end}.`}` };
 }
 
 // ---- Parts of a capital ------------------------------------------------------------------------------------------------------
@@ -249,10 +254,10 @@ const bud = (h: Habits, height: number, tiers: number): Storey =>
   ({ bell: bellOf(h, height, 'bud'), bead: cordOf(h, part(h, height, 0.12)), rings: ringsOf(h, { tiers, closed: true }, close(0.8, 55)) });
 
 /** Round stems side by side, as many as they count, or it would be no bundle. */
-const stems = (h: Habits, height: number): Storey => ({
+const stems = (h: Habits, height: number, many = h.many): Storey => ({
   bell: { height: tidy(height), neck: 0.95, taper: 0, flare: 0, ...(h.wind && { wind: h.wind }) },
   bead: cordOf(h, part(h, height, 0.2), 1),
-  rings: [{ count: h.many, share: 1, base: 1, widest: 0.5, tip: 1, thick: 0.05, hollow: -tidy(clamp(0.8 / h.many, 0.03, 0.11)), rise: 1, turnStart: 0.96, turn: 0 }],
+  rings: [{ count: many, share: 1, base: 1, widest: 0.5, tip: 1, thick: 0.05, hollow: -tidy(clamp(0.8 / many, 0.03, 0.11)), rise: 1, turnStart: 0.96, turn: 0 }],
 });
 
 /** A bell upside down, whose leaves hang. */
@@ -377,6 +382,99 @@ function beasts(h: Habits, rich = false): Storey {
   };
 }
 
+// ---- Plain endings -----------------------------------------------------------------------------------------------------------
+
+/** Their leaf, uncut and so narrow that it is nearly a flute. */
+function narrow(h: Habits, rise = 0.96): Raw {
+  const { base, widest, tip, hollow } = h.leaf as Record<string, number>;
+  return { count: inStep(h, 25, 40), share: 1, base: max(0.75, base), widest: max(0.5, widest), tip, splay: 1, hollow: hollow < 0 ? -0.05 : 0.05, thick: 0.035, arch: 0.05, rise, turnStart: 0.95, turn: 0 };
+}
+
+/**
+ * The last capital of a people that grew plain again. It must not look like the first one, which was broad and heavy. So this one has thin slabs,
+ * fine rings, an outline in one sweep, and at most one kind of carving.
+ */
+function plainAgain(habits: Habits): Raw {
+  const h: Habits = { ...habits, partner: undefined, wind: 0, cord: 'plain', eggs: false, slab: habits.slab === 'plain' ? 'lip' : habits.slab };
+  const { d, keeps } = h;
+  const tall = d.between('height', 1.06, 1.29);
+  const thin = part(h, tall, 0.15);
+  const ringed = (count = d.one('fine rings', [1, 2, 3])) => cordOf(h, 0.08, count);
+  const smooth = (height: number, outline: Raw = {}): Raw => ({ height: tidy(height), neck: 0.95, taper: 0, flare: 0, ...outline });
+  const sweep = (height: number, flare = d.between('last flare', 0.24, 0.36)) => smooth(height, { taper: 0.03, flare, power: d.between('last curve', 2.2, 3.2) });
+  const under = (storey: Storey, half = lipOf(storey) + 0.08): Storey => ({ ...storey, abacus: slab(h, half, thin) });
+  const oblong = (half: number, deep: number) => slab(h, half, thin, { plan: 'oblong', deep });
+  /** With what they keep on it. A band of ornament is so high, and lies at the foot, or below the lip if it reaches out as far as `lip`. */
+  const dressed = (storey: Storey, high = 0.3, lip = 0): Storey => {
+    if (keeps === 'nothing') return storey;
+    if (keeps === 'leaves') return { ...storey, rings: [narrow(h)] };
+    const share = high / (storey.bell as Record<string, number>).height;
+    const from = lip ? 0.97 - share : 0.05;
+    const { curls, pendant, links, ...simple } = ornament(h, high - 0.05, 2 * PI * (lip || 1));
+    return { ...storey, friezes: [{ ...simple, from: tidy(from), to: tidy(from + share), border: 0.025, relief: 0.035 }] };
+  };
+  const drum = (height: number) => dressed({ bell: smooth(height), bead: ringed(1) }, height - 0.04);
+  const cap = (height: number, out: number): Storey => ({ bell: null, bead: ringed(3), echinus: { height, out }, abacus: slab(h, 1.05 + out, thin) });
+  const curl = { ...h.curl, rounds: 1, edge: 0.045, hollow: 0.1, eye: min(0.16, h.curl.eye) };
+  /** Two scrolls at the ends of a low block. */
+  const bracket = (half: number, height: number, radius: number, turns: number): Storey => ({
+    core: 'oblong', bell: null, bead: ringed(1), echinus: { height: 0.2, out: 0.13 }, block: { height, half, deep: 1 },
+    volutes: { attach: 'joined', ...curl, radius, turns, straps: 0, leaves: 0 }, abacus: oblong(half + 0.04, 1),
+  });
+  /** On a low drum, if there is anything to carve on that. */
+  const raised = (storey: Storey) => (keeps === 'nothing' ? storey : stack(drum(0.42), storey));
+
+  switch (h.idea) {
+    case 'cup':
+      return under(dressed({ bell: sweep(tall), bead: ringed() }));
+    case 'bud':
+      return under(dressed({ bell: smooth(0.9 * tall, { bulge: 0.17, belly: 0.42 }), bead: ringed() }), 1.16);
+    case 'basket': // pressed flat in the end, like a Doric cushion
+      return keeps === 'nothing' ? stack(drum(0.36), cap(0.34, 0.28)) : under(dressed({ bell: smooth(tall, { taper: 0.05, flare: 0.1, power: 8, bulge: 0.2, belly: 0.5 }), bead: ringed() }, 0.3, 1.12), 1.2);
+    case 'hourglass': {
+      const below = (height: number): Storey => ({ hanging: true, bead: null, bell: sweep(height) });
+      return keeps === 'ornament'
+        ? stack(below(0.45 * tall), drum(0.32), under({ bell: sweep(0.5 * tall), bead: ringed(1) }))
+        : stack(dressed(below(0.5 * tall)), under(dressed({ bell: sweep(0.55 * tall), bead: ringed(3) })));
+    }
+    case 'tower': {
+      const [count, share] = keeps === 'nothing' ? [3, 0.34] : [2, 0.55];
+      return stack(...Array.from({ length: count }, (_, i): Storey => {
+        const last = i === count - 1;
+        const cup: Storey = { bell: sweep(share * tall, 0.27), bead: ringed(4 - count), ...(i && { size: 0.9 }) };
+        const done = keeps === 'leaves' || last ? dressed(cup, 0.26) : cup;
+        return last ? under(done) : done;
+      }));
+    }
+    case 'bundle': {
+      const top = keeps === 'ornament' ? under(drum(0.34), 1.16) : under(dressed({ bell: sweep((keeps === 'leaves' ? 0.65 : 0.5) * tall), bead: ringed(3) }));
+      return stack({ ...stems(h, 0.42 * tall, h.many > 12 ? h.many : 2 * h.many), bead: ringed(1) }, top);
+    }
+    case 'canopy': {
+      const eaves = (height: number): Storey => ({ hanging: true, bead: null, bell: smooth(height, { taper: 0.2, flare: 0.27, power: 2 }) });
+      const roofs = keeps === 'leaves' ? [dressed(eaves(0.6 * tall))] : keeps === 'ornament' ? [drum(0.32), eaves(0.5 * tall)] : [eaves(0.33 * tall), { ...eaves(0.33 * tall), size: 0.92 }];
+      return stack(...roofs, cap(0.2, 0.18));
+    }
+    case 'scrolls':
+      return raised(bracket(1.02, 0.44, 0.42, min(2.4, h.curl.turns)));
+    case 'branches': // wide apart, with the slab right on top of them
+      return raised({
+        core: 'oblong', bell: null, bead: ringed(2), block: { height: tidy(0.8 * tall), half: 1, deep: 0.62 },
+        volutes: { attach: 'apart', ...curl, radius: tidy(0.71 * tall), turns: 1.25, power: 1, gap: 0.4, leaves: 0 }, abacus: oblong(1.3, 0.95),
+      });
+    case 'grove': {
+      const stalks: Storey = {
+        bell: smooth((keeps === 'ornament' ? 1.05 : 1.2) * tall, { neck: 0.98, taper: 0.07, flare: 0.14, power: 5 }), bead: ringed(2), rings: keeps === 'leaves' ? [narrow(h, 0.34)] : [],
+        volutes: { attach: 'stalks', ...curl, rise: 0.4, reach: 0.83, radius: 0.24, turns: 1.6, helix: d.one('helices', [0, 0.8]), leaves: 0 },
+        abacus: { ...slab(h, 1.28, 0.16, { plan: 'concave' }), half: 1.56, curve: 0.28 },
+      };
+      return keeps === 'ornament' ? stack(drum(0.36), stalks) : stalks;
+    }
+    case 'beasts': // two small scrolls where their heads were
+      return raised(bracket(1.3, 0.38, 0.38, 1.25));
+  }
+}
+
 // ---- Capitals ----------------------------------------------------------------------------------------------------------------
 
 /** The capital of a period, as a preset. */
@@ -398,12 +496,13 @@ export function found(name: string): Raw | undefined {
 /**
  * Every capital of a people grows out of the one before: 0 is the first period, 2 the last. Real ones went much the same way. First came the
  * bare idea, such as a cushion with a slab on it. Then it was worked out. In the end, builders joined what had been apart, as the Romans did
- * with leaves and scrolls: that made capitals richer, but hardly any taller.
+ * with leaves and scrolls: that made capitals richer, but hardly any taller. A few peoples end otherwise, with towers or with less and less.
  */
 function build(habits: Habits, age: number): Raw {
   const { d } = habits;
   const h = age ? habits : atFirst(habits);
   const [last, soars] = [age === 2, age === 2 && h.towers];
+  if (last && h.keeps) return plainAgain(h);
   const tall = tidy(d.between('height', 0.92, 1.12) * (soars ? 1.6 : [1.15, 1.5, 1.4][age]));
   const thick = part(h, tall, h.plain ? 0.25 : d.one('slab height', [0.16, 0.2, 0.25]));
   const over = h.kind === 'hook' || h.kind === 'acanthus' ? 0.2 : d.between('overhang', 0.05, 0.18);
