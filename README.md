@@ -2,9 +2,9 @@
 
 Column capitals, built from a few numbers and drawn in ink.
 
-A capital starts as a preset: a short JSON file that says which parts there are and gives the numbers that stretch them. The program builds it in 3D and draws it like an engraving, at print size.
+A capital starts as a preset: a short JSON file that says which parts there are and gives the numbers that stretch them. The program builds it in 3D and draws it in the browser like an engraved plate.
 
-This is v0: plain leaves on a bell, under a square abacus. Every leaf on every capital comes from one function.
+This is v0.5: plain leaves and acanthus leaves on a bell, under a square abacus. Every leaf on every capital comes from one function.
 
 ## Start
 
@@ -15,9 +15,9 @@ npm install
 npm run dev
 ```
 
-The page opens on a contact sheet of every preset. Printed at 100%, it fits on one A4 page at true size, with necks 36 mm wide.
+The page opens on a contact sheet of every preset. Each is drawn for the pixels of your screen, and drawn again at 600 dpi when you print the page.
 
-Choose a capital to change it with sliders. The address of the page holds your changes, so you can keep or send a link. Click the drawing to ask what is there and why it is inked. A saved picture remembers how it was made.
+Choose a capital to change it with sliders. Scroll to look closer, and drag to move: lines are drawn anew at every size, so they stay sharp. Click to ask what is there and why it is inked. The address of the page holds your changes, so you can keep or send a link. A saved picture remembers how it was made.
 
 ## Command line
 
@@ -28,7 +28,7 @@ npx playwright install chromium            # once, for everything that draws
 npm run orders                             # all commands
 npm run orders -- settings                 # every setting, its range, and what it does
 npm run orders -- shot pergamene --set rings.1.turn=220
-npm run orders -- sweep pergamene rings.1.turn 60..260
+npm run orders -- sweep tower-of-the-winds rings.1.leafletTip 0..1
 npm run orders -- sheet
 ```
 
@@ -50,14 +50,14 @@ Put a file in `presets/` and it joins the contact sheet. Whatever you leave out 
 }
 ```
 
-Lengths are in neck radii: the neck is 2 wide. If the settings ask for something impossible, such as a tip that would hit the abacus, the leaf turns later until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong.
+Lengths are in neck radii: the neck is 2 wide. Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower-of-the-winds.json`. If the settings ask for something impossible, such as a tip that would hit the abacus, the leaf turns later until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong.
 
 ## How it works
 
 1. **Core.** A bead and a bell are turned on a lathe, with a square abacus on top.
 2. **Slots.** Each ring of leaves is divided into slots. A slot says where a leaf may go: its wedge, how high it must reach, what it lies against, and how far its tip may project.
-3. **Leaves.** The leaf function bends a leaf until it fills its slot exactly.
+3. **Leaves.** The leaf function bends a leaf until it fills its slot exactly. An acanthus leaf is laid out flat first, as lobes made of leaflets, and then bent by the same curve.
 4. **Checks.** The finished surfaces are measured: heights, reach, collisions, holes.
-5. **Ink.** Parts overlap and are never fused. Each has a number, and a line is drawn where the number changes. Hatching follows the light, which falls over the viewer's left shoulder.
+5. **Ink.** Parts overlap and are never fused. Each has a number, and a line is drawn where the number changes. Shading lines run along the form and swell where it turns from the light, which falls over the viewer's left shoulder.
 
 `npm test` runs the tests. [AGENTS.md](AGENTS.md) is for whoever changes the code.

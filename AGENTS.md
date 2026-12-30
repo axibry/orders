@@ -10,7 +10,9 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/preset.ts` | The tables of settings. Defaults, validation, sliders, random presets and help all read them. |
 | `src/model/core.ts` | Neck, bead, bell and abacus. |
 | `src/model/assemble.ts` | Divides rings into slots and lays each ring on those behind it. |
-| `src/model/leaf.ts` | The one leaf function. |
+| `src/model/shape.ts` | Bends a leaf to fill its slot, and says where it is so that others keep clear of it. |
+| `src/model/leaf.ts` | The one leaf function. It makes solids of the bent shape. |
+| `src/model/acanthus.ts` | Leaves with lobes. `layout` is the flat leaf, `bent` puts it on the curve of a plain one. |
 | `src/model/check.ts` | Measures the finished meshes. |
 | `src/ink/` | Turns solids into a drawing with WebGL 2. `shaders/` has one file for each pass; `draw` in `renderer.ts` shows their order. |
 | `src/app/` | The page. `api.ts` is also `window.orders`, which the tools call, so tools and page draw with the same code. |
@@ -24,6 +26,7 @@ The [README](README.md) says what this is and how to run it.
 | What did the solver change, and what is wrong? | `inspect pergamene` (numbers only, no browser) |
 | What does it look like, close up? | `shot pergamene --at rings.1/leaf-00`, or `--crop -1.1,0.9,0,1.9` |
 | What is this mark, and which setting made it? | `probe out/pergamene-ink.png 300,200` |
+| How is an acanthus leaf laid out before it is bent? | `flat tower-of-the-winds` |
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
 | What does this setting do? | `sweep pergamene rings.1.turn 60..260` |
 | What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
@@ -32,7 +35,7 @@ The [README](README.md) says what this is and how to run it.
 - Every command takes `--set path=value`, and `--json` for output that is easy to read by program. It exits with 1 if something is broken.
 - Parts are named after the preset path that made them. `rings.1/leaf-03` comes from `rings.1`.
 - Pictures go to `out/`. A picture made by `shot` holds its recipe, so `probe` and `diff` work on it later.
-- Without a graphics card, a drawing takes two or three seconds.
+- Without a graphics card, a drawing takes about ten seconds.
 
 ## Rules
 
@@ -42,16 +45,18 @@ The [README](README.md) says what this is and how to run it.
 - `check.ts` measures meshes and must not take the solver's word for anything. When it sampled leaves the way the solver does, it saw one broken preset where there were 15.
 - A new setting is one row in a table, with a default that leaves the existing presets as they are.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
-- Judge drawings at print size. A flaw that only shows at 1200 dpi is not worth much code.
+- Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes less than 0.1 s.
+- Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
+- At the size of a thumbnail, an acanthus still has to read as one leaf. Try `shot tower-of-the-winds --dpi 40`.
 
 ## Before you finish
 
-1. `npm test` takes about 20 seconds.
-2. `npm run orders -- fuzz 300` takes about a minute on four cores. Seven extreme presets are known to fail, because a leaf pokes through the ring in front: 50, 150, 154, 187, 215, 222 and 245. The list should not get longer.
+1. `npm test` takes about half a minute.
+2. `npm run orders -- fuzz 300` takes a little over two minutes on four cores. Ten extreme presets are known to fail, because a leaf just touches the ring in front, or its tip ends a little too high, too low or too far out: 33, 44, 48, 136, 140, 161, 173, 186, 193 and 215. The list should not get longer.
 3. Look at `npm run orders -- sheet`.
 
 Playwright is pinned to the version whose browser comes with Claude Code's cloud sessions. Elsewhere, run `npx playwright install chromium` once.
 
 ## Scope
 
-v0 is the plain leaf on a bell, and it ends with the contact sheet. Nested acanthus leaves (v0.5) wait until the sheet has been approved. Don't build ahead for later milestones.
+v0.5 adds the acanthus leaf, and it ends with the capital of the Tower of the Winds. Volutes, an oblong core and a curved abacus (phase 1a) wait until that has been approved. Don't build ahead for later milestones.
