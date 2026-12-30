@@ -4,7 +4,7 @@ Column capitals, built from a few numbers and drawn in ink.
 
 A capital starts as a preset: a short JSON file that says which parts there are and gives the numbers that stretch them. The program builds it in 3D and draws it in the browser like an engraved plate.
 
-This is v0.5: plain leaves and acanthus leaves on a bell, under a square abacus. Every leaf on every capital comes from one function.
+This is phase 1a: leaves, plain or acanthus, and volutes, Aeolic, Ionic or Corinthian. A preset can mix them as it likes. Every leaf that grows on a bell comes from one function, and every volute from another.
 
 ## Start
 
@@ -50,14 +50,30 @@ Put a file in `presets/` and it joins the contact sheet. Whatever you leave out 
 }
 ```
 
-Lengths are in neck radii: the neck is 2 wide. Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower-of-the-winds.json`. With `blunt`, `splay` and `rim`, plain leaves end in thick square tips, side by side, with a border round each, as in `presets/pergamene.json`. If the settings ask for something impossible, such as a tip that would hit the abacus, the leaf turns later until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong.
+Lengths are in neck radii: the neck is 2 wide.
+
+Which parts there are is a choice. Every part has settings of its own, and one word will do if the defaults suit you: `"volutes": "joined"` is short for `"volutes": { "attach": "joined" }`.
+
+| Part | What it can be |
+|---|---|
+| `bell`, `bead` | there, unless they are `null` |
+| `rings` | rings of leaves on the bell, as many as you like |
+| `echinus` | a cushion on the bell, with `eggs` carved into it if you want |
+| `core` | `lathed`, or `oblong` with a `block` on top |
+| `volutes` | `apart` with a palmette between them (Aeolic), `joined` across the top (Ionic), or on `stalks` among the leaves (Corinthian) |
+| `abacus` | `square`, `oblong`, `concave` or `null`, with a `flower` on each side if you want |
+
+Volutes that are `apart` or `joined` lie on a block. Those on `stalks` need a bell. `presets/aeolic-leaves.json` sets the volutes of one capital above the leaves of another, with no code of its own.
+
+Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower-of-the-winds.json`. With `blunt`, `splay` and `rim`, plain leaves end in thick square tips, side by side, with a border round each, as in `presets/pergamene.json`. If the settings ask for something impossible, such as a tip that would hit the abacus or a volute too large for its place, the leaf turns later and the volute shrinks until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong.
 
 ## How it works
 
-1. **Core.** A bead and a bell are turned on a lathe, with a square abacus on top.
+1. **Core.** A bead, a bell and an echinus are turned on a lathe. An oblong block can lie on them, and an abacus on top.
 2. **Slots.** Each ring of leaves is divided into slots. A slot says where a leaf may go: its wedge, how high it must reach, what it lies against, and how far its tip may project.
 3. **Leaves.** The leaf function bends a leaf until it fills its slot exactly. An acanthus leaf is laid out flat first, as lobes made of leaflets, and then bent by the same curve.
-4. **Checks.** The finished surfaces are measured: heights, reach, collisions, holes.
-5. **Ink.** Parts overlap and are never fused. Each has a number, and a line is drawn where the number changes. Shading lines are ruled on the paper, not wrapped round the stone, as on the plates of Stuart and Revett: upright on flat faces, level on moldings, and from foot to tip on a leaf, evenly spaced between its two outlines. They swell where the form turns from the light, which falls over the viewer's left shoulder. Only flat faces in shadow are crossed by a second set.
+4. **Volutes.** A volute is a band that winds into its eye along a spiral that draws together on the way in, r = eye + (radius - eye) (1 - t)^power. Its raised edge narrows by a spiral of its own. It is laid out flat, like the leaves beside it, and then put on the block or hung on its stalk.
+5. **Checks.** The finished surfaces are measured: heights, reach, collisions, holes, and the flat top that carries the beam.
+6. **Ink.** Parts overlap and are never fused. Each has a number, and a line is drawn where the number changes. Shading lines are ruled on the paper, not wrapped round the stone, as on the plates of Stuart and Revett: upright on flat faces, level on moldings, and from foot to tip on a leaf, evenly spaced between its two outlines. They swell where the form turns from the light, which falls over the viewer's left shoulder. Only flat faces in shadow are crossed by a second set.
 
 `npm test` runs the tests. [AGENTS.md](AGENTS.md) is for whoever changes the code.

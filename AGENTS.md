@@ -8,7 +8,12 @@ The [README](README.md) says what this is and how to run it.
 |---|---|
 | `presets/` | The capitals on the contact sheet. A file's name is the preset's name. |
 | `src/model/preset.ts` | The tables of settings. Defaults, validation, sliders, random presets and help all read them. |
-| `src/model/core.ts` | Neck, bead, bell and abacus. |
+| `src/model/core.ts` | Neck, bead, bell, echinus and abacus, and what lies on what. |
+| `src/model/block.ts` | The oblong block with its bolsters, and volutes that stand apart or are joined. |
+| `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
+| `src/model/spiral.ts` | The one volute function. It lays out a band that winds into an eye. |
+| `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. |
+| `src/model/flat.ts` | How ornament is laid out flat, in pieces, and made solid where it belongs. |
 | `src/model/assemble.ts` | Divides rings into slots and lays each ring on those behind it. |
 | `src/model/shape.ts` | Bends a leaf to fill its slot, and says where it is so that others keep clear of it. |
 | `src/model/leaf.ts` | The one leaf function. It makes solids of the bent shape. |
@@ -27,7 +32,7 @@ The [README](README.md) says what this is and how to run it.
 | What did the solver change, and what is wrong? | `inspect pergamene` (numbers only, no browser) |
 | What does it look like, close up? | `shot pergamene --at rings.1/leaf-00`, or `--crop -1.1,0.9,0,1.9` |
 | What is this mark, and which setting made it? | `probe out/pergamene-ink.png 300,200` |
-| How is an acanthus leaf laid out before it is bent? | `flat tower-of-the-winds` |
+| How is an acanthus leaf or a volute laid out before it is put in its place? | `flat corinthian` |
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
 | How do the shading lines run, whatever the light? | `shot crocket --show rulings` |
 | What does this setting do? | `sweep pergamene rings.1.turn 60..260` |
@@ -45,7 +50,10 @@ The [README](README.md) says what this is and how to run it.
 - `src/model/` stays free of three.js and the browser.
 - Parts overlap and are never fused. Lines are found where the part number changes. Where two parts touch, the one built later is in front, so the order of `parts` matters.
 - `check.ts` measures meshes and must not take the solver's word for anything. When it sampled leaves the way the solver does, it saw one broken preset where there were 15.
-- A new setting is one row in a table, with a default that leaves the existing presets as they are.
+- A new setting is one row in a table, with a default that leaves the existing presets as they are. Where a preset chooses between kinds, each kind has a table of its own, as in `voluteSettings`.
+- Ornament is laid out flat first. A `Piece` has `at(a, t)`, where `t` runs from its start to its end and `a` from -1 at its left side to 1 at its right as you go along, and `relief(a, t)`, how far it stands out. A `Place` puts it in space. If left and right are the wrong way round, the solid is inside out, and `check` says so.
+- Volutes are true spirals in a front view, because that is how the plates draw them. Corinthian ones are laid out as seen from the front and hang at their place by depth alone.
+- Only one of a pair is built. `reflected` and `turned` make the others.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
 - Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes less than 0.1 s.
 - Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
@@ -56,11 +64,11 @@ The [README](README.md) says what this is and how to run it.
 ## Before you finish
 
 1. `npm test` takes about a minute.
-2. `npm run orders -- fuzz 300` takes a little over two minutes on four cores. Fourteen extreme presets are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 2, 13, 114, 118, 159, 197, 209, 236, 261, 263, 281, 289, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others.
+2. `npm run orders -- fuzz 300` takes two and a half minutes on four cores. Half of the presets are bells with leaves, and the others mix whatever parts there are. Thirteen are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 2, 13, 69, 114, 136, 159, 188, 197, 209, 236, 261, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others.
 3. Look at `npm run orders -- sheet`.
 
 Playwright is pinned to the version whose browser comes with Claude Code's cloud sessions. Elsewhere, run `npx playwright install chromium` once.
 
 ## Scope
 
-v0.5 adds the acanthus leaf, and it ends with the capital of the Tower of the Winds. Volutes, an oblong core and a curved abacus (phase 1a) wait until that has been approved. Don't build ahead for later milestones.
+Phase 1a adds volutes, the oblong core and the concave abacus, and it ends with an Aeolic, an Ionic and a Corinthian capital and one that mixes them. Creatures (phase 1b), and the shafts, bases and entablatures of phase 2, wait until that has been approved. Don't build ahead for later milestones.
