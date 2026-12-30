@@ -10,6 +10,7 @@ import { change, parsed, type Recipe } from './recipe.ts';
 import { explain, problems } from './words.ts';
 
 const CLOSEST = 1 / 60; // how much of the paper a pixel of the page covers when you look as closely as you can, in mm
+const CLEAR = 2.6; // pixels of the screen between two shading lines; any closer, they run together into wavy patterns
 
 /** `left` is aborted when the visitor moves on. */
 export function showEditor(main: HTMLElement, name: string, given: string[], left: AbortSignal) {
@@ -64,6 +65,10 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     const { x0, y0, x1, y1 } = frameOf(recipe);
     scene = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, perPixel: Math.max((x1 - x0) / room.clientWidth, (y1 - y0) / room.clientHeight) };
     const { dpi, enlarged } = density(recipe);
+    // If its lines are too fine for the screen, draw it as if it were smaller on paper, which makes them bolder.
+    const { neck, pitch } = recipe.ink as Record<string, number>;
+    const smaller = Math.max((neck * pitch * dpi) / 25.4 / CLEAR, inkSettings.neck[1]);
+    if (smaller < 0.95 * neck) return fill({ ...recipe, ink: { ...recipe.ink, neck: smaller } }, draft);
     draw({ ...recipe, view: { ...recipe.view, draft, dpi } });
     canvas().style.width = `${(canvas().width / devicePixelRatio) * enlarged}px`;
     if (canvas().parentElement !== room) room.replaceChildren(canvas());

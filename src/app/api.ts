@@ -115,7 +115,7 @@ export function flat(preset: Raw) {
   return sheet;
 }
 
-/** Draw several recipes on one canvas, in rows, each with a caption. All stand on the same line. */
+/** Draw several recipes on one canvas, in rows, each with a caption. All in a row stand on the same line, and take as much of it as they need. */
 export function montage(items: { recipe: Recipe; caption: string }[], columns: number, paper = '#f6f2e9') {
   const shots = items.map(({ recipe, caption }) => {
     const { width, height, dpi } = draw(recipe);
@@ -123,10 +123,13 @@ export function montage(items: { recipe: Recipe; caption: string }[], columns: n
   });
   const dpi = Math.max(...shots.map((s) => s.dpi));
   const line = Math.max(16, Math.round(dpi / 14));
-  const cell = { width: Math.max(...shots.map((s) => s.width)) + line, height: Math.max(...shots.map((s) => s.height)) + 2 * line };
+  const rows = Array.from({ length: Math.ceil(shots.length / columns) }, (_, j) => {
+    const shown = shots.slice(j * columns, (j + 1) * columns);
+    return { shown, width: shown.reduce((sum, { width }) => sum + width + line, 0), height: Math.max(...shown.map(({ height }) => height)) + 2 * line };
+  });
   const sheet = document.createElement('canvas');
-  sheet.width = cell.width * Math.min(columns, shots.length);
-  sheet.height = cell.height * Math.ceil(shots.length / columns);
+  sheet.width = Math.max(...rows.map(({ width }) => width));
+  sheet.height = rows.reduce((sum, { height }) => sum + height, 0);
   const pen = sheet.getContext('2d')!;
   pen.fillStyle = paper;
   pen.fillRect(0, 0, sheet.width, sheet.height);
@@ -134,11 +137,16 @@ export function montage(items: { recipe: Recipe; caption: string }[], columns: n
   pen.font = `${line}px Georgia, 'Times New Roman', serif`;
   pen.textAlign = 'center';
   pen.globalCompositeOperation = 'multiply'; // the drawings are ink on white
-  shots.forEach(({ picture, width, height, caption }, i) => {
-    const [x, y] = [(i % columns) * cell.width, Math.floor(i / columns) * cell.height];
-    pen.drawImage(picture, x + Math.round((cell.width - width) / 2), y + cell.height - 2 * line - height);
-    pen.fillText(caption, x + cell.width / 2, y + cell.height - 0.75 * line);
-  });
+  let foot = 0;
+  for (const { shown, width: taken, height: high } of rows) {
+    foot += high;
+    let x = Math.round((sheet.width - taken + line) / 2);
+    for (const { picture, width, height, caption } of shown) {
+      pen.drawImage(picture, x, foot - 2 * line - height);
+      pen.fillText(caption, x + width / 2, foot - 0.75 * line);
+      x += width + line;
+    }
+  }
   return { sheet, dpi };
 }
 

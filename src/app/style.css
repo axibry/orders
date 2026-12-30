@@ -25,12 +25,15 @@ canvas {
 
 /* ---- Contact sheet ---- */
 
+/* About three to a row. Capitals with volutes take more room than others. */
 .sheet {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: end;
   gap: 9mm 3mm;
+  max-width: calc(230mm * var(--zoom));
+  margin: auto;
   padding: 9mm 4mm;
 }
 
@@ -48,10 +51,11 @@ canvas {
 
 .sheet canvas {
   width: calc(var(--mm, 57) * 1mm * var(--zoom));
+  max-width: 100%;
 }
 
 .sheet p {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   margin: 0;
   text-align: center;
   font-style: italic;
@@ -60,12 +64,6 @@ canvas {
 @media (max-width: 1000px) {
   :root {
     --zoom: 1;
-  }
-}
-
-@media (max-width: 720px) {
-  .sheet {
-    grid-template-columns: auto;
   }
 }
 
@@ -82,7 +80,6 @@ canvas {
     background: none;
   }
   .sheet {
-    grid-template-columns: repeat(3, auto);
     gap: 9mm 2mm;
     padding: 0;
   }
