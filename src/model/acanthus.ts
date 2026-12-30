@@ -39,7 +39,7 @@ export function acanthus(shape: LeafShape): Solid[] {
 
 /** The face of a nested leaf without its edges, for checks. The floors of the eyes are part of it, but not what lies on it. */
 export const faceOf = (shape: LeafShape): Mesh =>
-  merge(layout(shape).filter(({ laid, sunk }) => !laid || sunk).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j)[0])));
+  merge(layout(shape).filter(({ laid, sunk }) => !laid || sunk).map((strip) => { const corner = bent(shape, strip); return patch(ACROSS - 2, strip.rows.length - 2, (i, j) => corner(i + 1, j)[0]); }));
 
 // ---- The flat leaf ----------------------------------------------------------------------------------------------
 
@@ -316,20 +316,36 @@ const soften = (x: number, least: number, from: number) => (x > from ? x : least
 
 // ---- Bending it into place ----------------------------------------------------------------------------------------
 
-/** Where a corner of a strip's mesh ends up, on its face and on its back. */
-function bent(shape: LeafShape, strip: Strip, i: number, j: number): [face: Point, back: Point] {
+/** Where the corners of a strip's mesh end up, on its face and on its back. */
+function bent(shape: LeafShape, strip: Strip): (i: number, j: number) => [face: Point, back: Point] {
   const { slot, look, spine } = shape;
-  const [a, t] = [(2 * i) / ACROSS - 1, strip.rows[j]];
-  const [x, y] = strip.at(a, t);
-  const row = shape.row(clamp(y / spine.length));
-  const share = x / halfWidth(slot.halfAngle, spine, look.thick);
-  const relief = strip.relief(a, t);
-  const [across, through] = [sin(share * row.fan), cos(share * row.fan)];
-  const point = ([r, h]: RZ): Point => [r * across, h, r * through];
-  if (strip.laid) return [point(shape.on(row, share, 1, relief)), point(shape.on(row, share, 1, min(-0.004, relief - 0.01)))];
-  const free = strip.free?.(t) ?? 0;
-  const under = undercut(row, free);
-  return [point(shape.on(row, share, 1, relief + under - thinned(row, free))), point(shape.on(row, share, -1, relief + under, max(row.free, freed(free))))];
+  const half = halfWidth(slot.halfAngle, spine, look.thick);
+  const flat = cornersOf(strip);
+  return (i, j) => {
+    const [a, t] = [(2 * i) / ACROSS - 1, strip.rows[j]];
+    const [x, y] = flat[j][i];
+    const row = shape.row(clamp(y / spine.length));
+    const share = x / half;
+    const relief = strip.relief(a, t);
+    const [across, through] = [sin(share * row.fan), cos(share * row.fan)];
+    const point = ([r, h]: RZ): Point => [r * across, h, r * through];
+    if (strip.laid) return [point(shape.on(row, share, 1, relief)), point(shape.on(row, share, 1, min(-0.004, relief - 0.01)))];
+    const free = strip.free?.(t) ?? 0;
+    const under = undercut(row, free);
+    return [point(shape.on(row, share, 1, relief + under - thinned(row, free))), point(shape.on(row, share, -1, relief + under, max(row.free, freed(free))))];
+  };
 }
 
-const solidOf = (shape: LeafShape, strip: Strip): Mesh => slab(ACROSS, strip.rows.length - 1, (i, j) => bent(shape, strip, i, j));
+/** The corners of a strip's mesh on the flat sheet. If a leaf is too short for its width, the edges of a leaflet can cross. There it has no width, as at its tip. */
+function cornersOf({ rows, at }: Strip): Flat[][] {
+  const flat = rows.map((t) => Array.from({ length: ACROSS + 1 }, (_, i) => at((2 * i) / ACROSS - 1, t)));
+  const middle = flat.map((row) => row[ACROSS / 2]);
+  return flat.map((row, j) => {
+    const [[x0, y0], [x1, y1]] = [middle[max(0, j - 1)], middle[min(rows.length - 1, j + 1)]];
+    const [left, right] = [row[0], row[ACROSS]];
+    const crossed = (right[0] - left[0]) * (y1 - y0) < (right[1] - left[1]) * (x1 - x0);
+    return crossed ? row.map(() => middle[j]) : row;
+  });
+}
+
+const solidOf = (shape: LeafShape, strip: Strip): Mesh => slab(ACROSS, strip.rows.length - 1, bent(shape, strip));

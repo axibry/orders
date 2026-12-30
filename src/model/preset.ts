@@ -1,21 +1,31 @@
 // A preset is a JSON file: which parts exist, plus the numbers that stretch them.
 // The tables below are the only list of settings. Defaults, validation, sliders and random presets all read them.
-import { mix, random } from './math.ts';
+import { mix, randomFor } from './math.ts';
 import { isObject, readNumber, readNumbers, Mistake, unknownKeys, whole, type Raw, type Setting, type Table, type Values } from './settings.ts';
 
 // Lengths are in neck radii.
 
 export const bellSettings = {
-  height: [1.75, 0.8, 3, 'height of the bell, from the bead to the abacus'],
+  height: [1.75, 0.3, 3, 'height of the bell, from the bead to the abacus'],
   neck: [0.93, 0.8, 1, 'radius at the foot, tucked inside the bead'],
   taper: [0.1, 0, 0.3, 'straight widening from foot to lip'],
   flare: [0.16, 0, 0.6, 'extra widening that curves out toward the lip'],
   power: [4, 1, 8, 'how late the flare begins'],
+  bulge: [0, 0, 0.45, 'how far it swells out between foot and lip, like a pot'],
+  belly: [0.4, 0.2, 0.8, 'where it swells out most, as a share of its height'],
+  wind: [0, -90, 90, 'how far the leaves wind round it on their way up, in degrees'],
+} as const satisfies Table;
+
+/** For a capital that stands on another. */
+export const standingSettings = {
+  size: [1, 0.5, 1.5, 'size of a capital next to the one that it stands on'],
 } as const satisfies Table;
 
 export const beadSettings = {
   size: [0.15, 0.06, 0.3, 'height of the bead'],
   count: [1, 1, 5, 'beads stacked one on another'],
+  cuts: [0, 0, 72, 'pearls that each bead is cut into; 0 leaves it plain'],
+  twist: [0, -2, 2, 'how far the cuts lean, which makes a rope of the pearls'],
 } as const satisfies Table;
 
 export const ringSettings = {
@@ -51,6 +61,60 @@ export const ringSettings = {
   pipes: [0.03, 0, 0.06, 'height of the pipes, the ridges that run down from the eyes between the lobes; 0 leaves them out'],
 } as const satisfies Table;
 
+/** What all friezes have. */
+const bandSettings = (count: number, rows: number) =>
+  ({
+    from: [0.08, 0, 0.9, 'where its lower edge lies on the bell, as a share of the height of that'],
+    to: [0.92, 0.1, 1, 'where its upper edge lies'],
+    border: [0.04, 0, 0.1, 'width of the plain rounds that run along both edges; 0 leaves them out'],
+    count: [count, 3, 40, 'how often the pattern comes round the bell'],
+    rows: [rows, 1, 8, 'rows of it, one above the other'],
+    relief: [0.05, 0.02, 0.1, 'how far it stands out'],
+  }) satisfies Record<string, Setting>;
+
+/** One table for each kind of frieze. */
+export const friezeSettings = {
+  /** Rays that spread from a heart: rosettes, palmettes, lotus flowers, and all that lies between them. */
+  fans: {
+    ...bandSettings(12, 1),
+    rays: [7, 1, 16, 'rays of each fan'],
+    spread: [220, 30, 360, 'how far they spread, in degrees; at 360 it is a rosette'],
+    crown: [0.2, 0, 0.7, 'how much shorter the rays get from the middle to the sides'],
+    tip: [0.8, 0, 1, 'outline of the rays, from pointed (0) to round (1)'],
+    heart: [0.2, 0, 0.5, 'radius of the knob in the middle, as a share of the length of the rays; 0 leaves it out'],
+    curls: [0, 0, 1, 'size of the two scrolls from which a fan springs; 0 leaves them out'],
+    pendant: [0, 0, 1, 'size of the fans that hang between the others, as a share of those; 0 leaves them out'],
+    links: [0, 0, 1, 'thickness of the bows that join the fans; 0 leaves them out'],
+  },
+  /** Running scrolls: a cord winds out of each eye and into the next. */
+  scrolls: {
+    ...bandSettings(10, 1),
+    turns: [1.25, 0.5, 2.5, 'how often each cord winds round the eye'],
+    thick: [0.75, 0.3, 1, 'width of the cord, as a share of the room between its turns'],
+    eye: [0.14, 0.05, 0.4, 'radius of the eye, as a share of that of the scroll'],
+    mirror: [0, 0, 1, 'at 1, every second scroll winds the other way'],
+  },
+  /** A plait, or basketwork if there are many strands. */
+  plait: {
+    ...bandSettings(16, 1),
+    strands: [2, 2, 9, 'strands that go over and under each other'],
+    thick: [0.75, 0.3, 1, 'width of the strands, as a share of the room for them'],
+    eyes: [0.8, 0, 1, 'size of the knobs in the gaps, as a share of the room there; 0 leaves them out'],
+  },
+  /** Scales that overlap, like those of a fish or a pine cone. */
+  scales: {
+    ...bandSettings(16, 4),
+    tip: [0.8, 0, 1, 'outline of the scales, from pointed (0) to round (1)'],
+    rib: [0, 0, 0.05, 'height of a rib down their middle; 0 leaves it out'],
+  },
+  /** Lozenges, or stepped ones as on mud brick walls. */
+  lozenges: {
+    ...bandSettings(14, 1),
+    steps: [2, 1, 4, 'how many lie one on another, each smaller than the last'],
+    stairs: [0, 0, 6, 'stairs on each of their four sides; 0 makes them straight'],
+  },
+} as const satisfies Record<string, Table>;
+
 export const moldingSettings = {
   h: [0.1, 0.02, 0.6, 'height'],
   from: [0, -0.4, 0.4, 'overhang at the bottom edge, from the half width'],
@@ -72,6 +136,14 @@ export const abacusSettings = {
     half: [1.54, 0.9, 2.2, 'half the width, up to where the sides meet in the corners'],
     curve: [0.35, 0.05, 0.6, 'how far the sides curve in'],
     cut: [0.12, 0, 0.5, 'width of the cut corners; 0 leaves them pointed'],
+  },
+  round: {
+    half: [1.36, 0.7, 2, 'radius of the disc'],
+  },
+  many: {
+    half: [1.36, 0.7, 2, 'half the width, from the axis to the middle of a side'],
+    sides: [8, 3, 24, 'number of sides; the middle of one faces the viewer'],
+    bow: [0, -0.3, 0.3, 'how far each side curves out, like a petal, or in if less than 0'],
   },
 } as const satisfies Record<string, Table>;
 
@@ -137,6 +209,7 @@ export const creatureSettings = {
     rise: [1, 0.7, 1.4, 'how high the heads stand above the saddle'],
     tuck: [0, -25, 2, 'how far the heads are drawn in, in degrees; below 0 they reach out'],
     horns: [1, 0, 1.6, 'length of the horns; 0 leaves them out'],
+    coil: [0, 0, 1.5, 'how often the horns wind round beside the head, which makes a ram of the bull'],
     locks: [0.125, 0.08, 0.25, 'width of each lock of hair: the wider, the fewer there are, and the larger their curls'],
     mane: [0.36, 0, 0.55, 'length of the locks on the neck and along the saddle; 0 leaves them out'],
     beard: [0.38, 0, 0.55, 'length of those beside the jaw; 0 leaves them out'],
@@ -150,6 +223,7 @@ type OneOf<T extends Record<string, Table>, Key extends string> = { [K in keyof 
 export type Bell = Values<typeof bellSettings>;
 export type Bead = Values<typeof beadSettings>;
 export type Ring = Values<typeof ringSettings>;
+export type Frieze = OneOf<typeof friezeSettings, 'kind'>;
 export type Echinus = Values<typeof echinusSettings>;
 export type Block = Values<typeof blockSettings>;
 export type Spiral = Values<ReturnType<typeof spiralSettings>>;
@@ -158,18 +232,24 @@ export type Creatures = OneOf<typeof creatureSettings, 'kind'>;
 export type Molding = Values<typeof moldingSettings> & { type: (typeof moldingTypes)[number] };
 export type Flower = Values<typeof flowerSettings>;
 type Planned = OneOf<typeof abacusSettings, 'plan'>;
-export type Abacus = Planned & { moldings: Molding[]; flower: Flower | null };
+export type Abacus = Planned & { moldings: Molding[]; flower: Flower | null; frieze: Frieze | null };
 
 /** A preset with every default filled in. What is null is left out of the capital. */
 export interface Preset {
   title: string;
   note: string;
   seed: number;
+  /** The capital that this one stands on, if it does not stand on a shaft. */
+  on: Preset | null;
+  size: number;
+  /** Is the bell upside down, so that its leaves hang? Then it has nothing on it but what stands on it. */
+  hanging: boolean;
   /** Lathed, or with an oblong block on top. */
   core: 'lathed' | 'oblong';
   bell: Bell | null;
   bead: Bead | null;
   rings: Ring[];
+  friezes: Frieze[];
   echinus: Echinus | null;
   block: Block | null;
   volutes: Volutes | null;
@@ -188,33 +268,41 @@ const kinds = (at: string, tables: Record<string, Table>): TableAt[] => Object.e
 
 /** Every table there is. */
 export const allTables: TableAt[] = [
+  { at: '', table: standingSettings, kind: 'on' },
   { at: 'bell.', table: bellSettings },
   { at: 'bead.', table: beadSettings },
   { at: 'rings.0.', table: ringSettings },
+  ...kinds('friezes.0.', friezeSettings),
   { at: 'echinus.', table: echinusSettings },
   { at: 'block.', table: blockSettings },
   ...kinds('volutes.', voluteSettings),
   ...kinds('creatures.', creatureSettings),
   ...kinds('abacus.', abacusSettings),
   { at: 'abacus.flower.', table: flowerSettings },
+  ...kinds('abacus.frieze.', friezeSettings),
   { at: 'abacus.moldings.0.', table: moldingSettings },
 ];
 
-/** The tables that a preset uses, each with a title and the values it has there. */
-export function tablesIn({ bell, bead, rings, echinus, block, volutes, creatures, abacus }: Preset): (TableAt & { title: string; values: object })[] {
+/** The tables that a preset uses, each with a title and the values it has there: first its own, then those of what it stands on. */
+export function tablesIn(preset: Preset): (TableAt & { title: string; values: object })[] {
+  const { on, bell, bead, rings, friezes, echinus, block, volutes, creatures, abacus } = preset;
   const all: [title: string, at: string, table: Table, values: object | null | undefined][] = [
+    ['Standing', '', standingSettings, on && preset],
     ['Bell', 'bell.', bellSettings, bell],
     ['Bead', 'bead.', beadSettings, bead],
     ...rings.map((ring, i): (typeof all)[number] => [`Ring ${i}`, `rings.${i}.`, ringSettings, ring]),
+    ...friezes.map((frieze, i): (typeof all)[number] => [`Frieze ${i}, ${frieze.kind}`, `friezes.${i}.`, friezeSettings[frieze.kind], frieze]),
     ['Echinus', 'echinus.', echinusSettings, echinus],
     ['Block', 'block.', blockSettings, block],
     [`Volutes, ${volutes?.attach}`, 'volutes.', voluteSettings[volutes?.attach ?? 'apart'], volutes],
     [`Creatures, ${creatures?.kind}`, 'creatures.', creatureSettings[creatures?.kind ?? 'bull'], creatures],
     [`Abacus, ${abacus?.plan}`, 'abacus.', abacusSettings[abacus?.plan ?? 'square'], abacus],
     ['Flower', 'abacus.flower.', flowerSettings, abacus?.flower],
+    [`Frieze on the abacus, ${abacus?.frieze?.kind}`, 'abacus.frieze.', friezeSettings[abacus?.frieze?.kind ?? 'fans'], abacus?.frieze],
     ...(abacus?.moldings ?? []).map((molding, i): (typeof all)[number] => [`Molding ${i}, ${molding.type}`, `abacus.moldings.${i}.`, moldingSettings, molding]),
   ];
-  return all.flatMap(([title, at, table, values]) => (values ? [{ title, at, table, values }] : []));
+  const own = all.flatMap(([title, at, table, values]) => (values ? [{ title, at, table, values }] : []));
+  return on ? [...own, ...tablesIn(on).map((below) => ({ ...below, at: `on.${below.at}` }))] : own;
 }
 
 const seedSetting: Setting = [1, 0, 2 ** 31, 'picks the small differences that `vary` makes'];
@@ -227,6 +315,14 @@ const defaultMoldings = [
 
 /** Check a raw preset and fill in its defaults. If something is wrong with it, throws a Mistake that lists every problem, not only the first. */
 export function readPreset(raw: Raw): Preset {
+  const problems: string[] = [];
+  const preset = read(raw, '', problems);
+  if (problems.length) throw new Mistake(problems.join('\n'));
+  return preset;
+}
+
+/** Read a capital. `under` is '' for the one on top, and the path to any that it stands on. */
+function read(raw: Raw, under: string, all: string[]): Preset {
   const problems: string[] = [];
   const numbers = <T extends Table>(at: string, given: unknown, table: T, others?: string[]) => readNumbers(at, given, table, problems, others);
   const text = (at: string, value: unknown) => {
@@ -245,7 +341,16 @@ export function readPreset(raw: Raw): Preset {
     return { all, values: { [key]: kind, ...numbers(`${at}.`, all, tables[kind], [key, ...others]) } as T };
   };
 
-  unknownKeys('', raw, ['title', 'note', 'seed', 'core', 'bell', 'bead', 'rings', 'echinus', 'block', 'volutes', 'creatures', 'abacus'], problems);
+  unknownKeys('', raw, ['title', 'note', 'seed', 'on', 'size', 'hanging', 'core', 'bell', 'bead', 'rings', 'friezes', 'echinus', 'block', 'volutes', 'creatures', 'abacus'], problems);
+
+  if (raw.on && !isObject(raw.on)) problems.push('on: expected the capital that this one stands on');
+  const standing = numbers('', raw.size === undefined ? undefined : { size: raw.size }, standingSettings);
+  if (raw.size !== undefined && raw.size !== 1 && !raw.on) problems.push('size: only a capital that stands on another has one');
+  if (raw.hanging !== undefined && typeof raw.hanging !== 'boolean') problems.push('hanging: expected true or false');
+  const hanging = raw.hanging === true;
+  if (hanging && raw.bell === null) problems.push('hanging: only a bell can hang');
+  const onTop = hanging ? ['echinus', 'block', 'volutes', 'creatures', 'abacus'].filter((key) => raw[key]) : [];
+  if (onTop.length) problems.push(`${onTop.join(', ')}: a bell that hangs has nothing on it. Put this in a capital that stands "on" it`);
 
   const volutes = raw.volutes ? kindOf<Volutes>('volutes', raw.volutes, 'attach', voluteSettings).values : null;
   const creatures = raw.creatures ? kindOf<Creatures>('creatures', raw.creatures, 'kind', creatureSettings).values : null;
@@ -261,12 +366,25 @@ export function readPreset(raw: Raw): Preset {
   const rings = Array.isArray(raw.rings) ? raw.rings : [];
   if (rings.length && raw.bell === null) problems.push('rings: leaves need a bell to grow on, and here there is none');
 
+  if (raw.friezes !== undefined && !Array.isArray(raw.friezes)) problems.push('friezes: expected a list of friezes');
+  const friezes = (Array.isArray(raw.friezes) ? raw.friezes : []).map((frieze: unknown, i) => kindOf<Frieze>(`friezes.${i}`, frieze, 'kind', friezeSettings).values);
+  if (friezes.length && raw.bell === null) problems.push('friezes: they need a bell to lie on, and here there is none');
+  friezes.forEach(({ from, to, border }, i) => {
+    const height = isObject(raw.bell) && typeof raw.bell.height === 'number' ? raw.bell.height : bellSettings.height[0];
+    if ((to - from) * height - 2 * border < 0.05) problems.push(`friezes.${i}.to: its edges are too close together. Raise this, or lower friezes.${i}.from`);
+  });
+
   const readAbacus = (given: unknown): Abacus => {
-    const { all, values } = kindOf<Planned>('abacus', isObject(given) ? { plan: 'square', ...given } : given, 'plan', abacusSettings, ['moldings', 'flower']);
+    const { all, values } = kindOf<Planned>('abacus', isObject(given) ? { plan: 'square', ...given } : given, 'plan', abacusSettings, ['moldings', 'flower', 'frieze']);
     const moldings = all.moldings === undefined ? defaultMoldings : Array.isArray(all.moldings) ? all.moldings : [];
     if (!moldings.length) problems.push('abacus.moldings: expected a list with at least one molding');
+    const frieze = all.frieze ? kindOf<Frieze>('abacus.frieze', all.frieze, 'kind', friezeSettings).values : null;
+    const face = Math.max(0, ...moldings.flatMap((molding: unknown) => (isObject(molding) && molding.type === 'flat' ? [typeof molding.h === 'number' ? molding.h : moldingSettings.h[0]] : [])));
+    if (frieze && values.plan !== 'round' && (frieze.kind === 'plait' || frieze.kind === 'scales')) problems.push(`abacus.frieze.kind: ${frieze.kind} run on without end, so they need a round abacus`);
+    if (frieze && (frieze.to - frieze.from) * face - 2 * frieze.border < 0.05) problems.push('abacus.frieze: it lies on the tallest flat molding, and none is tall enough for it');
     return {
       ...values,
+      frieze,
       flower: all.flower ? numbers('abacus.flower.', all.flower, flowerSettings) : null,
       moldings: moldings.map((given: unknown, i) => {
         const at = `abacus.moldings.${i}.`;
@@ -283,23 +401,29 @@ export function readPreset(raw: Raw): Preset {
     title: text('title', raw.title),
     note: text('note', raw.note),
     seed: readNumber('seed', raw.seed, seedSetting, problems),
+    on: isObject(raw.on) ? read(raw.on, `${under}on.`, all) : null,
+    ...standing,
+    hanging,
     core,
     bell: raw.bell === null ? null : numbers('bell.', raw.bell, bellSettings),
     bead: raw.bead === null ? null : numbers('bead.', raw.bead, beadSettings),
     rings: rings.map((ring, i) => numbers(`rings.${i}.`, ring, ringSettings)),
+    friezes,
     echinus: raw.echinus ? numbers('echinus.', raw.echinus, echinusSettings) : null,
     block: core === 'oblong' ? numbers('block.', raw.block ?? undefined, blockSettings) : null,
     volutes,
     creatures,
-    abacus: raw.abacus === null ? null : readAbacus(raw.abacus ?? {}),
+    // Only the capital on top has an abacus unless it says otherwise.
+    abacus: raw.abacus === null || (!raw.abacus && (under || hanging)) ? null : readAbacus(raw.abacus ?? {}),
   };
-  if (problems.length) throw new Mistake(problems.join('\n'));
+  all.push(...problems.map((problem) => under + problem));
   return preset;
 }
 
 /**
  * A preset with every number picked at random, however odd the result. For finding settings that break something.
- * Half of them are no more than a bell with leaves and an abacus. The others mix whatever parts there are.
+ * Half of them are no more than a bell with leaves and an abacus. The others mix whatever parts one capital can have. Friezes, and
+ * capitals on top of each other, only make sense if somebody plans them, so those are left to the lost civilizations.
  * Each choice has a random sequence of its own, so a new setting leaves all others as they were.
  */
 export function randomPreset(seed: number): Raw {
@@ -315,7 +439,9 @@ export function randomPreset(seed: number): Raw {
   const chance = (what: string) => randomFor(`${seed} ${what}`)();
   const oneOf = <T>(what: string, options: T[]) => options[Math.floor(chance(what) * options.length)];
   const rings = 1 + Math.floor(chance('rings') * 3);
-  const plain: Raw = { title: `Random ${seed}`, seed, bell: pick('bell.', bellSettings), rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
+  const [height, , high, help] = bellSettings.height;
+  const bell = pick('bell.', { ...bellSettings, height: [height, 0.8, high, help] }); // lower ones are bands, without room for leaves
+  const plain: Raw = { title: `Random ${seed}`, seed, bell, rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
   if (chance('mixed') < 0.5) return plain;
 
   const attach = oneOf('volutes', [undefined, ...(Object.keys(voluteSettings) as Volutes['attach'][])]);
@@ -332,6 +458,3 @@ export function randomPreset(seed: number): Raw {
     abacus: plan ? { plan, ...pick('abacus.', abacusSettings[plan]), ...(chance('flower') < 0.5 && { flower: pick('abacus.flower.', flowerSettings) }) } : null,
   };
 }
-
-/** Repeatable random numbers that belong to a name (FNV-1a). */
-const randomFor = (name: string) => random([...name].reduce((hash, letter) => Math.imul(hash ^ letter.charCodeAt(0), 0x01000193), 0x811c9dc5));

@@ -20,7 +20,7 @@ const APART = 0.05; // space between the two volutes that meet at a corner
 
 /** Everything that grows out of the stalks, from back to front, one list for each stalk. `corner` is how far the abacus reaches to the side. */
 export function stalks(volutes: Extract<Volutes, { attach: 'stalks' }>, bell: (y: number) => number, height: number, corner: number, flower: boolean): { volute: Volute; attached: Solid[][] } {
-  const collar = volutes.rise * height;
+  const collar = min(volutes.rise * height, max(0.1 * height, height - 0.25)); // on a low bell they open lower, or the bands have no room to rise
   const [x0, z0] = [sin(EIGHTH), cos(EIGHTH)].map((share) => (bell(collar) + 0.04) * share);
   const reach = max(volutes.reach * corner, x0 + 0.3);
 

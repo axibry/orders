@@ -21,8 +21,11 @@ export interface Mesh {
 export const lays = ['own', 'flat', 'upright', 'face', 'back', 'hollow', 'end', 'side', 'body'] as const;
 export type Lay = (typeof lays)[number];
 
-/** The line down the middle of a leaf's face or back, from foot to tip, with one of the edges beside it, as if the leaf faced the viewer. */
-export type Middle = { lean: number; centre: Point; edge: Point }[];
+/**
+ * The line down the middle of a leaf's face or back, from foot to tip, with the edges on both sides of it, as if the leaf faced the
+ * viewer. `lean` is how far it leans out there, and `facing` how far it has wound round the axis, both in radians.
+ */
+export type Middle = { lean: number; facing: number; centre: Point; edges: [Point, Point] }[];
 
 /** A closed solid. Parts overlap and are never fused: the ink finds its lines where the id changes. */
 export interface Part {
@@ -45,7 +48,7 @@ export interface Part {
 export type Middles = { face: Middle; back: Middle };
 
 /** `Math.hypot` is many times slower, and this runs several times for every vertex. */
-const size = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+const lengthOf = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
 
 /**
  * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
@@ -94,7 +97,7 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
     }
   }
   for (let k = 0; k < normals.length; k += 3) {
-    const length = size(normals[k], normals[k + 1], normals[k + 2]) || 1;
+    const length = lengthOf(normals[k], normals[k + 1], normals[k + 2]) || 1;
     for (let q = 0; q < 3; q++) normals[k + q] /= length;
   }
 
@@ -116,7 +119,7 @@ function widths(positions: Float32Array, nu: number, nv: number) {
     let widest = 0;
     for (let j = 0; j <= nv; j++) {
       const p = 3 * (j * (nu + 1) + i);
-      widest = Math.max(widest, size(positions[p] - positions[p - 3], positions[p + 1] - positions[p - 2], positions[p + 2] - positions[p - 1]));
+      widest = Math.max(widest, lengthOf(positions[p] - positions[p - 3], positions[p + 1] - positions[p - 2], positions[p + 2] - positions[p - 1]));
     }
     across[i] = across[i - 1] + widest;
   }
@@ -158,6 +161,54 @@ export function turned(mesh: Mesh, angle: number): Mesh {
   return { ...mesh, positions: spin(mesh.positions), normals: spin(mesh.normals) };
 }
 
+/** Where a finished thing goes: wound round the axis, then turned upside down, then larger or smaller, and so high up. */
+export interface Move {
+  /** By which angle it is turned at each height, in radians. It keeps its volume, and nothing in it meets anything new. */
+  wind?: (y: number) => number;
+  over: boolean;
+  size: number;
+  up: number;
+}
+
+/** Move a mesh. Indices are shared with the original, or with others that were turned over the same way. */
+export function moved({ positions: p, normals: n, rulings, indices }: Mesh, { wind, over, size, up }: Move): Mesh {
+  const [positions, normals] = [new Float32Array(p.length), new Float32Array(n.length)];
+  const way = over ? -1 : 1;
+  for (let k = 0; k < p.length; k += 3) {
+    const [x, y, z, nx, ny, nz] = [p[k], p[k + 1], p[k + 2], n[k], n[k + 1], n[k + 2]];
+    const angle = wind ? wind(y) : 0;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    positions[k] = size * (x * c + z * s);
+    positions[k + 1] = up + way * size * y;
+    positions[k + 2] = size * (z * c - x * s);
+    // Winding shears a surface, so it no longer faces the way it would if it had only been turned.
+    const sheared = wind ? ny - ((wind(y + 1e-3) - wind(y - 1e-3)) / 2e-3) * (z * nx - x * nz) : ny;
+    const length = wind ? lengthOf(nx, sheared, nz) || 1 : 1;
+    normals[k] = (nx * c + nz * s) / length;
+    normals[k + 1] = (way * sheared) / length;
+    normals[k + 2] = (nz * c - nx * s) / length;
+  }
+  return { positions, normals, rulings: size === 1 ? rulings : rulings.map((x, k) => (k % 3 === 2 ? x : x * size)), indices: over ? flipped(indices) : indices };
+}
+
+/** The same for a point. */
+export function movedPoint([x, y, z]: Point, { wind, over, size, up }: Move): Point {
+  const angle = wind ? wind(y) : 0;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return [size * (x * c + z * s), up + (over ? -size : size) * y, size * (z * c - x * s)];
+}
+
+const turnedOver = new WeakMap<Uint32Array, Uint32Array>();
+/** The same triangles with their corners the other way round, as in a mirror. Copies of one thing go on sharing theirs. */
+function flipped(indices: Uint32Array) {
+  const known = turnedOver.get(indices);
+  if (known) return known;
+  const back = indices.slice();
+  for (let k = 0; k < back.length; k += 3) [back[k + 1], back[k + 2]] = [indices[k + 2], indices[k + 1]];
+  turnedOver.set(indices, back);
+  return back;
+}
+
 /** Its mirror image, left for right as the viewer sees it. Rulings are shared with the original. */
 export function reflected({ positions, normals, rulings, indices }: Mesh): Mesh {
   const mirror = (from: Float32Array) => {
@@ -165,10 +216,7 @@ export function reflected({ positions, normals, rulings, indices }: Mesh): Mesh 
     for (let k = 0; k < to.length; k += 3) to[k] = -to[k];
     return to;
   };
-  // In a mirror, the corners of a triangle run the other way round.
-  const back = indices.slice();
-  for (let k = 0; k < back.length; k += 3) [back[k + 1], back[k + 2]] = [indices[k + 2], indices[k + 1]];
-  return { positions: mirror(positions), normals: mirror(normals), rulings, indices: back };
+  return { positions: mirror(positions), normals: mirror(normals), rulings, indices: flipped(indices) };
 }
 
 /** Is the mesh one watertight solid, facing outward? Vertices that share a position count as one. */

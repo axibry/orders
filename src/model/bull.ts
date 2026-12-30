@@ -15,6 +15,7 @@ import type { Block, Creatures } from './preset.ts';
 const [HEIGHT, HALF, DEPTH] = [1.67, 0.58, 0.86];
 const NAPE: Flat = [2.3, 2.85]; // about which the head turns
 const ROOT: Flat = [3.16, 2.79]; // from which the horn grows
+const WHORL: Flat = [2.3, 2.62]; // round which that of a ram winds
 const [LOWER, UPPER] = [6, 7]; // the sections of the trunk where its collar begins and ends
 const COLLAR = 0.28; // how wide it is there
 const BELLY = 0.47; // height of the panel between the hooves
@@ -238,6 +239,22 @@ export function doubleBull({ height, half, deep }: Block, look: Creatures, foot:
     return [from(back), from(front), thick * min(1, share), ...shape];
   });
 
+  // That of a ram winds round where the ear would be, further and further away from the head, and has ridges.
+  const wound = (): Thing[] => {
+    const steps = max(4, round(9 * look.coil) + 3);
+    const size = min(1.15, 0.4 + 0.6 * look.horns);
+    const table = evenly(steps).map((s): Section => {
+      const angle = mix(0.18 * PI, 0.36 * PI + 2 * PI * look.coil, s);
+      const [far, wide] = [size * mix(0.5, max(0.14, 0.5 - 0.27 * look.coil), s), size * mix(0.17, 0.035, s)];
+      const at = (r: number): Flat => [WHORL[0] + r * cos(angle), WHORL[1] + r * sin(angle)];
+      return [at(far - wide), at(far + wide), size * mix(0.17, 0.05, s), mix(0.3, 0.52 + 0.1 * look.coil, smooth(0, 0.35, s)) + 0.12 * s];
+    });
+    const body = bodyOf('horn', put(table, along), { round: [0.02, 0.04], rows: 24 + round(40 * look.coil), around: 32 });
+    const ridges = round(10 * look.coil * size + 3);
+    const ridge = (t: number): [number, number][][] => { const half = 0.3 / ridges; return [evenly(4).map((k) => [t + half * (2 * k - 1), 0.016 * dome(2 * k - 1)]), [[t + half, 0], [t + half, -0.01], [t - half, -0.01], [t - half, 0]]]; };
+    return [itself('horn', body), ...Array.from({ length: ridges }, (_, i): Thing => ({ name: `horn/ridge-${i}`, mesh: body.girdle(ridge(mix(0.2, 0.93, i / (ridges - 1)))) }))].map((thing) => ({ ...thing, by: 'coil' }));
+  };
+
   const scaled = (place: Flat[]) => place.map(still);
   // The fold at the elbow. Toward the knee it sinks into the leg, so on the way there its shading lines turn into those of the leg.
   const [forearm] = lay(limb.skin, [between('leg/forearm',
@@ -286,11 +303,11 @@ export function doubleBull({ height, half, deep }: Block, look: Creatures, foot:
         cord('eye/lid-1', [[2.62, 2.42], [2.72, 2.32], [2.83, 2.26], [2.93, 2.245], [3.01, 2.26]], 0.04, [0.2, 0.2]),
       ]),
     ],
-    ...(look.horns ? [[itself('horn', bodyOf('horn', put(grown, along), { round: [0.15, 0.02], rows: 40 }), 'horns')]] : []),
-    [
+    ...(look.horns && !look.coil ? [[itself('horn', bodyOf('horn', put(grown, along), { round: [0.15, 0.02], rows: 40 }), 'horns')]] : []),
+    ...(look.horns && look.coil ? [wound()] : [[
       itself('ear', lug),
       ...lay(lug.skin, [moved(between('ear/hollow', [[2.6, 2.88], [2.42, 2.83], [2.16, 2.935], [1.94, 3.085]], [[2.6, 2.88], [2.42, 2.96], [2.16, 3.055], [1.94, 3.085]], () => 0.01), along)]).map((part) => ({ ...part, ground: true })),
-    ],
+    ]]),
   ];
 
   const finished = (mesh: Mesh): Mesh => ({

@@ -41,6 +41,9 @@ export function random(seed: number) {
   };
 }
 
+/** Repeatable random numbers that belong to a name (FNV-1a). */
+export const randomFor = (name: string) => random([...name].reduce((hash, letter) => Math.imul(hash ^ letter.charCodeAt(0), 0x01000193), 0x811c9dc5));
+
 export type RZ = [r: number, y: number];
 
 /** Do two polylines cross? */

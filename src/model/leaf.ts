@@ -145,7 +145,8 @@ function grow(shape: LeafShape): Grown {
     rows.map((row) => {
       const [[r, y], [edge, height]] = [shape.at(row, 0, side), shape.at(row, row.shoulder, side)];
       const angle = row.shoulder * row.spread;
-      return { lean: row.lean, centre: [0, y, r], edge: [edge * Math.sin(angle), height, edge * Math.cos(angle)] };
+      const [across, through] = [edge * Math.sin(angle), edge * Math.cos(angle)];
+      return { lean: row.lean, facing: 0, centre: [0, y, r], edges: [[-across, height, through], [across, height, through]] };
     });
   return { solids, middles: { face: middle(1), back: middle(-1) } };
 }

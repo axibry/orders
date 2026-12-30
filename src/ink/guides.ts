@@ -31,13 +31,14 @@ export function guideAlong(middle: Middle, azimuth: number, side: 1 | -1, seen: 
   const [sin, cos] = [Math.sin(azimuth), Math.cos(azimuth)];
   const onPaper = ([x, y, z]: Point) => seen([x * cos + z * sin, y, z * cos - x * sin]);
   // Which rows show this side? A leaf seen from its edge counts as turned a little toward the viewer.
-  const [out, up] = [onPaper([0, 0, 1])[2], onPaper([0, 1, 0])[2]];
-  const toward = out < -0.2 ? out : Math.max(out, 0.2);
-  const shown = longestRun(middle.map(({ lean }) => side * (Math.cos(lean) * toward - Math.sin(lean) * up) > 0));
-  const rows = middle.slice(...shown).map(({ centre, edge }) => [centre, edge, [-edge[0], edge[1], edge[2]] as Point].map((point) => onPaper(point).slice(0, 2) as Flat));
-
-  const along = [0];
-  for (let j = 1; j < rows.length; j++) along.push(along[j - 1] + distance(rows[j - 1][0], rows[j][0]));
+  const up = onPaper([0, 1, 0])[2];
+  const shown = middle.map(({ lean, facing }) => {
+    const out = onPaper([Math.sin(facing), 0, Math.cos(facing)])[2];
+    const toward = out < -0.2 ? out : Math.max(out, 0.2);
+    return side * (Math.cos(lean) * toward - Math.sin(lean) * up) > 0;
+  });
+  const rows = longestRun(middle.map(({ centre, edges }) => [centre, ...edges].map((point) => onPaper(point).slice(0, 2) as Flat)), shown);
+  const along = lengthsAlong(rows);
   const length = along.at(-1)!;
   if (!(length > 0.02)) return upright(); // it cannot be seen from here
   const places = Array.from({ length: JOINTS }, (_, k) => place(along, (k / (JOINTS - 1)) * length));
@@ -111,15 +112,15 @@ function place(list: number[], value: number): [index: number, share: number] {
   return [j, clamp((value - list[j]) / (list[j + 1] - list[j] || 1))];
 }
 
-/** Where the longest unbroken run of `true` starts and ends. */
-function longestRun(list: boolean[]): [from: number, to: number] {
-  let best: [number, number] = [0, 0];
-  let from = 0;
-  list.forEach((each, i) => {
-    if (!each) from = i + 1;
-    else if (i + 1 - from > best[1] - best[0]) best = [from, i + 1];
-  });
-  return best;
+/** How far each row is from the first, down the middle. */
+const lengthsAlong = (rows: Flat[][]) => rows.reduce<number[]>((sums, [centre], j) => [...sums, j ? sums[j - 1] + distance(rows[j - 1][0], centre) : 0], []);
+
+/** Of the unbroken runs of rows that show, the one that is longest on paper. A tip that curls has many rows, and can still be a speck. */
+function longestRun(rows: Flat[][], shown: boolean[]): Flat[][] {
+  const runs: Flat[][][] = [[]];
+  rows.forEach((row, j) => (shown[j] ? runs.at(-1)!.push(row) : runs.push([])));
+  const length = (run: Flat[][]) => lengthsAlong(run).at(-1) ?? 0;
+  return runs.reduce((best, run) => (length(run) > length(best) ? run : best));
 }
 
 /**

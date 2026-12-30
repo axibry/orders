@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { build, type Capital } from '../src/model/assemble.ts';
+import { build, storeysOf, type Capital } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
 import { cuts, lays, merge, type Mesh, type Point } from '../src/model/mesh.ts';
 import { readPreset } from '../src/model/preset.ts';
@@ -43,10 +43,12 @@ describe('capitals', () => {
 });
 
 it.each(names)('lets shading lines cross on nothing but the flat faces of the body of %s', (name) => {
-  const { core, parts } = build(preset(name));
-  const crossed = parts.filter(({ mesh }) => mesh.rulings.some((lay, k) => k % 3 === 2 && lays[lay] === 'flat')).map(({ name }) => name);
-  expect(crossed).toContain('neck');
-  expect(crossed.filter((name) => !core.solids.some((solid) => solid.name === name))).toEqual([]);
+  const capital = build(preset(name));
+  const crossed = capital.parts.filter(({ mesh }) => mesh.rulings.some((lay, k) => k % 3 === 2 && lays[lay] === 'flat')).map(({ name }) => name);
+  const storeys = storeysOf(capital);
+  expect(crossed).toContain(`${storeys[0].at}neck`); // the lowest one stands on the shaft
+  const bodies = storeys.flatMap(({ at, capital: { core } }) => core.solids.map(({ name }) => at + name));
+  expect(crossed.filter((name) => !bodies.includes(name))).toEqual([]);
 });
 
 describe('blunt leaves', () => {
@@ -146,10 +148,10 @@ describe('checks', () => {
 
 describe('presets', () => {
   it('names every mistake at once, and guesses what was meant', () => {
-    const wrong = { rings: [{ cuont: 8, rise: 3 }], abacus: 'round' };
+    const wrong = { rings: [{ cuont: 8, rise: 3 }], abacus: 'star' };
     expect(() => readPreset(wrong)).toThrow(/cuont: no such setting; did you mean count\?/);
     expect(() => readPreset(wrong)).toThrow(/rings\.0\.rise: 3 is outside 0\.2 to 1/);
-    expect(() => readPreset(wrong)).toThrow(/abacus\.plan: expected "square" or "oblong" or "concave"/);
+    expect(() => readPreset(wrong)).toThrow(/abacus\.plan: expected "square" or "oblong" or "concave" or "round" or "many"/);
   });
 
   it.each([

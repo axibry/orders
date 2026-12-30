@@ -1,6 +1,6 @@
 // Does the capital hold together? Everything here is measured from the finished meshes, not taken from the solver,
 // so a mistake in the solver shows up as a finding.
-import { gaps, type Capital } from './assemble.ts';
+import { gaps, storeysOf, type Capital } from './assemble.ts';
 import { skin, solidsOf } from './leaf.ts';
 import { cuts, inspectMesh, merge, turned, type Mesh, type Part, type Point } from './mesh.ts';
 
@@ -52,17 +52,71 @@ export interface Report {
   rings: RingReport[];
   volutes?: VoluteReport;
   creatures?: CreatureReport;
+  /** The same for each capital below the one on top, from there down. Lengths and heights count from its own neck. */
+  below: Storey[];
   findings: Finding[];
 }
 
+type Storey = Pick<Report, 'rings' | 'volutes' | 'creatures'>;
+
 const SLACK = 0.006;
+const JOINT = 0.03; // how far from where two capitals touch they may run into each other
 const f = (x: number) => x.toFixed(3);
 type Find = (level: Finding['level'], code: string, at: string, message: string) => void;
 
 export function check(capital: Capital): Report {
-  const { core, preset, parts } = capital;
+  const { preset, parts, neck, bearing } = capital;
   const findings: Finding[] = [];
+  const storeys = storeysOf(capital).reverse();
+  const [top, ...below] = storeys.map(({ at, capital }) => checkStorey(capital, (level, code, path, message) => findings.push({ level, code, at: at + path, message })));
   const find: Find = (level, code, at, message) => findings.push({ level, code, at, message });
+
+  // Where one capital stands on another, they may touch, and run a little into each other. Beyond that joint they may not.
+  storeys.slice(1).forEach((lower, i) => {
+    const upper = storeys[i];
+    const [above, under] = [upper, lower].map(({ at, capital }) => capital.parts.filter(({ name }) => !name.startsWith(`${at}on.`)));
+    // What is carved or hangs on either of them, against all of the other.
+    const loose = (parts: Part[]) => parts.filter(({ source }) => /^(on\.)*(rings|friezes|volutes|creatures|abacus\.(flower|frieze))/.test(source));
+    const whole = (parts: Part[]) => merge(parts.map(({ mesh }) => mesh));
+    const joint = lower.capital.bearing.y;
+    const points = [[above, under], [under, above]].flatMap(([one, other]) => (meet(whole(loose(one)), whole(other)) ? cuts(whole(loose(one)), whole(other)) : [])).filter(([, y]) => Math.abs(y - joint) > JOINT);
+    if (points.length) find('error', 'storeys-collide', `${upper.at}size`, `what stands there runs into what it stands on ${where(points)}`);
+    const { preset: { hanging }, core, move } = upper.capital;
+    const [foot, room] = [core.foot.half * (move?.size ?? 1), Math.min(lower.capital.bearing.half, lower.capital.bearing.deep)];
+    if (!hanging && foot > room + 0.1) find('warning', 'overhang', `${upper.at}size`, `its foot reaches out ${f(foot)}, but what it stands on only ${f(room)}`);
+  });
+
+  // The beam lies on the flat top and runs from front to back. Nothing may stand in its way, but creatures may rise beside it.
+  for (const { name, source, mesh } of parts) {
+    const over = (source.includes('creatures') ? highestWithin(mesh, bearing.half - SLACK) : boxOf(mesh).high[1]) - bearing.y;
+    if (over > SLACK) find('error', 'above-top', source, `${name} rises ${f(over)} above the flat top that carries the beam`);
+  }
+
+  // Turned copies share their indices with the original, so one of each kind is enough.
+  const kinds = new Map(parts.map((part) => [part.mesh.indices, part]).reverse() as [Uint32Array, Part][]);
+  for (const part of [...kinds.values()].reverse()) {
+    const { openEdges, badVertices, volume } = inspectMesh(part.mesh);
+    if (badVertices) find('error', 'bad-vertices', part.source, `${part.name} has ${badVertices} vertices that are not numbers`);
+    if (openEdges) find('error', 'open-mesh', part.source, `${part.name} is not closed: ${openEdges} open edges`);
+    if (!(volume > 0)) find('error', 'inside-out', part.source, `${part.name} faces inward (volume ${f(volume)})`);
+  }
+
+  const rank = { error: 0, warning: 1, note: 2 };
+  return {
+    title: preset.title,
+    parts: parts.length,
+    triangles: parts.reduce((n, p) => n + p.mesh.indices.length / 3, 0),
+    neck,
+    bearing: { y: bearing.y, width: bearing.half * 2, depth: bearing.deep * 2 },
+    ...top,
+    below,
+    findings: findings.sort((a, b) => rank[a.level] - rank[b.level]),
+  };
+}
+
+/** Check one capital on its own, as it was built: before it was wound, turned over or put on anything. */
+function checkStorey(capital: Capital, find: Find): Storey {
+  const { core, preset, bench: parts } = capital;
 
   const rings = capital.rings.map((built): RingReport => {
     const { ring, slots, fit, parts: leaves } = built;
@@ -99,21 +153,37 @@ export function check(capital: Capital): Report {
     };
   });
 
+  // The feet of leaves go down behind the bead, where nobody sees them.
+  const bead = parts.filter(({ name }) => name.startsWith('bead')).map(({ mesh }) => mesh);
+  const cover = bead.length ? boxOf(merge(bead)).high[0] : 0;
+  const buried = ([x, y, z]: Point) => y < 0.005 && Math.hypot(x, z) < cover;
+
   // Leaves that vary only hold back from the common shape, so comparing the common shapes covers them too.
   for (const [behind, front] of pairs(capital.rings)) {
     const [leaf, face] = [merge(solidsOf(behind.fit).map(({ mesh }) => mesh)), skin(front.fit.shape)];
-    const points = gaps(behind.slots, front.slots).flatMap((gap) => cuts(leaf, turned(face, gap)));
+    const points = gaps(behind.slots, front.slots).flatMap((gap) => cuts(leaf, turned(face, gap))).filter((point) => !buried(point));
     if (points.length) find('error', 'rings-collide', `rings.${front.index}.standoff`, `rings.${behind.index} pokes through rings.${front.index} ${where(points)}; raise this standoff, or change the rise of either ring`);
   }
+
+  // Leaves may hide a frieze, but not half of it.
+  preset.friezes.forEach((_, i) => {
+    const source = `friezes.${i}`;
+    const frieze = merge(parts.filter((part) => part.source === source).map(({ mesh }) => mesh));
+    const others = merge(parts.filter((part) => /^(rings|volutes)/.test(part.source)).map(({ mesh }) => mesh));
+    const points = others.indices.length && meet(others, frieze) ? cuts(others, frieze) : [];
+    if (points.length) find('error', 'frieze-collides', `${source}.from`, `leaves or volutes run through it ${where(points)}; raise this, or lower the leaves`);
+  });
+
+  if (preset.bell?.wind && preset.volutes?.attach === 'stalks') find('note', 'not-wound', 'bell.wind', 'nothing winds round this bell, because its stalks go straight up to the corners of the abacus');
 
   const volutes = checkVolutes(capital, find);
   const creatures = checkCreatures(capital, find);
 
   // Stalks reach the abacus instead of the leaves.
   const short = core.soffit.y - Math.max(...rings.map((r) => r.top.built), volutes?.attach === 'stalks' ? volutes.top : -Infinity);
-  if (rings.length && short > 0.15 * core.soffit.y) find('warning', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the abacus`);
+  if (rings.length && short > 0.15 * core.soffit.y) find('warning', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the ${preset.abacus ? 'abacus' : 'top of the bell'}`);
   const lip = core.bell(core.soffit.y);
-  if (preset.bell && !preset.block && lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
+  if (preset.bell && preset.abacus && !preset.block && lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
 
   const petals = parts.filter(({ name }) => name.startsWith('abacus/flower-0/petal'));
   if (preset.abacus?.flower && petals.length) {
@@ -128,37 +198,11 @@ export function check(capital: Capital): Report {
     if (wide > SLACK) find('note', 'corners-cut', 'abacus.curve', `the corners of the abacus are cut off, ${f(wide)} wide at the most, because sides that curve in so far do not meet in a point`);
   }
 
-  // The beam lies on the flat top and runs from front to back. Nothing may stand in its way, but creatures may rise beside it.
-  for (const { name, source, mesh } of parts) {
-    const over = (source.startsWith('creatures') ? highestWithin(mesh, core.bearing.half - SLACK) : boxOf(mesh).high[1]) - core.bearing.y;
-    if (over > SLACK) find('error', 'above-top', source, `${name} rises ${f(over)} above the flat top that carries the beam`);
-  }
-
-  // Turned copies share their indices with the original, so one of each kind is enough.
-  const kinds = new Map(parts.map((part) => [part.mesh.indices, part]).reverse() as [Uint32Array, (typeof parts)[number]][]);
-  for (const part of [...kinds.values()].reverse()) {
-    const { openEdges, badVertices, volume } = inspectMesh(part.mesh);
-    if (badVertices) find('error', 'bad-vertices', part.source, `${part.name} has ${badVertices} vertices that are not numbers`);
-    if (openEdges) find('error', 'open-mesh', part.source, `${part.name} is not closed: ${openEdges} open edges`);
-    if (!(volume > 0)) find('error', 'inside-out', part.source, `${part.name} faces inward (volume ${f(volume)})`);
-  }
-
-  const rank = { error: 0, warning: 1, note: 2 };
-  return {
-    title: preset.title,
-    parts: parts.length,
-    triangles: parts.reduce((n, p) => n + p.mesh.indices.length / 3, 0),
-    neck: core.neck,
-    bearing: { y: core.bearing.y, width: core.bearing.half * 2, depth: core.bearing.deep * 2 },
-    rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)),
-    volutes,
-    creatures,
-    findings: findings.sort((a, b) => rank[a.level] - rank[b.level]),
-  };
+  return { rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)), volutes, creatures };
 }
 
 /** Do the volutes have room, between each other, the leaves, the bell and the abacus? */
-function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): VoluteReport | undefined {
+function checkVolutes({ core, preset, bench: parts, rings }: Capital, find: Find): VoluteReport | undefined {
   const { volutes } = preset;
   if (!volutes || !core.volute) return undefined;
   const onStalks = volutes.attach === 'stalks';
@@ -240,7 +284,7 @@ function checkVolutes({ core, preset, parts, rings }: Capital, find: Find): Volu
 }
 
 /** Do creatures leave room for each other, for the abacus and for their own limbs? */
-function checkCreatures({ preset, parts }: Capital, find: Find): CreatureReport | undefined {
+function checkCreatures({ preset, bench: parts }: Capital, find: Find): CreatureReport | undefined {
   if (!preset.creatures) return undefined;
   const all = parts.filter(({ source }) => source.startsWith('creatures'));
   const whole = merge(all.map(({ mesh }) => mesh));

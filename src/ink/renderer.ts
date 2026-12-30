@@ -3,7 +3,7 @@
 // the drawing at high resolution. The page is that plate scaled down, so a drawing does not change with its size.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import type { Capital } from '../model/assemble.ts';
+import { storeysOf, type Capital } from '../model/assemble.ts';
 import type { Part, Point } from '../model/mesh.ts';
 import { Mistake } from '../model/settings.ts';
 import { guideAlong, KNOTS, upright } from './guides.ts';
@@ -178,7 +178,7 @@ export function createInk() {
       mmPerUnit,
       far: reach,
       whole: new THREE.Vector4(whole.x0, whole.y0, whole.x1 - whole.x0, whole.y1 - whole.y0),
-      coreGroups: capital.core.solids.length,
+      coreGroups: storeysOf(capital).reduce((sum, { capital: { core } }) => sum + core.solids.length, 0),
       toLight,
       toLightView: light.matrixWorldInverse.clone().multiply(viewer.matrixWorld),
       lightProjection: light.projectionMatrix,
@@ -316,13 +316,14 @@ function oneGeometry(parts: Part[]) {
 }
 
 /** What the shaders need to know about each part, by number. */
-function tableOf({ parts, rings }: Capital) {
+function tableOf(capital: Capital) {
+  const { parts } = capital;
   const width = 512;
   const table = new Float32Array(width * ceil(parts.length / width) * 4);
   const leaves = leavesOf(parts);
   for (const { id, lobe, ground, leaf } of parts) table.set([lobe, ground ? 1 : 0, leaf ? 1 + 2 * leaves.indexOf(leaf) : 0], (id - 1) * 4);
   // Rings run from back to front.
-  rings.forEach((ring, i) => ring.parts.forEach(({ id }) => (table[(id - 1) * 4 + 1] = 1 - (i + 1) / rings.length)));
+  for (const { capital: { rings } } of storeysOf(capital)) rings.forEach((ring, i) => ring.parts.forEach(({ id }) => (table[(id - 1) * 4 + 1] = 1 - (i + 1) / rings.length)));
   return textureOf(table, width);
 }
 

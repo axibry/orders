@@ -7,8 +7,8 @@ import type { Flower } from './preset.ts';
 
 const { PI, abs, cos, sin, sqrt } = Math;
 
-/** One flower for each side. Its middle is at height `y`, `out` from the axis. Its button goes `deep` into the abacus, and the petals stand free. */
-export function flowers({ size, petals }: Flower, y: number, out: number, deep: number): Solid[][] {
+/** One flower for each of the `sides`. Its middle is at height `y`, `out` from the axis. Its button goes `deep` into the abacus, and the petals stand free. */
+export function flowers({ size, petals }: Flower, y: number, out: number, deep: number, sides: number): Solid[][] {
   const place: Place = (across, up, height) => [across, y + up, out + height];
   const layer = (first: number, behind: number) => Array.from({ length: petals }, (_, i) => solidOf(petal(size, petals, ((i + first) / petals) * 2 * PI, behind), place, 0));
   const solids = [
@@ -16,7 +16,7 @@ export function flowers({ size, petals }: Flower, y: number, out: number, deep: 
     ...layer(0, 0).map((mesh, i) => ({ name: `petal-${i}`, lobe: 1 + i, mesh })),
     { name: 'button', lobe: 1 + petals, mesh: boss([0, 0], 0.24 * size, 0.3 * size, place, deep) },
   ];
-  return Array.from({ length: 4 }, (_, side) => solids.map(({ name, lobe, mesh }): Solid => ({ name: `abacus/flower-${side}/${name}`, source: 'abacus.flower', lobe, mesh: turned(mesh, (side * PI) / 2) })));
+  return Array.from({ length: sides }, (_, side) => solids.map(({ name, lobe, mesh }): Solid => ({ name: `abacus/flower-${side}/${name}`, source: 'abacus.flower', lobe, mesh: turned(mesh, (side * 2 * PI) / sides) })));
 }
 
 /** A thin petal that points along `angle`, clockwise from the top. It is hollow, and turns back at its tip. */

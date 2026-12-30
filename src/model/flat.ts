@@ -38,7 +38,7 @@ export function slab(across: number, up: number, corner: (i: number, j: number) 
     patch(across, up, (i, j) => corners[j][i][face], { lay }),
     patch(across, up, (i, j) => corners[j][i][back], { lay, flip: true }),
     patch(1, up, (i, j) => corners[j][0][i ? face : back], { lay }),
-    patch(1, up, (i, j) => corners[j][across][i ? back : face], { lay }),
+    patch(1, up, (i, j) => corners[j][across][i ? face : back], { lay, flip: true }), // divided like the other side, or a thin piece crosses itself when it is wound
     patch(across, 1, (i, j) => corners[0][i][j ? face : back], { lay }),
     patch(across, 1, (i, j) => corners[up][i][j ? back : face], { lay }),
   ]);

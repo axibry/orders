@@ -31,7 +31,7 @@ function measure(guide: Guide) {
 /** Half the width of a leaf on paper, for each knot of its guide, measured across the lines where the leaf passes closest. */
 function halfWidths(middle: Middle, azimuth: number, seen: (point: Point) => Point, knots: ReturnType<typeof measure>) {
   const turned = ([x, y, z]: Point): Point => [x * Math.cos(azimuth) + z * Math.sin(azimuth), y, z * Math.cos(azimuth) - x * Math.sin(azimuth)];
-  const rows = middle.map(({ centre, edge }) => [centre, edge, [-edge[0], edge[1], edge[2]] as Point].map((point) => seen(turned(point))));
+  const rows = middle.map(({ centre, edges }) => [centre, ...edges].map((point) => seen(turned(point))));
   return knots.map(({ x, y, right, up, apart }) => {
     const far = ([[cx, cy]]: Point[]) => Math.hypot(cx - x, cy - y);
     const nearest = rows.reduce((best, row) => (far(row) < far(best) ? row : best));
