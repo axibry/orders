@@ -4,7 +4,7 @@ precision highp sampler2D;
 
 uniform sampler2D tPlace; // x = how far across the shading lines, y = how far along them, z = how near; all in neck radii. w = part, or 0 for paper
 uniform sampler2D tFace;  // normal as seen by the viewer; w = group
-uniform sampler2D tParts; // one point for each part: x = lobe, y = 1 if it is black, z = how far behind the others it lies, from 0 to 1
+uniform sampler2D tParts; // one point for each part: x = lobe, y = how far behind the others it lies, from 0 to 1
 
 const int CREASE = 1, SEAM = 2, LOBE = 3, FOLD = 4, EDGE = 5, OUTLINE = 6;
 

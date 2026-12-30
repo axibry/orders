@@ -47,6 +47,7 @@ The [README](README.md) says what this is and how to run it.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
 - Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes less than 0.1 s.
 - Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
+- Nothing is filled with solid black. Gaps are shaded like everything else. When the gaps between the lobes of a leaf were black, they looked like seed pods.
 - At the size of a thumbnail, an acanthus still has to read as one leaf. Try `shot tower-of-the-winds --dpi 40`.
 
 ## Before you finish

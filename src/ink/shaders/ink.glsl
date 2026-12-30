@@ -10,8 +10,10 @@ float lines(ivec2 p) {
   return seed.w == 0. ? 0. : clamp(seed.z - length(seed.xy) + .5, 0., 1.);
 }
 
-const int LOOKS = 1;    // to either side along a line, to average what is there
+const int LOOKS = 1;    // to either side along a line, to find where it has to end
 const float STEP = .12; // mm between looks
+const int FAR = 3;      // the same, to average the tone there
+const float STRIDE = .27;
 const float CLOSER = .5; // how much closer than a pitch lines may draw together before some of them end, in powers of 2
 const float ALONE = .5; // up to this tone, lines in one direction carry all of it. Beyond, others cross them
 const float MOST = .7;  // share of the paper that lines in one direction may cover, so that shadows never clot
@@ -20,6 +22,21 @@ const float MOST = .7;  // share of the paper that lines in one direction may co
 float toneAt(vec2 pixel, float mm) {
   vec4 near = textureLod(tTone, pixel / vec2(textureSize(tTone, 0)), max(0., log2(mm * pixelsPerMm)));
   return near.x / max(near.a, .001);
+}
+
+// The tone near a point, averaged along the line that is ruled `at` some mm across a lobe, as far as it goes. Or the line would
+// swell and thin again for every small shadow, and look like a string of beads.
+float toneAlong(vec2 pixel, vec2 along, float at, float lobe, float mm) {
+  float sum = 0., count = 0.;
+  for (int i = -FAR; i <= FAR; i++) {
+    vec2 step = STRIDE * pixelsPerMm * along;
+    // Keep clear of the end of the line, or the tone of what lies beyond it gets mixed in.
+    vec4 beyond = place(ivec2(pixel + (float(i) + .5 * sign(float(i))) * step));
+    if (i != 0 && (partOf(beyond).x != lobe || abs(beyond.x * mmPerUnit - at) > .5 * pitch)) continue;
+    sum += toneAt(pixel + float(i) * step, mm);
+    count++;
+  }
+  return sum / count;
 }
 
 // What part of a tone the lines carry, or the lines that cross them.
@@ -50,13 +67,15 @@ vec2 change(ivec2 p, ivec2 step) {
 // Lines ruled over the surface, a pitch apart where it is widest and faces the viewer. `way` points across them.
 // `crossing` lines are only drawn where a whole area is dark, not in narrow grooves.
 float ruled(ivec2 p, vec2 way, bool crossing) {
-  float carried = share(toneAt(vec2(p) + .5, pitch), crossing);
-  if (carried < .03) return 0.;
   // mm on the surface for each mm on paper, across the lines: how much closer they look than they are ruled.
   vec2 steep = vec2(dot(change(p, ivec2(1, 0)), way), dot(change(p, ivec2(0, 1)), way)) / unitsPerPixel;
   float crowd = max(length(steep), .01);
   vec2 across = steep / crowd, along = vec2(-across.y, across.x);
   float at = dot(place(p).xy, way) * mmPerUnit, lobe = partOf(place(p)).x;
+
+  vec2 here = vec2(p) + .5;
+  float carried = share(crossing ? toneAt(here, pitch) : toneAlong(here, along, at, lobe, pitch), crossing);
+  if (carried < .03) return 0.;
 
   // Where lines draw together, or are too many for a light tone, every second one ends, and the others swell to make up for it.
   float level = max(max(0., log2(crowd) - CLOSER), log2(finest * crowd / (pitch * carried)));
@@ -68,11 +87,10 @@ float ruled(ivec2 p, vec2 way, bool crossing) {
     float room = spacing / crowd * (k == 0 ? 1. + ending : 1. - ending);
     if (abs(off) > .5 * max(room * MOST, finest) + 1. / pixelsPerMm) continue; // no line can be as wide as that
     // Look along the middle of the line, so that it narrows and ends cleanly instead of being cut on a slant.
-    vec2 middle = vec2(p) + .5 - off * pixelsPerMm * across;
-    float width = 0.;
+    vec2 middle = here - off * pixelsPerMm * across;
+    float tone = crossing ? toneAt(middle, 4. * pitch) : toneAlong(middle, along, n * spacing, lobe, STEP), width = 0.;
     for (int i = -LOOKS; i <= LOOKS; i++) {
       vec2 look = middle + float(i) * STEP * pixelsPerMm * along;
-      float tone = toneAt(look, crossing ? 4. * pitch : STEP);
       width += min(room * min(MOST, share(tone, crossing)), widest(ivec2(look), lobe)) / float(2 * LOOKS + 1);
     }
     // Under a pixel wide, a line covers only that much of it, so that strokes taper to a point.
@@ -105,6 +123,6 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   if (show > 2) { color = vec4(debug(p), 1.); return; }
   float ink = show == 2 ? 0. : lines(p);
-  if (show != 1 && place(p).w > 0.) ink = max(ink, partOf(place(p)).y > 0. ? 1. : shading(p));
+  if (show != 1 && place(p).w > 0.) ink = max(ink, shading(p));
   color = vec4(vec3(1. - ink), 1.);
 }

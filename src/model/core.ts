@@ -48,7 +48,7 @@ export const square = (runs: Run[]): Mesh =>
     ),
   );
 
-export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'black'> {
+export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh'> {
   /** Which lobe of a leaf it belongs to, if the leaf has any. */
   lobe?: number;
 }

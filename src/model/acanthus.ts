@@ -27,8 +27,8 @@ interface Piece {
   free?(t: number): number;
   /** Lies on the leaf, like a rib. */
   laid?: boolean;
-  /** Drawn solid black, like the bottom of a deep hole. */
-  black?: boolean;
+  /** The bottom of a gap, which lies below the face. */
+  sunk?: boolean;
 }
 
 /** A piece and the lobe it belongs to. Lobe 0 is the top one. */
@@ -43,7 +43,7 @@ const degrees = PI / 180;
 /** The solids of a nested leaf, as if it faced the viewer. */
 export function acanthus(shape: LeafShape): Solid[] {
   const strips = layout(shape);
-  const solids = strips.map((strip) => ({ name: `/${strip.name}`, source: '', lobe: strip.lobe, black: strip.black, mesh: solidOf(shape, strip) }));
+  const solids = strips.map((strip) => ({ name: `/${strip.name}`, source: '', lobe: strip.lobe, mesh: solidOf(shape, strip) }));
   // Rule the leaflets of a lobe as if they were one surface, or each would have to find room for a line of its own.
   for (const lobe of new Set(strips.map((strip) => strip.lobe))) {
     const own = strips.flatMap((strip, i) => (strip.lobe === lobe && !strip.laid ? [{ x: strip.at(0, 0)[0], rulings: solids[i].mesh.rulings }] : [])).sort((a, b) => a.x - b.x);
@@ -60,7 +60,7 @@ export function acanthus(shape: LeafShape): Solid[] {
 
 /** The face of a nested leaf without its edges, for checks. The floors of the eyes are part of it, but not what lies on it. */
 export const faceOf = (shape: LeafShape): Mesh =>
-  merge(layout(shape).filter(({ laid, black }) => !laid || black).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j)[0])));
+  merge(layout(shape).filter(({ laid, sunk }) => !laid || sunk).map((strip) => patch(ACROSS - 2, strip.rows.length - 2, (i, j) => bent(shape, strip, i + 1, j)[0])));
 
 // ---- The flat leaf ----------------------------------------------------------------------------------------------
 
@@ -90,7 +90,7 @@ const SPREAD = 78 * degrees; // how far to either side the leaflets of the top l
 const SPAN = 0.78; // half the width of the top lobe, as a share of the leaf's
 const BROAD = 0.8; // how much of its height the rim of a lobe keeps near the foot
 const FADE = 0.2; // the same for the ridges between leaflets, so that near the foot each lobe is one broad channel
-const FLOOR = -0.008; // how far the dark floor of an eye lies below the face; less than the gap between two rings
+const FLOOR = -0.008; // how far the floor of an eye lies below the face; less than the gap between two rings
 
 /** The pieces of the leaf, laid out flat. Lobes further down lie over those further up. */
 export function layout({ slot, look, spine, row }: LeafShape): Strip[] {
@@ -294,11 +294,11 @@ function pipeOf({ y, at, hole }: Pipe, height: number, ground: number): Piece {
   };
 }
 
-/** What shows through an eye: darkness, a little below the face of the leaf. It is `wider` than the gap on either side, so that the lobes hide its edge. */
+/** The floor of an eye, always in shadow. It is `wider` than the gap on either side, so that the lobes hide its edge. */
 const floorOf = ({ low, high, line, gap }: Eye, wider: number): Piece => ({
   name: 'eye',
   laid: true,
-  black: true,
+  sunk: true,
   rows: Array.from({ length: 17 }, (_, j) => j / 16),
   at: (a, t) => { const y = mix(low - 0.01, high, t); return [line(y) + a * (gap(y) / 2 + wider * sqrt(1 - t ** 4)), y]; },
   relief: () => FLOOR,

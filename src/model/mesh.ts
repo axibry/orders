@@ -20,8 +20,6 @@ export interface Part {
   /** The preset path that made it, so a mark on the page leads back to a setting. */
   source: string;
   mesh: Mesh;
-  /** Drawn solid black, like the bottom of a deep hole. */
-  black?: boolean;
 }
 
 /** `Math.hypot` is many times slower, and this runs several times for every vertex. */

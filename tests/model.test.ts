@@ -56,9 +56,9 @@ describe('nested leaves', () => {
 
   it('are open between their lobes', () => {
     const parts = leaf();
-    const solid = merge(parts.filter(({ black }) => !black).map(({ mesh }) => mesh));
+    const solid = merge(parts.filter(({ name }) => !name.endsWith('/eye')).map(({ mesh }) => mesh));
     for (const side of ['left-0', 'left-1', 'right-0', 'right-1']) {
-      // Look from the viewer at the darkness in the widest part of the gap. Nothing of the leaf may stand in the way.
+      // Look from the viewer at the floor of the gap, where it is widest. Nothing of the leaf may stand in the way.
       const { positions } = parts.find(({ name }) => name.endsWith(`${side}/eye`))!.mesh;
       const [x, y, z] = positions.slice(3 * (7 * 9 + 4)); // the eighth row of 17, and the fifth column of 9
       const sight: Point[] = [[x, y, z + 0.001], [x, y, 9], [x, y + 1e-4, 9]];

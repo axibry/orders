@@ -46,7 +46,7 @@ void main() {
   float dark = max(inShadow(point, normal), 1. - smoothstep(-.02, .06, light));
 
   // What lies behind gets an even tone at least, so that the leaves in front of it stand out.
-  float bright = max(ground * partOf(here).z, halftone * clamp(1. - light / WHITE, 0., 1.));
+  float bright = max(ground * partOf(here).y, halftone * clamp(1. - light / WHITE, 0., 1.));
   // Shadow is darkest where it begins. Beyond that, light thrown back from behind keeps the shape of things readable.
   float deep = depthBetween(point);
   float shaded = shade * (.7 + .3 * smoothstep(-.9, -.1, light)) + recess * deep;

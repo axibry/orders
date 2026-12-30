@@ -72,7 +72,7 @@ export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capita
 export function flat(preset: Raw) {
   const scale = 900; // pixels for each neck radius
   const leaves = capitalFrom(preset).capital.rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => {
-    const pieces = layout(fit.shape).sort((a, b) => Number(b.black ?? 0) - Number(a.black ?? 0)); // the floors of the eyes lie below everything
+    const pieces = layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)); // the floors of the eyes lie below everything
     const outlines = pieces.map(({ rows, at }) => [...rows.map((t) => at(-1, t)), ...rows.map((t) => at(1, t)).reverse()]);
     const [x, y] = [0, 1].map((k) => Math.max(...outlines.flat().map((point) => point[k])));
     return { index, pieces, outlines, width: 2 * x * scale + 80, height: y * scale + 80 };
@@ -89,11 +89,11 @@ export function flat(preset: Raw) {
   let left = 0;
   for (const { index, pieces, outlines, width } of leaves) {
     const onSheet = ([x, y]: [number, number]) => [left + width / 2 + x * scale, sheet.height - 40 - y * scale] as const;
-    pieces.forEach(({ lobe, black }, i) => {
+    pieces.forEach(({ lobe, sunk }, i) => {
       const outline = new Path2D();
       for (const point of outlines[i]) outline.lineTo(...onSheet(point));
       outline.closePath();
-      pen.fillStyle = black ? '#000' : `hsl(${lobe * 137.5} 55% 75%)`;
+      pen.fillStyle = sunk ? '#000' : `hsl(${lobe * 137.5} 55% 75%)`;
       pen.fill(outline);
       pen.stroke(outline);
     });
