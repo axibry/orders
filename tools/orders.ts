@@ -12,7 +12,7 @@ import { recipeIn, stamp } from '../src/app/png.ts';
 import { change, parsed, type Recipe } from '../src/app/recipe.ts';
 import { explain, problems } from '../src/app/words.ts';
 import type { Probe } from '../src/ink/renderer.ts';
-import { inkSettings, readInk, readView, shows, viewSettings } from '../src/ink/settings.ts';
+import { inkSettings, readInk, readView, shows, SMALL, viewSettings } from '../src/ink/settings.ts';
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
 import { abacusSettings, beadSettings, bellSettings, moldingSettings, randomPreset, readPreset, ringSettings } from '../src/model/preset.ts';
@@ -77,10 +77,11 @@ const commands: Record<string, Command> = {
 
   views: {
     use: '<preset>',
-    help: 'one drawing in every view: ink, lines, hatching, tone, shadow, parts, normals, depth, and why each line is there',
+    help: 'one drawing in every view that --show can give, side by side',
     async run([name]) {
       const recipe = load(name);
-      return montage(shows.map((show) => ({ caption: show, recipe: { ...recipe, view: { dpi: 150, ...recipe.view, show } } })), 4, nameFor(name, 'views'));
+      const draft = (show: string) => !['ink', 'lines', 'hatching', 'why'].includes(show); // only lines need care
+      return montage(shows.map((show) => ({ caption: show, recipe: { ...recipe, view: { dpi: 150, draft: draft(show), ...recipe.view, show } } })), 4, nameFor(name, 'views'));
     },
   },
 
@@ -104,6 +105,17 @@ const commands: Record<string, Command> = {
         return { recipe, caption: String(recipe.preset.title ?? name) };
       });
       return montage(items, 3, 'sheet');
+    },
+  },
+
+  flat: {
+    use: '<preset>',
+    help: 'leaves with lobes as they are laid out, before they are bent into place',
+    async run([name]) {
+      const recipe = load(name);
+      const url = await withPage((page) => page.evaluate((preset) => window.orders.flat(preset).toDataURL(), recipe.preset));
+      const file = save(decode(url), nameFor(name, 'flat'));
+      return print({ file }, () => file);
     },
   },
 
@@ -239,7 +251,8 @@ async function draw(page: Page, recipe: Recipe): Promise<{ drawing: Drawing; png
   return { drawing, png: decode(url), report };
 }
 
-async function montage(items: { caption: string; recipe: Recipe }[], across: number, name: string) {
+async function montage(large: { caption: string; recipe: Recipe }[], across: number, name: string) {
+  const items = large.map(({ caption, recipe }) => ({ caption, recipe: { ...recipe, ink: { neck: SMALL, ...recipe.ink } } }));
   const { url, dpi, width, height } = await withPage((page) =>
     page.evaluate(([items, across]) => {
       const { sheet, dpi } = window.orders.montage(items, across);
@@ -367,7 +380,7 @@ ${Object.entries(commands).map(([name, { use, help }]) => `  ${`${name} ${use}`.
 A preset is a name in presets/, a JSON file, a picture made by \`shot\`, or random:<seed>.\n
   --set path=value   change a setting, as often as you like; \`settings\` lists the paths
   --show view        ${shows.join(', ')}
-                     (why: outlines black, edges blue, folds red, seams green, creases orange)
+                     (why: outlines black, edges blue, folds red, lobes purple, seams green, creases orange)
   --at part          look closely at one part, such as rings.1/leaf-03
   --crop x0,y0,x1,y1 look closely at an area, in neck radii: x from the axis, y from the foot of the bell
   --yaw, --tilt      turn the capital, or look from above, in degrees

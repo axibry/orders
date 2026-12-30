@@ -86,6 +86,9 @@ canvas {
     gap: 9mm 2mm;
     padding: 0;
   }
+  .sheet a {
+    break-inside: avoid;
+  }
   .sheet p {
     display: none;
   }
@@ -100,7 +103,6 @@ canvas {
 }
 
 .editor section {
-  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -142,16 +144,6 @@ canvas {
   font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
 }
 
-/* Lies on the paper beside the shaft, so that a long answer does not push the drawing about. */
-.editor .answer {
-  position: absolute;
-  left: 2rem;
-  bottom: 5.25rem;
-  padding: 0.25rem 0.5rem 0.25rem 0;
-  background: var(--paper);
-  pointer-events: none;
-}
-
 .editor footer {
   display: flex;
   align-items: center;
@@ -182,8 +174,22 @@ canvas {
 }
 
 .editor aside {
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-left: 1px solid var(--rule);
+}
+
+.editor .settings {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.editor .answer {
+  height: 9rem; /* so that a long answer does not push anything about */
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--rule);
 }
 
 .editor .lil-gui {
@@ -212,5 +218,8 @@ canvas {
   }
   .editor aside {
     border: 0;
+  }
+  .editor .answer {
+    order: -1;
   }
 }

@@ -98,7 +98,7 @@ vec3 debug(ivec2 p) {
   if (show == 6) return hue(partOf(here).x) * (.8 + .2 * facing.z);
   if (show == 7) return hue(facing.w) * (.8 + .2 * facing.z);
   if (show == 8) return facing.xyz * .5 + .5;
-  return vec3(clamp(.5 + here.z * .35, 0., 1.)); // 9: depth
+  return vec3(clamp(.5 + here.z * .25, 0., 1.)); // 9: depth
 }
 
 void main() {

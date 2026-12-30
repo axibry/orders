@@ -16,7 +16,7 @@ it('draws at print size, the same each time, and whatever the resolution', async
         return { width, height, data: pen.getImageData(0, 0, width, height).data };
       };
       const ink = ({ data }: { data: Uint8ClampedArray }) => data.reduce((sum, v, i) => sum + (i % 4 === 1 ? 255 - v : 0), 0) / (data.length / 4) / 255;
-      const recipe = { preset: presets.pergamene };
+      const recipe = { preset: presets.pergamene, ink: { neck: 36 } };
       const { frame, width } = draw({ ...recipe, view: { dpi: 200 } });
       const first = pixels();
       // The shaft is 2 neck radii wide and 36 mm on paper. Look for both of its sides in the last row.
@@ -37,6 +37,33 @@ it('draws at print size, the same each time, and whatever the resolution', async
   expect(seen.ink).toBeGreaterThan(0.1);
   expect(seen.ink).toBeLessThan(0.4);
   expect(Math.abs(seen.finerInk - seen.ink)).toBeLessThan(0.02);
+});
+
+it('draws a large page in tiles that fit together', async () => {
+  const seen = await withPage((page) =>
+    page.evaluate(() => {
+      const { draw, canvas, presets } = window.orders;
+      const recipe = { preset: presets.pergamene };
+      const pixels = (x: number, y: number, width: number, height: number) => {
+        const copy = Object.assign(document.createElement('canvas'), { width, height });
+        const pen = copy.getContext('2d')!;
+        pen.drawImage(canvas(), x, y, width, height, 0, 0, width, height);
+        return pen.getImageData(0, 0, width, height).data;
+      };
+      const { frame, width, height } = draw({ ...recipe, view: { dpi: 200 } });
+      // A detail is one tile. Take it from the middle, where the tiles of the whole page meet, and at a step of 64 pixels, as tiles are.
+      const unit = 25.4 / 200 / 30; // neck radii for each pixel: the neck is 60 mm across
+      const [size, left, below] = [256, 64 * Math.round(width / 128) - 128, 64 * Math.round(height / 128) - 128];
+      const part = pixels(left, height - below - size, size, size);
+      const [x0, y0] = [frame.x0 + left * unit, frame.y0 + below * unit];
+      const detail = draw({ ...recipe, view: { dpi: 200, crop: [x0, y0, x0 + size * unit, y0 + size * unit] } });
+      const alone = pixels(0, 0, size, size);
+      return { width, detail: [detail.width, detail.height], differ: part.filter((v, i) => Math.abs(v - alone[i]) > 40).length / part.length, ink: part.filter((v) => v < 128).length / part.length };
+    }),
+  );
+  expect(seen.detail).toEqual([256, 256]);
+  expect(seen.ink).toBeGreaterThan(0.05);
+  expect(seen.differ).toBeLessThan(0.001);
 });
 
 it('writes the recipe into a picture as valid PNG chunks', () => {

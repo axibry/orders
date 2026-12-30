@@ -1,6 +1,7 @@
 // What the page can do, as plain functions. The page uses them itself, and tools reach them as `window.orders`.
 import { createInk, type Probe } from '../ink/renderer.ts';
 import { readInk, readView, type Box } from '../ink/settings.ts';
+import { layout } from '../model/acanthus.ts';
 import { assemble, type Capital } from '../model/assemble.ts';
 import { check, type Report } from '../model/check.ts';
 import { readPreset } from '../model/preset.ts';
@@ -67,6 +68,46 @@ export const probe = (x: number, y: number): Probe => ink!.probe(x, y);
 /** Is anything wrong with this preset, and what did the solver change? */
 export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capital);
 
+/** The nested leaves of a capital as they are laid out flat, before they are bent. Each lobe has its colour, each leaflet its number at its tip. */
+export function flat(preset: Raw) {
+  const scale = 900; // pixels for each neck radius
+  const leaves = capitalFrom(preset).capital.rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => {
+    const pieces = layout(fit.shape).sort((a, b) => Number(b.black ?? 0) - Number(a.black ?? 0)); // the floors of the eyes lie below everything
+    const outlines = pieces.map(({ rows, at }) => [...rows.map((t) => at(-1, t)), ...rows.map((t) => at(1, t)).reverse()]);
+    const [x, y] = [0, 1].map((k) => Math.max(...outlines.flat().map((point) => point[k])));
+    return { index, pieces, outlines, width: 2 * x * scale + 80, height: y * scale + 80 };
+  });
+  if (!leaves.length) throw new Mistake('No ring of this capital has lobes, and only leaves with lobes are laid out flat');
+  const sheet = document.createElement('canvas');
+  sheet.width = leaves.reduce((sum, { width }) => sum + width, 0);
+  sheet.height = Math.max(...leaves.map(({ height }) => height));
+  const pen = sheet.getContext('2d')!;
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, sheet.width, sheet.height);
+  pen.font = '14px sans-serif';
+  pen.textAlign = 'center';
+  let left = 0;
+  for (const { index, pieces, outlines, width } of leaves) {
+    const onSheet = ([x, y]: [number, number]) => [left + width / 2 + x * scale, sheet.height - 40 - y * scale] as const;
+    pieces.forEach(({ lobe, black }, i) => {
+      const outline = new Path2D();
+      for (const point of outlines[i]) outline.lineTo(...onSheet(point));
+      outline.closePath();
+      pen.fillStyle = black ? '#000' : `hsl(${lobe * 137.5} 55% 75%)`;
+      pen.fill(outline);
+      pen.stroke(outline);
+    });
+    pen.fillStyle = '#000';
+    pen.fillText(`rings.${index}`, left + width / 2, sheet.height - 12);
+    for (const { name, at } of pieces) {
+      if (name.includes('leaflet')) pen.fillText(name.slice(name.lastIndexOf('-') + 1), ...onSheet(at(0, 0.96)));
+      else if (!name.endsWith('eye')) pen.fillText(name, ...onSheet(at(0, 0.5)));
+    }
+    left += width;
+  }
+  return sheet;
+}
+
 /** Draw several recipes on one canvas, in rows, each with a caption. All stand on the same line. */
 export function montage(items: { recipe: Recipe; caption: string }[], columns: number, paper = '#f6f2e9') {
   const shots = items.map(({ recipe, caption }) => {
@@ -75,7 +116,7 @@ export function montage(items: { recipe: Recipe; caption: string }[], columns: n
   });
   const dpi = Math.max(...shots.map((s) => s.dpi));
   const line = Math.max(16, Math.round(dpi / 14));
-  const cell = { width: Math.max(...shots.map((s) => s.width)), height: Math.max(...shots.map((s) => s.height)) + 2 * line };
+  const cell = { width: Math.max(...shots.map((s) => s.width)) + line, height: Math.max(...shots.map((s) => s.height)) + 2 * line };
   const sheet = document.createElement('canvas');
   sheet.width = cell.width * Math.min(columns, shots.length);
   sheet.height = cell.height * Math.ceil(shots.length / columns);

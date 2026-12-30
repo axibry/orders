@@ -30,6 +30,9 @@ export function readInk(raw: Raw = {}): InkSettings {
   return values;
 }
 
+/** Size of a neck on a contact sheet, in mm on paper. Drawings side by side are smaller than one alone. */
+export const SMALL = 36;
+
 /** What to show. The order matters: the shader knows them by number. */
 export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why'] as const;
 

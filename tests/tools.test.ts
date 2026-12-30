@@ -21,7 +21,7 @@ const orders = (...args: string[]) => {
 
 it('saves pictures that can be drawn again and questioned', () => {
   const file = join(folder, 'shot.png');
-  expect(orders('shot', 'two-tiers', '--set', 'rings.1.turn=120', '--dpi', '100', '-o', file).code).toBe(0);
+  expect(orders('shot', 'two-tiers', '--set', 'rings.1.turn=120', '--set', 'ink.neck=36', '--dpi', '100', '-o', file).code).toBe(0);
   expect(recipeIn(readFileSync(file))).toMatchObject({ preset: { title: 'Two tiers' }, view: { dpi: 100 } });
   expect(orders('probe', file, '112,100').said).toMatch(/part {4}rings\.1\/leaf-00/);
 });
@@ -43,6 +43,7 @@ it.each([
   [['shot', 'pergamene', '--show', 'colour'], 'There are ink, lines'],
   [['shot', 'pergamene', '--yaw', 'left'], 'view.yaw: expected a number'],
   [['shot', 'pergamene', '--jaw', '30'], "Unknown option '--jaw'"],
+  [['flat', 'pergamene'], 'No ring of this capital has lobes'],
 ])('explains %j without a stack trace', (args, hint) => {
   const { code, said } = orders(...args);
   expect({ code, said }).toEqual({ code: 1, said: expect.stringContaining(hint) });

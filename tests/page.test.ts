@@ -18,15 +18,25 @@ it('keeps every change in its address, and explains one that cannot work', async
     await page.waitForFunction(() => location.hash.includes('flare'));
     const address = await page.evaluate(() => location.hash);
 
+    const drawing = page.locator('.drawing canvas');
+    await drawing.click();
+    const answer = await page.locator('.answer').textContent();
+    await drawing.hover();
+    await page.mouse.wheel(0, -500);
+    await page.waitForFunction(() => location.hash.includes('view.crop'));
+    const closer = await page.evaluate(() => location.hash);
+
     await page.getByText('All capitals').click();
     await page.locator('.sheet a').first().waitFor();
-    return { refused, title, drawings, address, places: await page.locator('.sheet a').count() };
+    return { refused, title, drawings, address, answer, closer, places: await page.locator('.sheet a').count() };
   });
   expect(seen).toEqual({
     refused: 'rings.9.turn: there is no rings.9 (the list has 2)',
     title: 'Crocket',
     drawings: 1,
     address: '#crocket&rings.0.turn=120&bell.flare=0.1',
+    answer: expect.stringMatching(/^At \d+,\d+:\n/),
+    closer: expect.stringMatching(/^#crocket&rings\.0\.turn=120&bell\.flare=0\.1&view\.crop=\[[-\d.,]+\]$/),
     places: readdirSync(new URL('../presets', import.meta.url)).length,
   });
 });

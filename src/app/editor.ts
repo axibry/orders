@@ -23,10 +23,12 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
     <section>
       <header><a href="#">All capitals</a><h1></h1><p></p></header>
       <div class="drawing"></div>
-      <pre class="answer">Scroll to look closer. Drag to move.\nClick to ask what is there and why it is inked.</pre>
       <footer><pre class="findings"></pre></footer>
     </section>
-    <aside></aside>`;
+    <aside>
+      <div class="settings"></div>
+      <pre class="answer">Scroll to look closer. Drag to move.\nClick to ask what is there and why it is inked.</pre>
+    </aside>`;
   const part = (selector: string) => main.querySelector<HTMLElement>(selector)!;
   part('h1').textContent = document.title;
   part('header p').textContent = String(presets[name].note ?? '');
@@ -59,11 +61,12 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   const fill = (recipe: Recipe, draft: boolean) => {
     const { x0, y0, x1, y1 } = frameOf(recipe);
     scene = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, perPixel: Math.max((x1 - x0) / room.clientWidth, (y1 - y0) / room.clientHeight) };
-    const perMm = 2 / Number(recipe.ink!.neck);
-    draw({ ...recipe, view: { ...recipe.view, draft, dpi: (devicePixelRatio / scene.perPixel) * perMm * 25.4 } });
+    draw({ ...recipe, view: { ...recipe.view, draft, dpi: dpiOn(recipe) } });
     canvas().style.width = `${canvas().width / devicePixelRatio}px`;
     if (canvas().parentElement !== room) room.replaceChildren(canvas());
   };
+  /** Dots per inch of the paper on the screen as it is now. */
+  const dpiOn = (recipe: Recipe) => (devicePixelRatio / scene.perPixel) * (2 / Number(recipe.ink!.neck)) * 25.4;
   /** Show the outcome under the drawing. A setting that cannot work is explained there too. */
   const told = (work: () => string | void) => {
     try {
@@ -133,7 +136,7 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
 
   // ---- Sliders ----
 
-  const gui = new GUI({ container: part('aside'), title: 'Settings' });
+  const gui = new GUI({ container: part('.settings'), title: 'Settings' });
   const now = changed(original) as { preset: Raw; ink: Raw; view: Raw };
   const slider = (folder: GUI, holder: Raw, key: string, path: string, ...range: unknown[]) => {
     const start = path.split('.').reduce((at: any, step) => at[step], path.startsWith('ink.') || path.startsWith('view.') ? original : original.preset);
@@ -179,7 +182,8 @@ export function showEditor(main: HTMLElement, name: string, given: string[], lef
   button('Copy command', () => navigator.clipboard.writeText(['npm run orders -- shot', name, ...[...changes].map(([path, value]) => `--set ${path}=${quoted(value)}`)].join(' ')));
   button('Save picture', async () => {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(await pictureOf(change(changed({ preset: presets[name] }), 'view.dpi', PRINTER)));
+    const dpi = Math.max(PRINTER, dpiOn(changed(original))); // a detail is saved as sharp as it is on the screen
+    link.href = URL.createObjectURL(await pictureOf(change(changed({ preset: presets[name] }), 'view.dpi', dpi)));
     link.download = `${name}.png`;
     link.click();
     URL.revokeObjectURL(link.href);
