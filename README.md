@@ -81,7 +81,7 @@ Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower
 
 Random settings give capitals that look like nobody's. So here a number does not make a capital. It makes up a people with habits: what a capital is to them, a number they count in, a ratio they divide heights by, a leaf they carve, an ornament they love, and a way with moldings. Then they build three, one early, one high and one late, and those habits decide everything about them. That is why the three look like finds from one place.
 
-> No. 17, Haluket. To them a capital was a cup of leaves. They counted in eights, divided heights by 4 : 3, carved leaves that curl into hooks, and loved palmettes.
+> No. 17, Haluket. To them a capital was a cup of leaves. They counted in eights, divided heights by 4:3, carved leaves that curl into hooks, and loved palmettes.
 
 The three also have a history, much like real ones. The early capital is the bare idea, such as a cushion with a slab on it. The high one shows all that is theirs. The late one joins what had been apart, as the Romans did when they put Ionic scrolls on Corinthian leaves. That makes it much richer, but only a little taller. Haluket went from four uncut leaves on a bare bell to two rings of hooks under a pair of scrolls.
 

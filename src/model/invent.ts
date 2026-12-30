@@ -93,7 +93,7 @@ type Idea = keyof typeof ideas;
 /** Some ideas leave more room for invention than others. */
 const often: Idea[] = ['cup', 'cup', 'bud', 'bud', 'basket', 'basket', 'hourglass', 'hourglass', 'tower', 'tower', 'bundle', 'bundle', 'canopy', 'canopy', 'scrolls', 'branches', 'branches', 'grove', 'beasts', 'beasts'];
 
-const ratios: [number, string][] = [[1.25, '5 : 4'], [4 / 3, '4 : 3'], [sqrt(2), 'the diagonal of a square to its side'], [1.5, '3 : 2'], [(1 + sqrt(5)) / 2, 'the golden section'], [5 / 3, '5 : 3']];
+const ratios: [number, string][] = [[1.25, '5:4'], [4 / 3, '4:3'], [sqrt(2), 'the diagonal of a square to its side'], [1.5, '3:2'], [(1 + sqrt(5)) / 2, 'the golden section'], [5 / 3, '5:3']];
 const numbers = ['', '', '', '', 'fours', 'fives', 'sixes', 'sevens', 'eights', 'nines', 'tens', 'elevens', 'twelves', 'thirteens'];
 const ornaments = { rosettes: 'rosettes', palmettes: 'palmettes', lotus: 'open flowers', scrolls: 'running scrolls', plait: 'plaited bands', lozenges: 'lozenges', stairs: 'stepped lozenges' } as const;
 
