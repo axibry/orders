@@ -1,0 +1,109 @@
+# Sources
+
+What the drawings follow, and what was taken from it. Where no picture was followed, it says so. The links lead to free copies.
+
+## Capitals
+
+| Preset | Drawn after | Taken from it |
+|---|---|---|
+| `tower-of-the-winds` | Stuart and Revett, ch. III, [pl. VII](https://library.si.edu/image-gallery/75279) | The whole capital, and the proportions of its acanthus |
+| | [Ward 1896], fig. 151 | How a Greek acanthus is built: an eye where two lobes part, and a pipe below each eye |
+| `ionic` | Stuart and Revett, ch. II, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519519_0059) and [pl. VII](https://library.si.edu/image-gallery/75278) | Front, plan and side, and the form of the volute |
+| `corinthian` | Stuart and Revett, ch. V, [pl. VIII](https://library.si.edu/image-gallery/75281) and [pl. IX](https://library.si.edu/image-gallery/75400). They call the Library of Hadrian a "stoa or portico" | Front, plan, and the view of a corner |
+| `aeolic` | [Haddon 1895], fig. 83, after J. T. Clarke | Volutes and palmette. The picture is only 196 pixels wide, so the details are guesses |
+| `persian` | [Rawlinson], pl. XLVIII | The outlines of the bulls, and the saddle between them |
+| | [Dieulafoy 1888], pp. 115, 117, 307 and 308 | How far things stand out |
+| `pergamene` | A pen drawing without a caption, given to this project. We still have to find out where it comes from | Blunt leaves side by side right under the abacus, and broad ones in its corners |
+
+`aeolic-leaves` and `persian-leaves` mix parts of these. The program made up the ones that begin with `lost-`.
+
+The bulls were compared with other pictures of Persepolis and Susa: [Fenn 1920], no. 16; [Britannica], fig. 4; [Fergusson 1893], figs. 92, 95, 96 and 98; [Smith and Slater 1882], figs. 35b and 36; [Hamlin 1909], fig. 21.
+
+### No picture was followed
+
+These rest on common knowledge, so they are the first to check against real ones:
+
+- `crocket`, `water-leaf`, `lotus`, `palm`, `flutes`, `reeds`, `two-tiers` and `three-tiers`. Their first shapes come from the prototype, which names no sources.
+- All patterns in `frieze.ts`, pearls and ropes, and the coiled horns of the rams.
+
+## Ink and sliders
+
+| What | After |
+|---|---|
+| Shading lines that are ruled on the paper, which way they run, and how close they lie | Stuart and Revett, ch. III, [pl. VII](https://library.si.edu/image-gallery/75279) |
+| `leafletTip`, from pointed Greek leaflets to round Roman ones | [Ward 1896], figs. 151 and 153 to 155 |
+
+## Histories of lost civilizations
+
+These come from texts. No pictures were followed.
+
+| In `invent.ts` | In the real world |
+|---|---|
+| First capitals are bare, and late ones join what was apart | Egypt went from square piers to capitals that combine all earlier motifs ([Perrot and Chipiez 1883], "The Pier and Column"). The Roman Composite capital is made of an Ionic and a Corinthian one ([Hamlin 1909], ch. VIII) |
+| Late ones are much richer, but only a little taller | On columns of the same thickness, the Corinthian capital of [Vitruvius] is only twice as high as his Tuscan one (IV.1.11 and IV.7.3) |
+| One people in ten builds towers | Persepolis, though its side porches had only the animals ([Rawlinson], ch. V). The temple of Nectanebo at Philae ([Perrot and Chipiez 1883], fig. 94). The cave at Karli ([Fergusson 1891], fig. 56) |
+| One in ten grows plain again | The cushion of late Greek Doric is "low and sometimes quite conical" ([Tarbell 1905], ch. III). Late English capitals were "mostly moulded, not carved" ([Gardner 1927], ch. VI) |
+
+## Seen, but not used yet
+
+| What | Where |
+|---|---|
+| A bell of hanging petals between ropes, under a round slab with a frieze | [Fergusson 1891], figs. 5 and 6 (Sankissa, Tirhoot) |
+| A ribbed cushion in an open box, under slabs that step out | [Fergusson 1891], figs. 50 and 56 (Bedsa, Karli) |
+| A very wide, thin slab with buds that hang from its corners | [Fergusson 1891], fig. 152 (Moodbidri) |
+| A pot with leaves that fall over it from the corners of the slab | [Fergusson 1891], figs. 82 and 180 (Nassick, Orissa) |
+| Brackets, some with hanging buds | [Fergusson 1891], figs. 108, 116 and 207 to 209; [Ward 1909], fig. 328 |
+| Corinthian leaves as they were carved in Gandhara | [Fergusson 1891], figs. 94 and 95 (Jamalgiri) |
+| Stepped frets | [Spinden 1928], fig. 54 (Mitla) |
+| Colonnettes bound with rings, and lozenges between them | [Stephens 1848, vol. 2], engraving 15 (Kewick) |
+| Hooks that stand out from a wall | [Stephens 1848, vol. 1], engravings 10 and 11 (Uxmal) |
+| A square block with a figure on it | [Charnay 1887], p. 344 (Chichen Itza) |
+| A serpent as a column, with its head on the ground | Maudslay, [pl. 33](https://library.si.edu/image-gallery/70430) (Chichen Itza) |
+| Tiers of small niches, from the front and in plan | Goury and Jones, [Capitals](https://library.si.edu/image-gallery/74590) (Alhambra) |
+| Acanthus and volutes of other Greek and Roman capitals | Stuart and Revett, ch. IV, [pl. VI](https://library.si.edu/image-gallery/75392) and [pl. VII](https://library.si.edu/image-gallery/75391) (Monument of Lysicrates); [Britannica], figs. 6 and 7 (Epidaurus, Mars Ultor); [Fenn 1920], nos. 159 to 164 |
+
+There is no good drawing of Chinese or Japanese brackets yet. William Chambers, [*Designs of Chinese Buildings*](https://library.si.edu/digital-library/book/designschineseb00cham), London 1757, is worth a look. Nobody has opened it for this project so far.
+
+## Books
+
+- **Stuart and Revett**: James Stuart and Nicholas Revett, *The Antiquities of Athens*, vol. 1, London 1762. The plates are in the image gallery of the Smithsonian Libraries, whose records call this volume "v. 4".
+- **Goury and Jones**: Jules Goury and Owen Jones, *Plans, Elevations, Sections, and Details of the Alhambra*, vol. 2, London 1842. In the same gallery.
+- **Maudslay**: Alfred P. Maudslay, *Biologia Centrali-Americana: Archaeology*, vol. III, London. In the same gallery, whose records date the work from 1889.
+- [Britannica]: *Encyclopædia Britannica*, 11th edition, vol. V, "Capital".
+- [Charnay 1887]: Désiré Charnay, *The Ancient Cities of the New World*, London.
+- [Dieulafoy 1888]: Jane Dieulafoy, *A Suse: Journal des fouilles, 1884–1886*, Paris.
+- [Fenn 1920]: Amor Fenn, *Design and Tradition*, London.
+- [Fergusson 1891]: James Fergusson, *History of Indian and Eastern Architecture*, London.
+- [Fergusson 1893]: James Fergusson, *A History of Architecture in All Countries*, vol. 1, 3rd edition, London.
+- [Gardner 1927]: Samuel Gardner, *English Gothic Foliage Sculpture*, Cambridge.
+- [Haddon 1895]: Alfred C. Haddon, *Evolution in Art*, London.
+- [Hamlin 1909]: A. D. F. Hamlin, *A Text-Book of the History of Architecture*, New York. First published in 1896.
+- [Perrot and Chipiez 1883]: Georges Perrot and Charles Chipiez, *A History of Art in Ancient Egypt*, vol. 2, London.
+- [Rawlinson]: George Rawlinson, *The Seven Great Monarchies of the Ancient Eastern World*, vol. 5, Persia. The free copy does not say which edition it is.
+- [Smith and Slater 1882]: T. Roger Smith and John Slater, *Architecture: Classic and Early Christian*, London.
+- [Spinden 1928]: Herbert J. Spinden, *Ancient Civilizations of Mexico and Central America*, 3rd edition, New York.
+- [Stephens 1848, vol. 1] and [vol. 2][Stephens 1848, vol. 2]: John L. Stephens, *Incidents of Travel in Yucatan*, New York, with engravings after Frederick Catherwood.
+- [Tarbell 1905]: F. B. Tarbell, *A History of Greek Art*.
+- [Vitruvius]: *The Ten Books on Architecture*, translated by Morris Hicky Morgan, Cambridge, Massachusetts, 1914.
+- [Ward 1896]: James Ward, *The Principles of Ornament*, new and enlarged edition, New York.
+- [Ward 1909]: James Ward, *Historic Ornament*, vol. 1, London.
+
+[Britannica]: https://www.gutenberg.org/ebooks/33127
+[Charnay 1887]: https://www.gutenberg.org/ebooks/45656
+[Dieulafoy 1888]: https://www.gutenberg.org/ebooks/70821
+[Fenn 1920]: https://www.gutenberg.org/ebooks/53850
+[Fergusson 1891]: https://www.gutenberg.org/ebooks/61178
+[Fergusson 1893]: https://www.gutenberg.org/ebooks/55871
+[Gardner 1927]: https://www.gutenberg.org/ebooks/79482
+[Haddon 1895]: https://www.gutenberg.org/ebooks/46079
+[Hamlin 1909]: https://www.gutenberg.org/ebooks/26319
+[Perrot and Chipiez 1883]: https://www.gutenberg.org/ebooks/40149
+[Rawlinson]: https://www.gutenberg.org/ebooks/16165
+[Smith and Slater 1882]: https://www.gutenberg.org/ebooks/29759
+[Spinden 1928]: https://www.gutenberg.org/ebooks/54550
+[Stephens 1848, vol. 1]: https://www.gutenberg.org/ebooks/33129
+[Stephens 1848, vol. 2]: https://www.gutenberg.org/ebooks/33130
+[Tarbell 1905]: https://www.gutenberg.org/ebooks/4390
+[Vitruvius]: https://www.gutenberg.org/ebooks/20239
+[Ward 1896]: https://www.gutenberg.org/ebooks/60034
+[Ward 1909]: https://www.gutenberg.org/ebooks/59746

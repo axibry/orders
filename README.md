@@ -108,4 +108,6 @@ All of it is made up from what many real traditions share: a flat top for the be
 7. **Checks.** The finished surfaces are measured: heights, reach, collisions, holes, and the flat top that carries the beam.
 8. **Ink.** Parts overlap and are never fused. Each has a number, and a line is drawn where the number changes. Shading lines are ruled on the paper, not wrapped round the stone, as on the plates of Stuart and Revett: upright on flat faces, level on moldings, and from foot to tip on a leaf, evenly spaced between its two outlines. Only on the body of a creature do they follow its form. They swell where the form turns from the light, which falls over the viewer's left shoulder. Only flat faces in shadow are crossed by a second set.
 
+[SOURCES.md](SOURCES.md) lists the plates and books that the drawings follow.
+
 `npm test` runs the tests. [AGENTS.md](AGENTS.md) is for whoever changes the code.
