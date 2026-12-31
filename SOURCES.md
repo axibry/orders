@@ -67,6 +67,8 @@ These come from texts. No pictures were followed.
 | A square block with a figure on it | [Charnay 1887], p. 344 (Chichen Itza) |
 | A serpent as a column, with its head on the ground | Maudslay, [pl. 33](https://library.si.edu/image-gallery/70430) (Chichen Itza) |
 | Tiers of small niches, from the front and in plan | Goury and Jones, [Capitals](https://library.si.edu/image-gallery/74590) (Alhambra) |
+| Twenty capitals side by side: some still Corinthian, others a carved block above a band that runs up and down round the neck, two with tiers of niches | [Calvert 1907], p. li (Alhambra) |
+| Twin capitals, photographed with a measure beside them | [Calvert 1907], p. 241 (Alhambra, Court of the Lions) |
 | Acanthus and volutes of other Greek and Roman capitals | Stuart and Revett, ch. IV, [pl. VI](https://library.si.edu/image-gallery/75392) and [pl. VII](https://library.si.edu/image-gallery/75391) (Monument of Lysicrates); [Britannica], figs. 6 and 7 (Epidaurus, Mars Ultor); [Fenn 1920], nos. 159 to 164 |
 
 Chinese columns "have no capitals", says Chambers on p. 11: beams go through their upper ends, and small consoles help to support them. So brackets belong to a whole order, not to capitals alone. There is no good drawing of Japanese ones yet.
@@ -78,6 +80,7 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 - **Goury and Jones**: Jules Goury and Owen Jones, *Plans, Elevations, Sections, and Details of the Alhambra*, vol. 2, London 1842. In the same gallery.
 - **Maudslay**: Alfred P. Maudslay, *Biologia Centrali-Americana: Archaeology*, vol. III, London. In the same gallery, whose records date the work from 1889.
 - [Britannica]: *Encyclopædia Britannica*, 11th edition, vol. V, "Capital".
+- [Calvert 1907]: Albert F. Calvert, *The Alhambra*, 2nd edition, London.
 - [Charnay 1887]: Désiré Charnay, *The Ancient Cities of the New World*, London.
 - [Dieulafoy 1888]: Jane Dieulafoy, *A Suse: Journal des fouilles, 1884–1886*, Paris.
 - [Fenn 1920]: Amor Fenn, *Design and Tradition*, London.
@@ -97,6 +100,7 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 - [Ward 1909]: James Ward, *Historic Ornament*, vol. 1, London.
 
 [Britannica]: https://www.gutenberg.org/ebooks/33127
+[Calvert 1907]: https://www.gutenberg.org/ebooks/64822
 [Charnay 1887]: https://www.gutenberg.org/ebooks/45656
 [Dieulafoy 1888]: https://www.gutenberg.org/ebooks/70821
 [Fenn 1920]: https://www.gutenberg.org/ebooks/53850
