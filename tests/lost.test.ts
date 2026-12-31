@@ -11,8 +11,8 @@ const storeys = (preset: Preset | null): Preset[] => (preset ? [preset, ...store
 const endsWithTowers = (seed: number) => peopleOf(seed).habits.endsWith('they built towers.');
 const endsPlainly = (seed: number) => peopleOf(seed).habits.includes('they gave up');
 
-// Together they have had every idea of what a capital is, every leaf and every ornament. `npm run orders -- fuzz lost:1..100` tries more.
-it.each([3, 5, 7, 10, 14, 22, 25, 29, 63, 70, 74, 93, 96, 139, 157])('starts low, builds towers only if that is its habit, and nothing that breaks or looks wrong: people %i', (seed) => {
+// Together they have had every idea of what a capital is, every leaf, every ornament, and everything that falls from a slab. `npm run orders -- fuzz lost:1..100` tries more.
+it.each([16, 29, 30, 32, 54, 96, 98, 139, 225, 263, 275, 324, 396, 530, 1449])('starts low, builds towers only if that is its habit, and nothing that breaks or looks wrong: people %i', (seed) => {
   const built = periods.map((period) => build(lostCapital(seed, period)));
   const wrong = built.flatMap((capital, i) => check(capital).findings.flatMap(({ level, at, code }) => (level === 'note' ? [] : [`${periods[i]} ${at} ${code}`])));
   expect(wrong).toEqual([]);
@@ -24,7 +24,7 @@ it.each([3, 5, 7, 10, 14, 22, 25, 29, 63, 70, 74, 93, 96, 139, 157])('starts low
 });
 
 // One for each idea of what a capital is, and for each thing that may be left of their carving: narrow leaves, their ornament, or nothing.
-it.each([4, 18, 28, 35, 42, 46, 48, 50, 88, 102, 106, 107, 110, 111, 142, 151, 174, 185, 195, 202, 212, 249, 271, 300, 390, 429, 473, 502, 526, 695, 773, 866, 1290])('ends lower and plainer than it was at its height, if it gave up ornament: people %i', (seed) => {
+it.each([4, 18, 28, 35, 42, 48, 50, 88, 102, 106, 107, 110, 111, 142, 151, 174, 185, 193, 195, 202, 212, 249, 271, 274, 355, 357, 390, 429, 456, 466, 473, 502, 526, 682, 773, 862, 866, 925, 3112])('ends lower and plainer than it was at its height, if it gave up ornament: people %i', (seed) => {
   const [high, late] = (['high', 'late'] as const).map((period) => build(lostCapital(seed, period)));
   expect(check(late).findings.filter(({ level }) => level !== 'note')).toEqual([]);
   expect(late.bearing.y - late.neck.y).toBeLessThan(high.bearing.y - high.neck.y);
@@ -41,11 +41,11 @@ describe('a people', () => {
     for (const seed of upTo(500)) for (const period of periods) expect(() => readPreset(lostCapital(seed, period)), `${seed} ${period}`).not.toThrow();
   });
 
-  it('counts its leaves in one number, or by halves', () => {
+  it('counts its leaves in one number, or by halves and quarters', () => {
     for (const seed of upTo(200)) {
       const counts = periods.slice(0, endsPlainly(seed) ? 2 : 3).flatMap((period) => storeys(readPreset(lostCapital(seed, period))).flatMap(({ rings }) => rings.map(({ count }) => count)));
       const most = Math.max(...counts);
-      expect(counts.filter((count) => count !== most && count !== Math.ceil(most / 2)), peopleOf(seed).name).toEqual([]);
+      expect(counts.filter((count) => ![1, 2, 4].some((part) => count === Math.ceil(most / part))), peopleOf(seed).name).toEqual([]);
     }
   });
 
@@ -69,7 +69,7 @@ describe('a people', () => {
   });
 
   it('has a name, and so has everything it built', () => {
-    expect(peopleOf(17)).toEqual({ seed: 17, name: 'Haluket', habits: expect.stringMatching(/^To them a capital was a cup of leaves\. They counted in eights, .*\.$/) });
+    expect(peopleOf(17)).toEqual({ seed: 17, name: 'Haluket', habits: expect.stringMatching(/^To them a capital was a bell that hangs from a cord\. They counted in eights, .*\.$/) });
     expect(findsOf(17).map(({ name }) => name)).toEqual(['lost:17-early', 'lost:17-high', 'lost:17-late']);
     expect(found('lost:17-late')).toEqual(lostCapital(17, 'late'));
     for (const name of ['lost:17', 'lost:17-lately', 'lost:-early', 'corinthian', 'constructor']) expect(found(name), name).toBeUndefined();

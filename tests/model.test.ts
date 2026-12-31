@@ -85,6 +85,57 @@ describe('blunt leaves', () => {
   });
 });
 
+describe('petals', () => {
+  /** The leaf that faces the viewer, on a drum: radius, height, and angle from its middle, and how shading is laid there. */
+  const petal = (settings: Raw) => {
+    const { mesh: { positions, rulings } } = build({ bell: { height: 1, neck: 1, taper: 0, flare: 0 }, rings: [{ count: 8, rise: 1, reach: 3, turn: 0, turnStart: 0.97, arch: 0, ...settings }] }).parts.find(({ name }) => name === 'rings.0/leaf-00')!;
+    return Array.from({ length: positions.length / 3 }, (_, i) => ({ y: positions[3 * i + 1], r: Math.hypot(positions[3 * i], positions[3 * i + 2]), angle: Math.atan2(positions[3 * i], positions[3 * i + 2]), lay: lays[rulings[3 * i + 2]] }));
+  };
+  const widthAt = (settings: Raw, y: number) => Math.max(...petal(settings).filter((point) => Math.abs(point.y - y) < 0.02).map(({ angle }) => angle));
+
+  it('can be drawn out to a point, with sides that curve in before it', () => {
+    const [round, drawn] = [0, 0.8].map((ogee) => [0.6, 0.8, 0.95].map((y) => widthAt({ widest: 0.6, tip: 0.5, ogee }, y)));
+    expect(drawn[0]).toBeCloseTo(round[0], 2);
+    expect(round[1]).toBeGreaterThan((round[0] + round[2]) / 2);
+    expect(drawn[1]).toBeLessThan((drawn[0] + drawn[2]) / 2);
+  });
+
+  it.each([1, 2, 3, 4])('can have %i hollows side by side, or as many bulges', (flutes) => {
+    for (const hollow of [0.05, -0.05]) {
+      const across = petal({ rim: 0.03, flutes, hollow }).filter(({ y, lay }) => lay === 'hollow' && Math.abs(y - 0.5) < 0.02).sort((a, b) => a.angle - b.angle);
+      const row = across.filter(({ y }) => y === across[0].y).map(({ r }) => Math.sign(hollow) * r);
+      const deepest = row.filter((r, i) => i > 0 && i < row.length - 1 && r < row[i - 1] && r <= row[i + 1]);
+      expect(deepest, `hollow ${hollow}`).toHaveLength(flutes);
+    }
+  });
+
+  it('can end in lips, which round off a blunt end', () => {
+    const lip = { blunt: 1, thick: 0.1, turnStart: 0.8, turn: 60 };
+    const [square, rounded] = [0, 1].map((round) => petal({ ...lip, round }).filter(({ lay }) => lay === 'end').length);
+    expect(square).toBeGreaterThan(0);
+    expect(rounded).toBeLessThan(square);
+    expect(errors(build({ bell: { height: 1 }, rings: [{ count: 12, ...lip, round: 1 }] }))).toEqual([]);
+  });
+
+  it('round the sharp corner at the foot of a pot, or their faces would fold through themselves there', () => {
+    const capital = build({ bell: { height: 1, neck: 1, taper: 0.27, flare: 0.5, power: 5, bulge: 0.4, belly: 0.36 }, rings: [{ count: 9, rise: 0.9, thick: 0.06 }, { count: 9, offset: 0.5, rise: 0.5, lobes: 3, thick: 0.09 }] });
+    expect(errors(capital)).toEqual([]);
+    for (const { index, fit: { shape } } of capital.rings) {
+      const heights = shape.rows.filter(({ s }) => s < shape.spine.turnStart).map((row) => shape.at(row, 0, 1)[1]);
+      expect(heights.filter((y, i) => i > 0 && y < heights[i - 1] - 1e-3), `rings.${index}`).toEqual([]);
+    }
+  });
+
+  it('follow a bell that swells and draws in again, all the way to its lip', () => {
+    const bell = { height: 1.6, neck: 0.8, taper: 0.1, flare: 0.46, power: 6, bulge: 0.37, belly: 0.33 };
+    const capital = build({ bell, rings: [{ count: 16, rise: 0.96, reach: 3, arch: 0.1, thick: 0.05, turnStart: 0.9, turn: 40 }] });
+    expect(errors(capital)).toEqual([]);
+    const { positions } = capital.parts.find(({ name }) => name === 'rings.0/leaf-00')!.mesh;
+    const middle = Array.from({ length: positions.length / 3 }, (_, i) => [positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]]).filter(([x, y]) => Math.abs(x) < 1e-4 && y > 0.1 && y < 1.3);
+    for (const [, y, z] of middle) expect(Math.abs(z - capital.core.bell(y)), `at ${y}`).toBeLessThan(0.09);
+  });
+});
+
 describe('nested leaves', () => {
   const tower = preset('tower-of-the-winds');
   /** The parts of the nested leaf that faces the viewer. */

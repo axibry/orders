@@ -4,7 +4,7 @@ Column capitals, built from a few numbers and drawn in ink.
 
 A capital starts as a preset: a short JSON file that says which parts there are and gives the numbers that stretch them. The program builds it in 3D and draws it in the browser like an engraved plate.
 
-So far there are capitals: leaves, plain or acanthus, volutes, Aeolic, Ionic or Corinthian, and the Persian double bull. A preset can mix them as it likes, and can set one capital on top of another. Every leaf that grows on a bell comes from one function, and every volute from another.
+So far there are capitals: leaves, plain or acanthus, volutes, Aeolic, Ionic or Corinthian, the Persian double bull, and the bells and pots of India. A preset can mix them as it likes, and can set one capital on top of another. Every leaf that grows on a bell comes from one function, and every volute from another.
 
 There are also [capitals of lost civilizations](#lost-civilizations), which the program makes up.
 
@@ -62,28 +62,28 @@ Which parts there are is a choice. Every part has settings of its own, and one w
 | Part | What it can be |
 |---|---|
 | `bell` | there, unless it is `null`. It can swell like a pot (`bulge`), and its leaves can wind round it (`wind`) |
-| `bead` | there, unless it is `null`. It can be cut into pearls or a rope (`cuts`, `twist`) |
-| `rings` | rings of leaves on the bell, as many as you like |
-| `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, or `lozenges` |
+| `bead` | there, unless it is `null`. It can be cut into pearls or a rope (`cuts`, `twist`), with small disks between the pearls (`reels`) |
+| `rings` | rings of leaves on the bell, as many as you like. With `hanging`, a ring reaches down from the lip |
+| `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, `lozenges`, `pearls`, or stepped `frets` |
 | `echinus` | a cushion on the bell, with `eggs` carved into it if you want |
 | `core` | `lathed`, or `oblong` with a `block` on top |
 | `volutes` | `apart` with a palmette between them (Aeolic), `joined` across the top (Ionic), or on `stalks` among the leaves (Corinthian) |
 | `creatures` | `bull`: the front halves of two bulls, back to back, with the beam in the saddle between their heads (Persian). With `coil`, their horns wind round, and they are rams |
-| `abacus` | `square`, `oblong`, `concave`, `round`, with `many` sides, or `null`. It can have a `flower` on each side, or a `frieze` |
+| `abacus` | `square`, `oblong`, `concave`, `round`, with `many` sides, or `null`. It can have a `flower` on each side, or a `frieze`. `leaves`, `scrolls` or `posts` can fall from it (`falls`) |
 | `hanging` | `true` turns the capital upside down, so that its leaves hang |
 | `on` | another capital, which this one stands on. `size` says how large it is, compared to that |
 
 Volutes that are `apart` or `joined` lie on a block. Those on `stalks` need a bell. Creatures stand in for the block and its volutes, so the settings of `block` say how large they are, how far apart and how thick. `presets/aeolic-leaves.json` and `presets/persian-leaves.json` set the upper part of one capital above the leaves of another, with no code of their own.
 
-Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower-of-the-winds.json`. With `blunt`, `splay` and `rim`, plain leaves end in thick square tips, side by side, with a border round each, as in `presets/pergamene.json`. If the settings ask for something impossible, such as a tip that would hit the abacus or a volute too large for its place, the leaf turns later and the volute shrinks until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong.
+Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower-of-the-winds.json`. With `blunt`, `splay` and `rim`, plain leaves end in thick square tips, side by side, with a border round each, as in `presets/pergamene.json`. With `ogee` they are drawn out to a point, and with `round` they end in thick lips. If the settings ask for something impossible, such as a tip that would hit the abacus or a volute too large for its place, the leaf turns later and the volute shrinks until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong. It also says when something stands so far from the stone behind it, and is so thin, that nobody could carve it.
 
 ## Lost civilizations
 
 Random settings give capitals that look like nobody's. So here a number does not make a capital. It makes up a people with habits: what a capital is to them, a number they count in, a ratio they divide heights by, a leaf they carve, an ornament they love, and a way with moldings. Then they build three, one early, one high and one late, and those habits decide everything about them. That is why the three look like finds from one place.
 
-> No. 17, Haluket. To them a capital was a cup of leaves. They counted in eights, divided heights by 4:3, carved leaves that curl into hooks, and loved palmettes.
+> No. 17, Haluket. To them a capital was a bell that hangs from a cord. They counted in eights, divided heights by 4:3, carved long petals with thick lips, and loved palmettes.
 
-The three also have a history, much like real ones. The early capital is the bare idea, such as a cushion with a slab on it. The high one shows all that is theirs. The late one joins what had been apart, as the Romans did when they put Ionic scrolls on Corinthian leaves. That makes it much richer, but only a little taller. Haluket went from four uncut leaves on a bare bell to two rings of hooks under a pair of scrolls.
+The three also have a history, much like real ones. The early capital is the bare idea, such as a cushion with a slab on it. The high one shows all that is theirs. The late one joins what had been apart, as the Romans did when they put Ionic scrolls on Corinthian leaves. That makes it much richer, but only a little taller. Haluket went from a bare bell under a thick slab to petals with heavy lips, and ended with palmettes above and below them.
 
 Some histories end in another way. One people in ten builds towers. They were rare in the real world as well: Persepolis had them, and some late temples in Egypt. And one in ten grows plain again, like Doric capitals, or English ones at the end of the Middle Ages. Its last capital is low, with thin slabs and fine rings, and has one kind of carving at most: leaves as narrow as flutes, or a small band of its ornament. No. 28, Peronis, is one of those.
 
@@ -99,13 +99,13 @@ All of it is made up from what many real traditions share: a flat top for the be
 
 ## How it works
 
-1. **Core.** A bead, a bell and an echinus are turned on a lathe. An oblong block can lie on them, and an abacus on top. Friezes are laid out flat, one step of the pattern at a time, and then put on the bell or on the abacus.
+1. **Core.** A bead, a bell and an echinus are turned on a lathe. An oblong block can lie on them, and an abacus on top. Friezes are laid out flat, one step of the pattern at a time, and then put on the bell or on the abacus. What falls from an abacus comes last, because it lies on all that is below.
 2. **Slots.** Each ring of leaves is divided into slots. A slot says where a leaf may go: its wedge, how high it must reach, what it lies against, and how far its tip may project.
 3. **Leaves.** The leaf function bends a leaf until it fills its slot exactly. An acanthus leaf is laid out flat first, as lobes made of leaflets, and then bent by the same curve.
 4. **Volutes.** A volute is a band that winds into its eye along a spiral that draws together on the way in, r = eye + (radius - eye) (1 - t)^power. Its raised edge narrows by a spiral of its own. It is laid out flat, like the leaves beside it, and then put on the block or hung on its stalk.
 5. **Creatures.** The body of a bull is laid out flat as well, as it looks from the side: a neck, a head or a leg is the line of its back, that of its front, and how thick it is between them. Its hair, its eyes and its collar are laid out on the same sheet and then put on its skin.
 6. **Storeys.** A capital that stands on another, hangs or winds is built upright on a bench of its own first, and then moved to its place.
-7. **Checks.** The finished surfaces are measured: heights, reach, collisions, holes, and the flat top that carries the beam.
+7. **Checks.** The finished surfaces are measured: heights, reach, collisions, holes, how thin the stone gets, and the flat top that carries the beam.
 8. **Ink.** Parts overlap and are never fused. Each has a number, and a line is drawn where the number changes. Shading lines are ruled on the paper, not wrapped round the stone, as on the plates of Stuart and Revett: upright on flat faces, level on moldings, and from foot to tip on a leaf, evenly spaced between its two outlines. Only on the body of a creature do they follow its form. They swell where the form turns from the light, which falls over the viewer's left shoulder. Only flat faces in shadow are crossed by a second set.
 
 [SOURCES.md](SOURCES.md) lists the plates and books that the drawings follow.

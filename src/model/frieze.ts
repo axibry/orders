@@ -1,19 +1,19 @@
 // Friezes: patterns that run round the bell. One step of the pattern is laid out flat, in a box as wide as that step and as high
 // as the frieze. Then it is put on the bell, and repeated all the way round.
 import type { Solid } from './core.ts';
-import { beside, cord, dome, evenly, lineOf, solidOf, type Flat, type Piece, type Place } from './flat.ts';
+import { beside, cord, dome, evenly, lineOf, mirrored, solidOf, type Flat, type Piece, type Place } from './flat.ts';
 import { curl } from './hair.ts';
 import { clamp, mix, smooth } from './math.ts';
-import { turned } from './mesh.ts';
+import { turned, type Lay } from './mesh.ts';
 import type { Bead, Frieze } from './preset.ts';
 import { narrowing } from './shape.ts';
 
-const { PI, abs, cos, floor, hypot, max, min, sin, sqrt, tan } = Math;
+const { PI, abs, ceil, cos, floor, hypot, max, min, sin, sqrt, tan } = Math;
 const degrees = PI / 180;
 const DEEP = 0.03; // how far things reach into the bell
 
 /** A piece of the pattern. Those of one lobe read as one thing. What lies `between` two steps is left out where the last one ends. */
-type Carved = Piece & { lobe: number; between?: boolean };
+type Carved = Piece & { lobe: number; between?: boolean; lay?: Lay };
 type Of<K extends Frieze['kind']> = Extract<Frieze, { kind: K }>;
 
 /** The frieze as solids that run round the axis, between two heights, and one step of it laid out flat. `bell` is the radius of what it lies on. */
@@ -64,7 +64,7 @@ export function friezeOnFaces(frieze: Frieze, faces: { line: Flat[]; turns: numb
   return { solids, sheet };
 }
 
-const solidsOf = (sheet: Carved[], place: Place) => sheet.map((piece) => ({ piece, mesh: solidOf(piece, place, DEEP, piece.rows.length > 30 ? 6 : 4) }));
+const solidsOf = (sheet: Carved[], place: Place) => sheet.map((piece) => ({ piece, mesh: solidOf(piece, place, DEEP, piece.rows.length > 30 ? 6 : 4, piece.lay) }));
 
 const named = (solids: ReturnType<typeof solidsOf>, name: string, source: string, step: number, turn: number) =>
   solids.map(({ piece, mesh }): Solid => ({ name: `${name}/${piece.name}`, source, lobe: 64 * step + piece.lobe, mesh: turned(mesh, turn) }));
@@ -73,30 +73,41 @@ const CORE = 0.6; // radius of what is left between the pearls, as a share of th
 /** How thick a bead still is once it is cut. */
 export const uncut = ({ cuts }: Bead) => (cuts ? CORE : 1);
 
+const REEL = 0.13; // width of a reel and the gap beside it, as a share of a step without any
+/** Where the pearl and the reels of a step lie, from its left end (0) to its right one (1), and how wide they are. The pearl is in the middle, and one reel in two halves if their number is odd. */
+const strung = (reels: number) => {
+  const wide = REEL / (1 + REEL * reels);
+  return { pearl: 1 - reels * wide, reels: Array.from({ length: reels }, (_, i) => ({ at: 1 - (reels / 2 - i - 0.5) * wide - 0.5, wide })) };
+};
+
 /** The pearls of a bead, or the strands of a rope. The bead goes round the axis at the distance `out` and the height `y`, and is `half` as thick as that. */
-export function pearls({ cuts, twist }: Bead, out: number, y: number, half: number, name: string): Solid[] {
+export function pearls({ cuts, twist, reels }: Bead, out: number, y: number, half: number, name: string): Solid[] {
   if (!cuts) return [];
   const step = (2 * PI) / cuts;
+  const share = strung(reels);
   // Laid out flat, the bead goes to the right, and up its outer side from below (-1) to above (1).
-  const pearl: Piece = {
-    name: 'pearl',
+  const cut = (name: string, at: number, wide: number, round: number): Piece => ({
+    name,
     rows: evenly(14).map((t) => (1 - cos(PI * t)) / 2),
-    at: (a, t) => { const up = 2 * t - 1; return [(0.5 * twist * up + 0.485 * a * (1 - abs(up) ** mix(2, 5, min(1, abs(twist)))) ** 0.5) * step, up]; },
+    at: (a, t) => { const up = 2 * t - 1; return [(at + 0.5 * twist * up + 0.485 * wide * a * (1 - abs(up) ** mix(round, 5, min(1, abs(twist)))) ** 0.5) * step, up]; },
     relief: (a) => (1 - CORE) * half * dome(a),
-  };
-  const mesh = solidOf(pearl, (x, up, high) => {
-    const [r, angle] = [CORE * half + high, up * 1.85];
-    return [(out + r * cos(angle)) * sin(x), y + r * sin(angle), (out + r * cos(angle)) * cos(x)];
-  }, 0.3 * CORE * half, 6);
-  return Array.from({ length: cuts }, (_, i): Solid => ({ name: `${name}/${pearl.name}-${String(i).padStart(2, '0')}`, source: 'bead.cuts', lobe: i, mesh: turned(mesh, i * step) }));
+  });
+  return [cut('pearl', 0, share.pearl, reels ? 4 : 2), ...share.reels.map(({ at, wide }, i) => cut(`reel-${i}`, at, wide, 5))].flatMap((piece, lobe) => {
+    const mesh = solidOf(piece, (x, up, high) => {
+      const [r, angle] = [CORE * half + high, up * 1.85];
+      return [(out + r * cos(angle)) * sin(x), y + r * sin(angle), (out + r * cos(angle)) * cos(x)];
+    }, 0.3 * CORE * half, 6);
+    return Array.from({ length: cuts }, (_, i): Solid => ({ name: `${name}/${piece.name}-${String(i).padStart(2, '0')}`, source: 'bead.cuts', lobe: i * (1 + reels) + lobe, mesh: turned(mesh, i * step) }));
+  });
 }
 
 function patternOf(frieze: Frieze, wide: number, high: number): Carved[] {
   if (frieze.kind === 'scales') return scales(frieze, wide, high);
   if (frieze.kind === 'lozenges') return lozenges(frieze, wide, high);
+  if (frieze.kind === 'frets') return frets(frieze, wide, high);
   // The others fill one row, and are moved by half a step in every second one.
   const row = high / frieze.rows;
-  const one = frieze.kind === 'fans' ? fans(frieze, wide, 0.96 * row) : frieze.kind === 'scrolls' ? scrolls(frieze, wide, 0.96 * row) : plait(frieze, wide, 0.96 * row);
+  const one = frieze.kind === 'fans' ? fans(frieze, wide, 0.96 * row) : frieze.kind === 'scrolls' ? scrolls(frieze, wide, 0.96 * row) : frieze.kind === 'plait' ? plait(frieze, wide, 0.96 * row) : string(frieze, wide, 0.96 * row);
   const lobes = max(...one.map(({ lobe }) => lobe)) + 1;
   return Array.from({ length: frieze.rows }, (_, k) => one.map((piece) => ({ ...moved(piece, (k % 2) * (wide / 2), (k + 0.02) * row), name: frieze.rows > 1 ? `row-${k}/${piece.name}` : piece.name, lobe: k * lobes + piece.lobe, between: piece.between || k % 2 > 0 }))).flat();
 }
@@ -277,6 +288,98 @@ function lozenges({ rows, steps, stairs, relief }: Of<'lozenges'>, wide: number,
         at: (a, t) => [(k % 2) * (wide / 2) + a * 0.5 * wide * size * half(t), (k + 1) * pitch + size * pitch * (2 * t - 1)],
         relief: () => (relief * (i + 1)) / steps,
       };
+    }),
+  ).flat();
+}
+
+/** A string of pearls. Between reels they are drawn out like barrels. */
+function string({ reels, relief }: Of<'pearls'>, wide: number, high: number): Carved[] {
+  if (!reels) return [{ ...knob('pearl', [0, high / 2], min(0.48 * wide, high / 2), relief), lobe: 0 }];
+  const share = strung(reels);
+  const cut = (name: string, lobe: number, at: number, broad: number, round: number): Carved => ({
+    name,
+    lobe,
+    between: lobe > 0,
+    rows: evenly(12).map((t) => (1 - cos(PI * t)) / 2),
+    at: (a, t) => { const up = 2 * t - 1; return [(at + 0.47 * broad * a * (1 - abs(up) ** round) ** 0.5) * wide, high * t]; },
+    relief: (a, t) => relief * (0.3 + 0.7 * dome(0.96 * a) * dome(0.9 * (2 * t - 1))),
+  });
+  return [cut('pearl', 0, 0, share.pearl, 4), ...share.reels.map(({ at, wide }, i) => cut(`reel-${i}`, 1 + i, at, wide, 6))];
+}
+
+/** A band with straight edges, along pairs of points: one on its left side and one on its right. */
+function straight(name: string, pairs: [left: Flat, right: Flat][], relief: number): Piece {
+  const along = ([x0, y0]: Flat, [x1, y1]: Flat, t: number): Flat => [mix(x0, x1, t), mix(y0, y1, t)];
+  // More rows lie between those that are far apart, so that it bends with what it lies on.
+  const all = pairs.flatMap(([left, right], k) => {
+    if (!k) return [pairs[0]];
+    const [l, r] = pairs[k - 1];
+    const steps = ceil(max(hypot(left[0] - l[0], left[1] - l[1]), hypot(right[0] - r[0], right[1] - r[1])) / 0.07);
+    return Array.from({ length: steps }, (_, i): [Flat, Flat] => [along(l, left, (i + 1) / steps), along(r, right, (i + 1) / steps)]);
+  });
+  const last = all.length - 1;
+  return {
+    name,
+    rows: evenly(last),
+    at: (a, t) => {
+      const j = min(last - 1, floor(t * last + 1e-9));
+      const [left, right] = [0, 1].map((side) => along(all[j][side], all[j + 1][side], t * last - j));
+      return along(left, right, (1 + a) / 2);
+    },
+    relief: () => relief,
+  };
+}
+
+/**
+ * Stepped frets. A flight of stairs comes down from the upper edge, and runs out into a hook that winds in at right angles. A second
+ * flight lies below the first. In every second row all this is upside down.
+ */
+function frets({ rows, stairs, legs, thick, relief }: Of<'frets'>, wide: number, high: number): Carved[] {
+  const up = (0.95 * high) / rows;
+  const [level, upright] = [ceil((legs + 1) / 2), floor(legs / 2)]; // bars above each other, and side by side
+  const most = up / (level - 1 + thick);
+  const flight = stairs ? max(0.4 * wide, wide - 1.2 * up - 2 * (1 - thick) * most) : 0;
+  const pitch = min(most, (wide - flight) / (upright + 1 - thick)); // from one bar to the next, as far as there is room
+  const [band, gap] = [thick * pitch, (1 - thick) * pitch];
+
+  // The hook, corner by corner. It keeps its distance from the stairs, from the next step, and from itself.
+  const [left, right] = [flight + (stairs ? gap : 0) + band / 2, wide - gap - band / 2];
+  const corners: Flat[] = [[stairs ? flight : -gap, band / 2]];
+  for (let k = 0; k < legs; k++) {
+    const turn = floor(k / 4) * pitch;
+    const next: Flat = [[right - turn, band / 2 + turn], [right - turn, up - band / 2 - turn], [left + turn, up - band / 2 - turn], [left + turn, band / 2 + turn + pitch]][k % 4] as Flat;
+    const [x, y] = corners[k];
+    // It stops where it would have no room, or come too close to the leg before the last.
+    if (k > 1 && (hypot(x - corners[k - 1][0], y - corners[k - 1][1]) < band + 0.5 * gap || (next[0] - x) * [1, 0, -1, 0][k % 4] + (next[1] - y) * [0, 1, 0, -1][k % 4] < 0.6 * band)) break;
+    corners.push(next);
+  }
+  const ways = corners.slice(1).map(([x, y], k): Flat => { const [u, v] = corners[k]; const long = hypot(x - u, y - v); return [(x - u) / long, (y - v) / long]; });
+  const hook = corners.map(([x, y], k): [Flat, Flat] => {
+    const [before, after] = [ways[k - 1], ways[k]];
+    if (!before) return [[x, y + band / 2], [x, y - band / 2]];
+    const [u, v] = after ? [before[0] - after[0], before[1] - after[1]] : [before[0], before[1]]; // to the outer corner, or straight on to the end
+    const out: Flat = [x + (u * band) / 2, y + (v * band) / 2];
+    if (after) return [[2 * x - out[0], 2 * y - out[1]], out]; // it only ever turns to the left
+    return [[out[0] - (v * band) / 2, out[1] + (u * band) / 2], [out[0] + (v * band) / 2, out[1] - (u * band) / 2]];
+  });
+
+  // The upper flight goes all the way down where the hook begins.
+  const tread = flight / stairs;
+  const jump = 1e-4;
+  const upper = Array.from({ length: stairs }, (_, i): [Flat, Flat][] => [i * tread + (i ? jump : 0), (i + 1) * tread].map((x) => [[x, up], [x, (up * (stairs - 1 - i)) / stairs]])).flat();
+  const lower = Array.from({ length: stairs }, (_, i): [Flat, Flat][] => {
+    const [from, to, top] = [max(0, i * tread - 0.8 * gap), (i + 1) * tread - 0.8 * gap, (up * (stairs - 1 - i)) / stairs - 0.8 * gap];
+    return to > from && top > 0.02 * up ? [from + (i ? jump : 0), to].map((x) => [[x, top], [x, 0]]) : [];
+  }).flat();
+  const flights: Carved[] = [
+    { ...straight('fret', [...upper, ...hook.map(([l, r], k): [Flat, Flat] => (k || !stairs ? [l, r] : [[l[0] + jump, l[1]], [r[0] + jump, r[1]]]))], relief), lobe: 0, lay: 'upright' },
+    ...(lower.length ? [{ ...straight('stairs', lower, relief), lobe: 1, lay: 'upright' as const }] : []),
+  ];
+  const one = flights.map((piece) => moved(piece, (stairs ? 0 : gap) - wide / 2, 0));
+  return Array.from({ length: rows }, (_, k) =>
+    one.map((piece) => {
+      const own = moved(k % 2 ? hung(mirrored(piece), up) : piece, (k % 2) * (wide / 2), ((k + 0.025) * high) / rows);
+      return { ...own, name: rows > 1 ? `row-${k}/${piece.name}` : piece.name, lobe: 2 * k + piece.lobe, between: k % 2 > 0 };
     }),
   ).flat();
 }

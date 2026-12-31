@@ -39,6 +39,13 @@ it('says how large volutes are and what carries the beam', () => {
   expect(said).toMatch(/apart +1\.650 +1\.650/);
 });
 
+it('says how far down things fall from an abacus, and shows one of them flat', () => {
+  const file = join(folder, 'falls.png');
+  expect(orders('inspect', 'orissa').said).toMatch(/abacus\.falls +bottom asked +bottom built +furthest out\nscrolls +(-1\.\d+) +\1 +1\.9\d+\nnothing to report/);
+  expect(orders('flat', 'orissa', '-o', file).code).toBe(0);
+  expect(readFileSync(file).readUInt32BE(16)).toBeGreaterThan(200);
+});
+
 it('knows its way round a bull', () => {
   const file = join(folder, 'eye.png');
   expect(orders('inspect', 'persian').said).toMatch(/carries a beam on a flat top 1\.160 by [\d.]+ at 1\.670\n.*\n?creatures +top +bottom +furthest out\nbull +[\d.]+ +0\.000/);
@@ -58,7 +65,7 @@ it('shows what sliders do at both ends, and says what is wrong there', () => {
 it('introduces lost civilizations, and knows what they built by name', () => {
   expect(orders('peoples', '17..18').said).toMatch(/^lost:17 {2}Haluket\. To them .*\nlost:18 {2}Dorida\. To them .*\n$/);
   const kept = JSON.parse(orders('preset', 'lost:17-late', '--set', 'on.rings.0.turn=90').said);
-  expect(kept).toMatchObject({ title: 'Haluket, late', seed: 17, volutes: { attach: 'joined' }, on: { rings: [{ count: 8, turn: 90 }, { count: 8 }] } });
+  expect(kept).toMatchObject({ title: 'Haluket, late', seed: 17, echinus: { eggs: 16 }, on: { hanging: true, rings: [{ count: 16, turn: 90 }, { count: 16 }] } });
   expect(orders('fuzz', 'lost:17').said).toBe('0 of 3 have errors\n');
   expect(orders('sheet', 'lost:17', '--dpi', '30', '-o', join(folder, 'finds.png')).code).toBe(0);
 });

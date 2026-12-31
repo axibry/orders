@@ -1,0 +1,65 @@
+{
+  "title": "Indian, after Bedsa",
+  "note": "A swelling bell of petals, and above it a ribbed cushion in an open box, under four slabs that step out. Horses and elephants with riders sat on top.",
+  "size": 1.282,
+  "bell": null,
+  "bead": null,
+  "abacus": {
+    "plan": "square",
+    "half": 0.99,
+    "moldings": [
+      { "type": "flat", "h": 0.12 },
+      { "type": "flat", "h": 0.12, "from": 0.19 },
+      { "type": "flat", "h": 0.12, "from": 0.38 },
+      { "type": "flat", "h": 0.12, "from": 0.57 }
+    ]
+  },
+  "on": {
+    "bell": null,
+    "bead": null,
+    "abacus": {
+      "plan": "square",
+      "half": 1,
+      "moldings": [{ "type": "flat", "h": 0.1282 }],
+      "falls": { "kind": "posts", "drop": 0.5897, "inset": 0, "wide": 0.14 }
+    },
+    "on": {
+      "size": 1.087,
+      "bell": { "height": 0.5897, "neck": 0.8, "taper": 0, "flare": 0, "bulge": 0.2, "belly": 0.5 },
+      "bead": null,
+      "rings": [
+        {
+          "count": 24, "share": 1, "rise": 1, "reach": 3, "base": 1, "widest": 0.97, "tip": 1, "hollow": -0.05, "thick": 0.03, "turnStart": 0.97,
+          "turn": 0
+        }
+      ],
+      "on": {
+        "size": 0.8444,
+        "bell": null,
+        "bead": { "size": 0.1672, "cuts": 36 },
+        "abacus": { "plan": "square", "half": 1.087, "moldings": [{ "type": "flat", "h": 0.1393 }] },
+        "on": {
+          "hanging": true,
+          "size": 0.85,
+          "bell": { "height": 2.035, "neck": 0.812, "taper": 0.02, "flare": 0.14, "power": 6, "bulge": 0.565, "belly": 0.45 },
+          "bead": null,
+          "rings": [
+            {
+              "count": 16, "share": 1, "rise": 1, "reach": 3, "base": 1, "widest": 0.97, "tip": 1, "hollow": -0.07, "rim": 0.05, "thick": 0.05,
+              "turnStart": 0.97, "turn": 0
+            }
+          ],
+          "on": {
+            "bell": null,
+            "bead": null,
+            "abacus": {
+              "plan": "round",
+              "half": 1,
+              "moldings": [{ "type": "flat", "h": 0.06, "from": 0.33 }, { "type": "cavetto", "h": 0.13, "from": 0.31, "to": -0.02 }]
+            }
+          }
+        }
+      }
+    }
+  }
+}

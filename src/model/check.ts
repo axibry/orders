@@ -2,10 +2,11 @@
 // so a mistake in the solver shows up as a finding.
 import { gaps, storeysOf, type Capital } from './assemble.ts';
 import { skin, solidsOf } from './leaf.ts';
-import { cuts, inspectMesh, merge, turned, type Mesh, type Part, type Point } from './mesh.ts';
+import { cuts, inspectMesh, merge, moved, turned, type Mesh, type Part, type Point } from './mesh.ts';
+import { overhang, type LeafShape } from './shape.ts';
 
 export interface Finding {
-  /** error: broken. warning: builds, but will probably look wrong. note: something was adjusted for you, or is unusual. */
+  /** error: broken. warning: builds, but will probably look wrong, or could not be carved. note: something was adjusted for you, or is unusual. */
   level: 'error' | 'warning' | 'note';
   code: string;
   /** The preset path to look at. */
@@ -42,6 +43,13 @@ export interface CreatureReport {
   furthest: number;
 }
 
+/** The same for what falls from the abacus. */
+export interface FallReport {
+  kind: string;
+  bottom: { asked: number; built: number };
+  furthest: number;
+}
+
 export interface Report {
   title: string;
   parts: number;
@@ -52,15 +60,17 @@ export interface Report {
   rings: RingReport[];
   volutes?: VoluteReport;
   creatures?: CreatureReport;
+  falls?: FallReport;
   /** The same for each capital below the one on top, from there down. Lengths and heights count from its own neck. */
   below: Storey[];
   findings: Finding[];
 }
 
-type Storey = Pick<Report, 'rings' | 'volutes' | 'creatures'>;
+type Storey = Pick<Report, 'rings' | 'volutes' | 'creatures' | 'falls'>;
 
 const SLACK = 0.006;
 const JOINT = 0.03; // how far from where two capitals touch they may run into each other
+const BREAKS = 16; // where the end of a leaf stands free, how many times as long as it is thick it may be at most. The acanthus drawn after Athens comes to ten
 const f = (x: number) => x.toFixed(3);
 type Find = (level: Finding['level'], code: string, at: string, message: string) => void;
 
@@ -74,17 +84,22 @@ export function check(capital: Capital): Report {
   // Where one capital stands on another, they may touch, and run a little into each other. Beyond that joint they may not.
   storeys.slice(1).forEach((lower, i) => {
     const upper = storeys[i];
-    const [above, under] = [upper, lower].map(({ at, capital }) => capital.parts.filter(({ name }) => !name.startsWith(`${at}on.`)));
+    const [above, under] = [upper, lower].map(({ at, capital }) => capital.parts.filter(({ name }) => !name.startsWith(`${at}on.`) && !name.startsWith(`${at}falls/`)));
     // What is carved or hangs on either of them, against all of the other.
-    const loose = (parts: Part[]) => parts.filter(({ source }) => /^(on\.)*(rings|friezes|volutes|creatures|abacus\.(flower|frieze))/.test(source));
+    const isLoose = ({ source }: Part) => /^(on\.)*(rings|friezes|volutes|creatures|abacus\.(flower|frieze))/.test(source);
+    const loose = (parts: Part[]) => parts.filter(isLoose);
     const whole = (parts: Part[]) => merge(parts.map(({ mesh }) => mesh));
     const joint = lower.capital.bearing.y;
     const points = [[above, under], [under, above]].flatMap(([one, other]) => (meet(whole(loose(one)), whole(other)) ? cuts(whole(loose(one)), whole(other)) : [])).filter(([, y]) => Math.abs(y - joint) > JOINT);
     if (points.length) find('error', 'storeys-collide', `${upper.at}size`, `what stands there runs into what it stands on ${where(points)}`);
-    const { preset: { hanging }, core, move } = upper.capital;
-    const [foot, room] = [core.foot.half * (move?.size ?? 1), Math.min(lower.capital.bearing.half, lower.capital.bearing.deep)];
-    if (!hanging && foot > room + 0.1) find('warning', 'overhang', `${upper.at}size`, `its foot reaches out ${f(foot)}, but what it stands on only ${f(room)}`);
+    // A hanging bell is wide at the bottom, and a slab without one may lie on something narrower, like any abacus.
+    const { hanging, bell, echinus, block } = upper.capital.preset;
+    if (hanging || !(bell || echinus || block)) return;
+    const [foot, room] = [reachAt(whole(above.filter((part) => !isLoose(part))), joint - JOINT, joint), reachAt(whole(under), joint, joint + JOINT)]; // the end of a bell may lie hidden in the bead above it
+    if (foot > room + 0.1) find('warning', 'overhang', `${upper.at}size`, `its foot reaches out ${f(foot)}, but what it stands on only ${f(room)}`);
   });
+
+  for (const { at, capital } of storeys) checkFalls(at, capital, find);
 
   // The beam lies on the flat top and runs from front to back. Nothing may stand in its way, but creatures may rise beside it.
   for (const { name, source, mesh } of parts) {
@@ -122,24 +137,28 @@ function checkStorey(capital: Capital, find: Find): Storey {
     const { ring, slots, fit, parts: leaves } = built;
     const at = `rings.${built.index}`;
     const slot = slots[0];
+    /** Heights of leaves that hang count down from the top of the bell. */
+    const height = (y: number) => (ring.hanging ? preset.bell!.height - y : y);
     let [top, furthest, overReach, stray] = [-Infinity, 0, -Infinity, 0];
     for (const part of leaves) {
       const p = part.mesh.positions;
       const { azimuth } = slots[part.group - leaves[0].group];
       for (let k = 0; k < p.length; k += 3) {
         const r = Math.hypot(p[k], p[k + 2]);
-        top = Math.max(top, p[k + 1]);
+        const y = height(p[k + 1]);
+        top = Math.max(top, y);
         furthest = Math.max(furthest, r);
-        overReach = Math.max(overReach, r - slot.limit(p[k + 1]));
+        overReach = Math.max(overReach, r - slot.limit(y));
         const turn = Math.atan2(p[k], p[k + 2]) - azimuth;
         stray = Math.max(stray, Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) - Math.PI / ring.count);
       }
     }
     if (!(Math.abs(top - slot.top) < SLACK) && !ring.vary) find('error', 'wrong-height', `${at}.rise`, `leaves stop at ${f(top)}, not at ${f(slot.top)}`);
-    if (!(top <= core.soffit.y + SLACK)) find('error', 'through-abacus', `${at}.rise`, `leaves run ${f(top - core.soffit.y)} into the abacus`);
+    if (!ring.hanging && !(top <= core.soffit.y + SLACK)) find('error', 'through-abacus', `${at}.rise`, `leaves run ${f(top - core.soffit.y)} into the abacus`);
     if (!(overReach < SLACK)) find('error', 'past-reach', `${at}.turnStart`, `tips pass their reach by ${f(overReach)}; try a later turnStart or a tighter curl`);
     if (!(stray < 1e-3)) find('error', 'out-of-wedge', `${at}.share`, 'leaves spread into the space of their neighbours');
     if (fit.delayedBy) find('note', 'turn-delayed', `${at}.turnStart`, `turn starts at ${f(fit.shape.spine.turnStart)} instead of ${f(ring.turnStart)}, to ${fit.delayedBy === 'reach' ? 'keep the tip within its reach' : 'clear the ring in front'}`);
+    checkStone(fit.shape, at, find, core.hem && { y: core.hem.y, reach: Math.min(...slots.map(({ azimuth }) => core.hem!.edge(azimuth))) });
     const { turn } = fit.shape.spine;
     if (turn < ring.turn - 1) find('note', 'turn-limited', `${at}.turn`, `the tip turns ${turn.toFixed(0)} degrees, not ${ring.turn}: a leaf this thick cannot curl tighter in the length left after turnStart`);
     return {
@@ -153,13 +172,21 @@ function checkStorey(capital: Capital, find: Find): Storey {
     };
   });
 
-  // The feet of leaves go down behind the bead, where nobody sees them.
+  // The feet of leaves go down behind the bead, where nobody sees them. Without a bead, they are cut off level, and lie on what they stand on.
   const bead = parts.filter(({ name }) => name.startsWith('bead')).map(({ mesh }) => mesh);
-  const cover = bead.length ? boxOf(merge(bead)).high[0] : 0;
-  const buried = ([x, y, z]: Point) => y < 0.005 && Math.hypot(x, z) < cover;
+  const cover = bead.length ? boxOf(merge(bead)).high[0] : Infinity;
 
   // Leaves that vary only hold back from the common shape, so comparing the common shapes covers them too.
   for (const [behind, front] of pairs(capital.rings)) {
+    const { hanging } = behind.ring;
+    if (hanging !== front.ring.hanging) {
+      // They come from both ends of the bell, and may meet, but no more than that.
+      const [one, other] = [behind, front].map(({ parts }) => merge(parts.map(({ mesh }) => mesh)));
+      const points = meet(one, other) ? cuts(one, other) : [];
+      if (points.length) find('error', 'rings-collide', `rings.${front.index}.rise`, `rings.${front.index} hangs down into rings.${behind.index} ${where(points)}; lower the rise of either ring`);
+      continue;
+    }
+    const buried = ([x, y, z]: Point) => y < 0.005 && Math.hypot(x, z) < (hanging ? Infinity : cover);
     const [leaf, face] = [merge(solidsOf(behind.fit).map(({ mesh }) => mesh)), skin(front.fit.shape)];
     const points = gaps(behind.slots, front.slots).flatMap((gap) => cuts(leaf, turned(face, gap))).filter((point) => !buried(point));
     if (points.length) find('error', 'rings-collide', `rings.${front.index}.standoff`, `rings.${behind.index} pokes through rings.${front.index} ${where(points)}; raise this standoff, or change the rise of either ring`);
@@ -179,9 +206,9 @@ function checkStorey(capital: Capital, find: Find): Storey {
   const volutes = checkVolutes(capital, find);
   const creatures = checkCreatures(capital, find);
 
-  // Stalks reach the abacus instead of the leaves.
+  // Stalks reach the abacus instead of the leaves, and leaves that hang start from it.
   const short = core.soffit.y - Math.max(...rings.map((r) => r.top.built), volutes?.attach === 'stalks' ? volutes.top : -Infinity);
-  if (rings.length && short > 0.15 * core.soffit.y) find('note', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the ${preset.abacus ? 'abacus' : 'top of the bell'}`);
+  if (rings.length && !preset.rings.some(({ hanging }) => hanging) && short > 0.15 * core.soffit.y) find('note', 'short-of-abacus', `rings.${capital.rings[0].index}.rise`, `the tallest leaves stop ${f(short)} below the ${preset.abacus ? 'abacus' : 'top of the bell'}`);
   const lip = core.bell(core.soffit.y);
   if (preset.bell && preset.abacus && !preset.block && lip > core.soffit.half) find('note', 'bell-wider-than-abacus', 'abacus.half', `the bell (${f(lip)}) is wider than the underside of the abacus (${f(core.soffit.half)})`);
 
@@ -198,7 +225,60 @@ function checkStorey(capital: Capital, find: Find): Storey {
     if (wide > SLACK) find('note', 'corners-cut', 'abacus.curve', `the corners of the abacus are cut off, ${f(wide)} wide at the most, because sides that curve in so far do not meet in a point`);
   }
 
-  return { rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)), volutes, creatures };
+  const falls = parts.filter(({ source }) => source === 'abacus.falls').map(({ mesh }) => mesh);
+  if (!falls.length) return { rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)), volutes, creatures };
+  const [asked, built] = [core.hem!.y - preset.abacus!.falls!.drop, boxOf(merge(falls)).low[1]];
+  const varied = preset.abacus!.falls!.kind === 'leaves' && preset.abacus!.falls!.vary > 0;
+  if (Math.abs(built - asked) > SLACK && !varied) find('error', 'wrong-height', 'abacus.falls.drop', `they fall down to ${f(built)}, not to ${f(asked)}`);
+  if (capital.falls!.leaf) checkStone(capital.falls!.leaf.fit.shape, 'abacus.falls', find);
+  const [x, , z] = furthestOf(merge(falls));
+  return { rings: rings.sort((a, b) => a.ring.localeCompare(b.ring)), volutes, creatures, falls: { kind: preset.abacus!.falls!.kind, bottom: { asked, built }, furthest: Math.hypot(x, z) } };
+}
+
+/** How far a mesh reaches between two heights, to the sides or to the front, whichever is less. */
+function reachAt({ positions }: Mesh, low: number, high: number) {
+  let [side, front] = [0, 0];
+  for (let i = 0; i < positions.length; i += 3) {
+    if (positions[i + 1] < low - 1e-4 || positions[i + 1] > high + 1e-4) continue;
+    side = Math.max(side, Math.abs(positions[i]));
+    front = Math.max(front, Math.abs(positions[i + 2]));
+  }
+  return Math.min(side, front);
+}
+
+/** Could anybody carve these leaves without breaking them? Where they lie close under the abacus, they are of one stone with it. */
+function checkStone(shape: LeafShape, at: string, find: Find, roof?: { y: number; reach: number }) {
+  const { long, thick } = overhang(shape, ([r, y]) => !!roof && r < roof.reach && y > roof.y - 0.03);
+  if (long > 0.1 && long > BREAKS * thick) find('warning', 'too-thin', `${at}.thick`, `the ends of the leaves stand free over ${f(long)}, ${(long / thick).toFixed(0)} times as far as they are thick, and stone breaks at that; raise this, or start the turn later`);
+}
+
+/** What falls from an abacus is of one stone with what it lies on, so its back may run into that. But its face may not. */
+function checkFalls(at: string, { falls, parts, core, move }: Capital, find: Find) {
+  if (!falls) return;
+  const isOwn = ({ name }: Part) => name.startsWith(`${at}falls/`);
+  let face: Mesh;
+  if (falls.leaf) {
+    const outside = moved(skin(falls.leaf.fit.shape), { over: true, size: 1, up: core.hem!.y });
+    const placed = move ? moved(outside, { ...move, wind: undefined }) : outside;
+    face = merge(falls.leaf.azimuths.map((azimuth) => turned(placed, azimuth)));
+  } else {
+    // Scrolls come in pairs, posts one by one, and both face the four sides in turn.
+    const sideOf = (name: string) => { const [, kind, i] = /(scroll|post)-(\d)/.exec(name)!; return kind === 'post' ? Number(i) : Math.ceil(Number(i) / 2); };
+    face = merge(parts.filter(isOwn).map(({ name, mesh }) => facing(mesh, (sideOf(name) * Math.PI) / 2)));
+  }
+  const others = parts.filter((part) => !isOwn(part) && !part.source.startsWith(`${at}abacus.`)).map(({ mesh }) => mesh);
+  const ends = boxOf(face).low[1]; // posts stand on what is below
+  const points = others.length ? cuts(face, merge(others)).filter(([, y]) => falls.kind !== 'posts' || y > ends + JOINT) : [];
+  if (points.length) find('error', 'falls-collide', `${at}abacus.falls.drop`, `what is below comes through their faces ${where(points)}; lower this or abacus.falls.inset, or make what is below narrower`);
+}
+
+/** The part of a mesh that looks in a direction. */
+function facing({ positions, normals: n, rulings, indices }: Mesh, azimuth: number): Mesh {
+  const [x, z] = [Math.sin(azimuth), Math.cos(azimuth)];
+  const looks = (k: number) => n[3 * k] * x + n[3 * k + 2] * z > 0.5;
+  const kept: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) if (looks(indices[t]) && looks(indices[t + 1]) && looks(indices[t + 2])) kept.push(indices[t], indices[t + 1], indices[t + 2]);
+  return { positions, normals: n, rulings, indices: Uint32Array.from(kept) };
 }
 
 /** Do the volutes have room, between each other, the leaves, the bell and the abacus? */

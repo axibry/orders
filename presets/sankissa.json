@@ -1,0 +1,43 @@
+{
+  "title": "Indian, after Sankissa",
+  "note": "Long petals hang from a rope, follow the bell out and in again, and end in thick lips. An elephant stood on the round slab.",
+  "size": 1.394,
+  "bell": null,
+  "bead": { "size": 0.07977, "cuts": 28, "reels": 2 },
+  "abacus": {
+    "plan": "round",
+    "half": 1.117,
+    "moldings": [{ "type": "flat", "h": 0.3989 }],
+    "frieze": {
+      "kind": "fans", "count": 10, "rays": 9, "spread": 220, "curls": 0, "links": 0.6, "pendant": 0.62, "tip": 0.9, "crown": 0.15, "from": 0.02,
+      "to": 0.98, "border": 0, "heart": 0.22
+    }
+  },
+  "on": {
+    "size": 0.9469,
+    "bell": null,
+    "bead": { "size": 0.1223, "cuts": 36, "twist": 1 },
+    "on": {
+      "hanging": true,
+      "size": 0.9192,
+      "bell": { "height": 1.684, "neck": 0.8, "taper": 0.1, "flare": 0.46, "power": 6, "bulge": 0.37, "belly": 0.33 },
+      "bead": null,
+      "rings": [
+        {
+          "count": 16, "share": 1, "rise": 0.96, "reach": 3, "base": 0.95, "widest": 0.75, "tip": 0.9, "hollow": -0.06, "rim": 0.05, "rib": 0.016,
+          "arch": 0.1, "thick": 0.07, "blunt": 0.62, "round": 1, "turnStart": 0.78, "turn": 85, "tightness": 1
+        },
+        {
+          "count": 16, "offset": 0.5, "share": 0.6, "rise": 1, "reach": 3, "base": 0.95, "widest": 0.75, "tip": 0.9, "hollow": -0.01, "arch": 0.1,
+          "thick": 0.03, "blunt": 1, "round": 1, "turnStart": 0.8, "turn": 60, "tightness": 1
+        }
+      ],
+      "on": {
+        "size": 1.049,
+        "bell": null,
+        "bead": { "size": 0.1064, "cuts": 24, "reels": 2 },
+        "on": { "bell": null, "bead": { "size": 0.1116, "cuts": 36, "twist": 1 } }
+      }
+    }
+  }
+}

@@ -381,7 +381,7 @@ const flag = (report: Report) => {
 
 function describe(report: Report) {
   const f = (x: number) => x.toFixed(3);
-  const storeys = [report, ...report.below].map(({ rings, volutes, creatures }, i) => ({ at: 'on.'.repeat(i), rings, volutes, creatures }));
+  const storeys = [report, ...report.below].map(({ rings, volutes, creatures, falls }, i) => ({ at: 'on.'.repeat(i), rings, volutes, creatures, falls }));
   const rings = storeys.flatMap(({ at, rings }) => rings.map((r) => ({
     ring: at + r.ring,
     leaves: r.leaves,
@@ -399,6 +399,7 @@ function describe(report: Report) {
     columns(rings),
     ...storeys.flatMap(({ at, volutes }) => (volutes ? [columns([{ [`${at}volutes`]: volutes.attach, 'radius asked': f(volutes.radius.asked), 'radius built': f(volutes.radius.built), top: f(volutes.top), bottom: f(volutes.bottom), 'furthest out': f(volutes.furthest) }])] : [])),
     ...storeys.flatMap(({ at, creatures }) => (creatures ? [columns([{ [`${at}creatures`]: creatures.kind, top: f(creatures.top), bottom: f(creatures.bottom), 'furthest out': f(creatures.furthest) }])] : [])),
+    ...storeys.flatMap(({ at, falls }) => (falls ? [columns([{ [`${at}abacus.falls`]: falls.kind, 'bottom asked': f(falls.bottom.asked), 'bottom built': f(falls.bottom.built), 'furthest out': f(falls.furthest) }])] : [])),
     ...(report.findings.length ? problems(report) : ['nothing to report']),
   ].join('\n');
 }

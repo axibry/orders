@@ -11,7 +11,7 @@ export const bellSettings = {
   taper: [0.1, 0, 0.3, 'straight widening from foot to lip'],
   flare: [0.16, 0, 0.6, 'extra widening that curves out toward the lip'],
   power: [4, 1, 8, 'how late the flare begins'],
-  bulge: [0, 0, 0.45, 'how far it swells out between foot and lip, like a pot'],
+  bulge: [0, 0, 0.8, 'how far it swells out between foot and lip, like a pot'],
   belly: [0.4, 0.2, 0.8, 'where it swells out most, as a share of its height'],
   wind: [0, -90, 90, 'how far the leaves wind round it on their way up, in degrees'],
 } as const satisfies Table;
@@ -26,6 +26,7 @@ export const beadSettings = {
   count: [1, 1, 5, 'beads stacked one on another'],
   cuts: [0, 0, 72, 'pearls that each bead is cut into; 0 leaves it plain'],
   twist: [0, -2, 2, 'how far the cuts lean, which makes a rope of the pearls'],
+  reels: [0, 0, 3, 'thin discs between one pearl and the next'],
 } as const satisfies Table;
 
 export const ringSettings = {
@@ -40,19 +41,22 @@ export const ringSettings = {
   base: [0.9, 0.3, 1, 'width at the foot, as a share of the widest point'],
   widest: [0.7, 0.1, 0.97, 'where along the leaf it is widest'],
   tip: [0.7, 0, 1, 'outline of the tip, from pointed (0) to round (1)'],
+  ogee: [0, 0, 1, 'how far the tip is drawn out into a fine point, like that of a lotus petal'],
   splay: [0, 0, 1, 'how much the leaf widens as it leans out; at 1, tips stay as close to each other as feet'],
   hollow: [0, -0.12, 0.12, 'shape of the face: hollow above 0, bulging below'],
-  rim: [0, 0, 0.08, 'width of a flat border round a hollow face; 0 leaves it out'],
+  rim: [0, 0, 0.08, 'width of the border of the face: flat round a hollow, a raised round beside a bulge; 0 leaves it out'],
+  flutes: [1, 1, 4, 'hollows or bulges side by side, on a face with a border'],
   arch: [0.25, 0, 0.8, 'how far the sides droop where the leaf turns over, as a share of its half width'],
   rib: [0, 0, 0.08, 'height of the midrib; 0 leaves it out'],
   thick: [0.06, 0.02, 0.12, 'how far the leaf stands out from what it lies against'],
   blunt: [0, 0, 1, 'how the leaf ends: 0 thins out to an edge, 1 swells to three times its thickness and is cut off'],
+  round: [0, 0, 1, 'how far a blunt end is rounded off, like a lip; at 0 it is cut off square'],
   turnStart: [0.75, 0.3, 0.97, 'where along the leaf the turn begins; delayed if the tip would not fit'],
   turn: [140, 0, 300, 'how far the tip turns, in degrees: 90 is level, 180 points down'],
   tightness: [1.6, 1, 4, 'an even curl at 1; higher saves the curl for the end of the turn'],
   hang: [0, 0, 0.6, 'share of the turned part that hangs straight once the turn is done'],
   vary: [0, 0, 1, 'how much each leaf differs from the next, as if carved by hand'],
-  // What a nested leaf is made of. Its outline and its curve are those of the plain leaf above. It has no rim and no blunt end.
+  // What a nested leaf is made of. Its outline and its curve are those of the plain leaf above. It has no border and no blunt end.
   lobes: [0, 0, 5, 'lobes on each side, which make the leaf an acanthus; 0 leaves it plain'],
   leaflets: [5, 3, 7, 'leaflets in each lobe'],
   leafletTip: [0.2, 0, 1, 'outline of the leaflets, from pointed and Greek (0) to round and Roman (1)'],
@@ -70,6 +74,7 @@ const bandSettings = (count: number, rows: number) =>
     count: [count, 3, 40, 'how often the pattern comes round the bell'],
     rows: [rows, 1, 8, 'rows of it, one above the other'],
     relief: [0.05, 0.02, 0.1, 'how far it stands out'],
+    lift: [0, 0, 0.15, 'how far all of it stands off what it lies on, on a ground of its own'],
   }) satisfies Record<string, Setting>;
 
 /** One table for each kind of frieze. */
@@ -113,12 +118,25 @@ export const friezeSettings = {
     steps: [2, 1, 4, 'how many lie one on another, each smaller than the last'],
     stairs: [0, 0, 6, 'stairs on each of their four sides; 0 makes them straight'],
   },
+  /** A string of pearls. */
+  pearls: {
+    ...bandSettings(36, 1),
+    count: [36, 3, 72, 'pearls round the bell'],
+    reels: [0, 0, 3, 'thin discs between one pearl and the next, which draws the pearls out'],
+  },
+  /** Stepped frets, as in Mexico: stairs that run out into a hook. Without stairs they are a key pattern. */
+  frets: {
+    ...bandSettings(12, 1),
+    stairs: [5, 0, 8, 'stairs in each flight; 0 leaves them out'],
+    legs: [4, 2, 7, 'legs of the hook, each at a right angle to the last; fewer if there is no room'],
+    thick: [0.55, 0.3, 0.8, 'width of its legs, as a share of the way from one to the next'],
+  },
 } as const satisfies Record<string, Table>;
 
 export const moldingSettings = {
   h: [0.1, 0.02, 0.6, 'height'],
-  from: [0, -0.4, 0.4, 'overhang at the bottom edge, from the half width'],
-  to: [0, -0.4, 0.4, 'overhang at the top edge; same as `from` if left out'],
+  from: [0, -0.4, 0.6, 'overhang at the bottom edge, from the half width'],
+  to: [0, -0.4, 0.6, 'overhang at the top edge; same as `from` if left out'],
 } as const satisfies Table;
 
 export const moldingTypes = ['flat', 'ovolo', 'cavetto'] as const;
@@ -152,17 +170,7 @@ export const flowerSettings = {
   petals: [6, 4, 16, 'number of its petals'],
 } as const satisfies Table;
 
-export const echinusSettings = {
-  height: [0.36, 0.1, 0.8, 'height of the cushion'],
-  out: [0.2, 0.05, 0.6, 'how far it swells out'],
-  eggs: [0, 0, 32, 'eggs carved into it, with darts between them; 0 leaves it plain'],
-} as const satisfies Table;
-
-export const blockSettings = {
-  height: [0.6, 0.2, 4, 'height of the block'],
-  half: [1.15, 0.5, 2.5, 'half its width from side to side; joined volutes have their eyes under its ends, and those that stand apart have their foot between them'],
-  deep: [1.1, 0.5, 2, 'half its width from front to back'],
-} as const satisfies Table;
+const { count: _count, offset: _offset, share: _share, rise: _rise, reach: _reach, standoff: _standoff, ...leafSettings } = ringSettings;
 
 /** What all volutes have. Most lengths are shares of the radius, so that a volute keeps its looks at any size. */
 const spiralSettings = ([radius, least, most]: [number, number, number], turns: number, power: number) =>
@@ -176,6 +184,57 @@ const spiralSettings = ([radius, least, most]: [number, number, number], turns: 
     hollow: [0.2, -0.3, 0.4, 'depth of the channel between the edges, as a share of its width; below 0 it bulges'],
     boss: [0.5, 0, 1, 'how far the eye bulges, as a share of its own radius'],
   }) satisfies Record<string, Setting>;
+
+/** What hangs from an abacus and falls over whatever is below. */
+const hangingSettings = (drop: number, least = 0.4) =>
+  ({
+    drop: [drop, least, 2.5, 'how far down they fall from the underside of the abacus'],
+    inset: [0.03, 0, 0.6, 'how far they stay in from the edge of the abacus'],
+    deep: [0.3, 0.12, 0.8, 'depth of the stone behind them, which keeps them from breaking off'],
+  }) satisfies Record<string, Setting>;
+
+/** One table for each kind of what falls from an abacus. */
+export const fallSettings = {
+  /** Leaves like any others, but with a wall of stone behind them. */
+  leaves: {
+    count: [4, 3, 8, 'leaves that fall from the abacus'],
+    offset: [0.5, 0, 1, 'turns them by this many steps; at 0.5, four of them hang from the corners of a square'],
+    wide: [0.75, 0.2, 1.6, 'width of each leaf at its widest'],
+    ...hangingSettings(1.2),
+    sway: [0.12, 0, 0.6, 'how far they swing in toward the axis, if there is room, before they lie on what is below'],
+    ...leafSettings,
+    base: [0.7, 0.3, 1, leafSettings.base[3]],
+    widest: [0.75, 0.1, 0.97, leafSettings.widest[3]],
+    thick: [0.12, 0.06, 0.25, leafSettings.thick[3]],
+    turnStart: [0.66, 0.4, 0.97, leafSettings.turnStart[3]],
+    turn: [200, 0, 300, leafSettings.turn[3]],
+  },
+  /** Volutes upside down: two at each corner of a square, one on either side of it. */
+  scrolls: {
+    ...hangingSettings(1.3),
+    foot: [0.7, 0.3, 2, 'how wide each scroll is where it leaves the abacus'],
+    ...spiralSettings([0.34, 0.1, 0.6], 2, 1.6),
+    edge: [0.14, 0.02, 0.3, 'width of the raised edge where the spiral begins, as a share of the radius; it has a spiral of its own, and narrows on the way in'],
+  },
+  /** Square posts under the corners. With a cushion between them and a plate below, they make an open box, as at Bedsa. */
+  posts: {
+    drop: hangingSettings(0.4, 0.1).drop,
+    inset: hangingSettings(0.4).inset,
+    wide: [0.12, 0.05, 0.4, 'width of each post'],
+  },
+} as const satisfies Record<string, Table>;
+
+export const echinusSettings = {
+  height: [0.36, 0.1, 0.8, 'height of the cushion'],
+  out: [0.2, 0.05, 0.6, 'how far it swells out'],
+  eggs: [0, 0, 32, 'eggs carved into it, with darts between them; 0 leaves it plain'],
+} as const satisfies Table;
+
+export const blockSettings = {
+  height: [0.6, 0.2, 4, 'height of the block'],
+  half: [1.15, 0.5, 2.5, 'half its width from side to side; joined volutes have their eyes under its ends, and those that stand apart have their foot between them'],
+  deep: [1.1, 0.5, 2, 'half its width from front to back'],
+} as const satisfies Table;
 
 /** One table for each way to attach volutes. */
 export const voluteSettings = {
@@ -222,7 +281,8 @@ type OneOf<T extends Record<string, Table>, Key extends string> = { [K in keyof 
 
 export type Bell = Values<typeof bellSettings>;
 export type Bead = Values<typeof beadSettings>;
-export type Ring = Values<typeof ringSettings>;
+/** Do its leaves grow down from the top of the bell, or up from its foot? */
+export type Ring = Values<typeof ringSettings> & { hanging: boolean };
 export type Frieze = OneOf<typeof friezeSettings, 'kind'>;
 export type Echinus = Values<typeof echinusSettings>;
 export type Block = Values<typeof blockSettings>;
@@ -231,8 +291,9 @@ export type Volutes = OneOf<typeof voluteSettings, 'attach'>;
 export type Creatures = OneOf<typeof creatureSettings, 'kind'>;
 export type Molding = Values<typeof moldingSettings> & { type: (typeof moldingTypes)[number] };
 export type Flower = Values<typeof flowerSettings>;
+export type Falls = OneOf<typeof fallSettings, 'kind'>;
 type Planned = OneOf<typeof abacusSettings, 'plan'>;
-export type Abacus = Planned & { moldings: Molding[]; flower: Flower | null; frieze: Frieze | null };
+export type Abacus = Planned & { moldings: Molding[]; flower: Flower | null; frieze: Frieze | null; falls: Falls | null };
 
 /** A preset with every default filled in. What is null is left out of the capital. */
 export interface Preset {
@@ -280,6 +341,7 @@ export const allTables: TableAt[] = [
   ...kinds('abacus.', abacusSettings),
   { at: 'abacus.flower.', table: flowerSettings },
   ...kinds('abacus.frieze.', friezeSettings),
+  ...kinds('abacus.falls.', fallSettings),
   { at: 'abacus.moldings.0.', table: moldingSettings },
 ];
 
@@ -299,6 +361,7 @@ export function tablesIn(preset: Preset): (TableAt & { title: string; values: ob
     [`Abacus, ${abacus?.plan}`, 'abacus.', abacusSettings[abacus?.plan ?? 'square'], abacus],
     ['Flower', 'abacus.flower.', flowerSettings, abacus?.flower],
     [`Frieze on the abacus, ${abacus?.frieze?.kind}`, 'abacus.frieze.', friezeSettings[abacus?.frieze?.kind ?? 'fans'], abacus?.frieze],
+    [`Falling ${abacus?.falls?.kind}`, 'abacus.falls.', fallSettings[abacus?.falls?.kind ?? 'leaves'], abacus?.falls],
     ...(abacus?.moldings ?? []).map((molding, i): (typeof all)[number] => [`Molding ${i}, ${molding.type}`, `abacus.moldings.${i}.`, moldingSettings, molding]),
   ];
   const own = all.flatMap(([title, at, table, values]) => (values ? [{ title, at, table, values }] : []));
@@ -375,10 +438,12 @@ function read(raw: Raw, under: string, all: string[]): Preset {
   });
 
   const readAbacus = (given: unknown): Abacus => {
-    const { all, values } = kindOf<Planned>('abacus', isObject(given) ? { plan: 'square', ...given } : given, 'plan', abacusSettings, ['moldings', 'flower', 'frieze']);
+    const { all, values } = kindOf<Planned>('abacus', isObject(given) ? { plan: 'square', ...given } : given, 'plan', abacusSettings, ['moldings', 'flower', 'frieze', 'falls']);
     const moldings = all.moldings === undefined ? defaultMoldings : Array.isArray(all.moldings) ? all.moldings : [];
     if (!moldings.length) problems.push('abacus.moldings: expected a list with at least one molding');
     const frieze = all.frieze ? kindOf<Frieze>('abacus.frieze', all.frieze, 'kind', friezeSettings).values : null;
+    const falls = all.falls ? kindOf<Falls>('abacus.falls', all.falls, 'kind', fallSettings).values : null;
+    if (falls && falls.kind !== 'leaves' && values.plan !== 'square') problems.push(`abacus.falls.kind: ${falls.kind} need the corners of a square abacus`);
     const face = Math.max(0, ...moldings.flatMap((molding: unknown) => (isObject(molding) && molding.type === 'flat' ? [typeof molding.h === 'number' ? molding.h : moldingSettings.h[0]] : [])));
     if (frieze && values.plan !== 'round' && (frieze.kind === 'plait' || frieze.kind === 'scales')) problems.push(`abacus.frieze.kind: ${frieze.kind} run on without end, so they need a round abacus`);
     if (frieze && (frieze.to - frieze.from) * face - 2 * frieze.border < 0.05) problems.push('abacus.frieze: it lies on the tallest flat molding, and none is tall enough for it');
@@ -386,6 +451,7 @@ function read(raw: Raw, under: string, all: string[]): Preset {
       ...values,
       frieze,
       flower: all.flower ? numbers('abacus.flower.', all.flower, flowerSettings) : null,
+      falls,
       moldings: moldings.map((given: unknown, i) => {
         const at = `abacus.moldings.${i}.`;
         const type = isObject(given) ? given.type : undefined;
@@ -407,7 +473,11 @@ function read(raw: Raw, under: string, all: string[]): Preset {
     core,
     bell: raw.bell === null ? null : numbers('bell.', raw.bell, bellSettings),
     bead: raw.bead === null ? null : numbers('bead.', raw.bead, beadSettings),
-    rings: rings.map((ring, i) => numbers(`rings.${i}.`, ring, ringSettings)),
+    rings: rings.map((ring: unknown, i) => {
+      const hanging = isObject(ring) && ring.hanging !== undefined ? ring.hanging : false;
+      if (typeof hanging !== 'boolean') problems.push(`rings.${i}.hanging: expected true or false`);
+      return { ...numbers(`rings.${i}.`, ring, ringSettings, ['hanging']), hanging: hanging === true };
+    }),
     friezes,
     echinus: raw.echinus ? numbers('echinus.', raw.echinus, echinusSettings) : null,
     block: core === 'oblong' ? numbers('block.', raw.block ?? undefined, blockSettings) : null,
@@ -439,8 +509,9 @@ export function randomPreset(seed: number): Raw {
   const chance = (what: string) => randomFor(`${seed} ${what}`)();
   const oneOf = <T>(what: string, options: T[]) => options[Math.floor(chance(what) * options.length)];
   const rings = 1 + Math.floor(chance('rings') * 3);
-  const [height, , high, help] = bellSettings.height;
-  const bell = pick('bell.', { ...bellSettings, height: [height, 0.8, high, help] }); // lower ones are bands, without room for leaves
+  const { height, bulge } = bellSettings;
+  // Lower ones are bands, without room for leaves. Those that swell out further are pots, and need leaves that suit them.
+  const bell = pick('bell.', { ...bellSettings, height: [height[0], 0.8, height[2], height[3]], bulge: [bulge[0], bulge[1], 0.45, bulge[3]] });
   const plain: Raw = { title: `Random ${seed}`, seed, bell, rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
   if (chance('mixed') < 0.5) return plain;
 

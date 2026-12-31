@@ -13,9 +13,13 @@ What the drawings follow, and what was taken from it. Where no picture was follo
 | `aeolic` | [Haddon 1895], fig. 83, after J. T. Clarke | Volutes and palmette. The picture is only 196 pixels wide, so the details are guesses |
 | `persian` | [Rawlinson], pl. XLVIII | The outlines of the bulls, and the saddle between them |
 | | [Dieulafoy 1888], pp. 115, 117, 307 and 308 | How far things stand out |
-| `pergamene` | A pen drawing without a caption, given to this project. We still have to find out where it comes from | Blunt leaves side by side right under the abacus, and broad ones in its corners |
+| `pergamene` | A pen drawing without a caption, found by an image search. The article that it came from does not say who drew it | Blunt leaves side by side right under the abacus, and broad ones in its corners |
+| `sankissa` | [Fergusson 1891], fig. 5 | The whole capital but for its elephant: petals that follow the bell out and in and end in thick lips, ropes, and beads with reels between them |
+| `bedsa` | [Fergusson 1891], fig. 50 | The whole capital but for its animals and their riders: a swelling bell, a ribbed cushion between the posts of an open box, and four slabs that step out |
+| `orissa` | [Fergusson 1891], fig. 180 | A pot with three rows of petals, tongues that reach down to them, and scrolls that fall from the corners of the slab. What is carved on the scrolls is left out |
+| | The same, pp. 316 to 318 | What the scrolls are for: they strengthen the weak neck of the pot, and lead from its circle to the square of the slab. So they are thick |
 
-`aeolic-leaves` and `persian-leaves` mix parts of these. The program made up the ones that begin with `lost-`.
+`aeolic-leaves` and `persian-leaves` mix parts of these. The program made up the ones that begin with `lost-`. Two ideas in `invent.ts`, `bell` and `pot`, follow the three Indian capitals.
 
 The bulls were compared with other pictures of Persepolis and Susa: [Fenn 1920], no. 16; [Britannica], fig. 4; [Fergusson 1893], figs. 92, 95, 96 and 98; [Smith and Slater 1882], figs. 35b and 36; [Hamlin 1909], fig. 21.
 
@@ -24,7 +28,9 @@ The bulls were compared with other pictures of Persepolis and Susa: [Fenn 1920],
 These rest on common knowledge, so they are the first to check against real ones:
 
 - `crocket`, `water-leaf`, `lotus`, `palm`, `flutes`, `reeds`, `two-tiers` and `three-tiers`. Their first shapes come from the prototype, which names no sources.
-- All patterns in `frieze.ts`, pearls and ropes, and the coiled horns of the rams.
+- Ropes, plain pearls, the coiled horns of the rams, and all patterns in `frieze.ts` but two.
+
+The two are `frets`, whose steps and hook follow [Spinden 1928], fig. 54 (Mitla), and `pearls`, with or without reels, which follow [Fergusson 1891], figs. 5 and 180.
 
 ## Ink and sliders
 
@@ -48,13 +54,14 @@ These come from texts. No pictures were followed.
 
 | What | Where |
 |---|---|
-| A bell of hanging petals between ropes, under a round slab with a frieze | [Fergusson 1891], figs. 5 and 6 (Sankissa, Tirhoot) |
-| A ribbed cushion in an open box, under slabs that step out | [Fergusson 1891], figs. 50 and 56 (Bedsa, Karli) |
-| A very wide, thin slab with buds that hang from its corners | [Fergusson 1891], fig. 152 (Moodbidri) |
-| A pot with leaves that fall over it from the corners of the slab | [Fergusson 1891], figs. 82 and 180 (Nassick, Orissa) |
-| Brackets, some with hanging buds | [Fergusson 1891], figs. 108, 116 and 207 to 209; [Ward 1909], fig. 328 |
+| A plainer bell than that of Sankissa | [Fergusson 1891], fig. 6 (Tirhoot) |
+| An entire pillar, from its plinth to a very wide, thin slab with buds that hang from the corners | [Fergusson 1891], fig. 152 (Moodbidri) |
+| Another pot over which leaves fall | [Fergusson 1891], fig. 82 (Nassick) |
+| A new kind of capital that drives out an old one: when pots came to India, bells went out of fashion | [Fergusson 1891], pp. 316 to 318 |
+| Brackets, some with hanging buds | [Fergusson 1891], figs. 108, 116 and 207 to 209; [Ward 1909], fig. 328; Chambers, pl. II, III and XII |
+| Bases of six Chinese columns | Chambers, pl. XII |
+| Frets in openwork under a roof | Chambers, pl. II and VII |
 | Corinthian leaves as they were carved in Gandhara | [Fergusson 1891], figs. 94 and 95 (Jamalgiri) |
-| Stepped frets | [Spinden 1928], fig. 54 (Mitla) |
 | Colonnettes bound with rings, and lozenges between them | [Stephens 1848, vol. 2], engraving 15 (Kewick) |
 | Hooks that stand out from a wall | [Stephens 1848, vol. 1], engravings 10 and 11 (Uxmal) |
 | A square block with a figure on it | [Charnay 1887], p. 344 (Chichen Itza) |
@@ -62,10 +69,11 @@ These come from texts. No pictures were followed.
 | Tiers of small niches, from the front and in plan | Goury and Jones, [Capitals](https://library.si.edu/image-gallery/74590) (Alhambra) |
 | Acanthus and volutes of other Greek and Roman capitals | Stuart and Revett, ch. IV, [pl. VI](https://library.si.edu/image-gallery/75392) and [pl. VII](https://library.si.edu/image-gallery/75391) (Monument of Lysicrates); [Britannica], figs. 6 and 7 (Epidaurus, Mars Ultor); [Fenn 1920], nos. 159 to 164 |
 
-There is no good drawing of Chinese or Japanese brackets yet. William Chambers, [*Designs of Chinese Buildings*](https://library.si.edu/digital-library/book/designschineseb00cham), London 1757, is worth a look. Nobody has opened it for this project so far.
+Chinese columns "have no capitals", says Chambers on p. 11: beams go through their upper ends, and small consoles help to support them. So brackets belong to a whole order, not to capitals alone. There is no good drawing of Japanese ones yet.
 
 ## Books
 
+- **Chambers**: William Chambers, [*Designs of Chinese Buildings, Furniture, Dresses, Machines, and Utensils*](https://library.si.edu/digital-library/book/designschineseb00cham), London 1757.
 - **Stuart and Revett**: James Stuart and Nicholas Revett, *The Antiquities of Athens*, vol. 1, London 1762. The plates are in the image gallery of the Smithsonian Libraries, whose records call this volume "v. 4".
 - **Goury and Jones**: Jules Goury and Owen Jones, *Plans, Elevations, Sections, and Details of the Alhambra*, vol. 2, London 1842. In the same gallery.
 - **Maudslay**: Alfred P. Maudslay, *Biologia Centrali-Americana: Archaeology*, vol. III, London. In the same gallery, whose records date the work from 1889.

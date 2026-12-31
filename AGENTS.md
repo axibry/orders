@@ -12,6 +12,7 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/block.ts` | The oblong block with its bolsters, and volutes that stand apart or are joined. |
 | `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
 | `src/model/spiral.ts` | The one volute function. It lays out a band that winds into an eye. |
+| `src/model/falls.ts` | Leaves, scrolls or posts that fall from an abacus over whatever is below. |
 | `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. |
 | `src/model/frieze.ts` | Patterns that run round a bell or a slab, and beads cut into pearls or a rope. |
 | `src/model/bull.ts` | The Persian double bull. Tables of sections give the shape of its trunk, head, legs and horns. |
@@ -64,13 +65,16 @@ The [README](README.md) says what this is and how to run it.
 - A body is a table of sections. Each has a point on the line of its back, one on that of its front, and how thick it is there. A smooth line runs through them all, so points far apart let it swing: that is why the trunk repeats its first section when the saddle gets long. A body whose other half is its mirror image has to be `mirrored`, or all its shading lines kink where the two meet.
 - Volutes are true spirals in a front view, because that is how the plates draw them. Corinthian ones are laid out as seen from the front and hang at their place by depth alone.
 - Only one of a pair is built. `reflected` and `turned` make the others.
+- It all has to be possible in stone. Where the end of a leaf stands free, `check` measures for how long, and warns (`too-thin`) when that is more than 16 times its thickness. The acanthus of the Tower of the Winds comes to ten. What falls from an abacus hangs by one end only, so there is a wall of stone behind it, as in Orissa.
+- What falls from an abacus is built last, because it lies on everything below. It is built upside down, and so is a ring of leaves that hangs: its heights count down from the lip of the bell.
+- Rings lie on each other square to the bell, not level. When all of a ring moved out by the same distance, petals came loose from the belly of a pot.
 - A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
-- In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others.
+- In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`.
 - Every people has a history. Early capitals are bare (`atFirst`), high ones show all its habits, and late ones join what was apart and are only a little taller. One people in ten ends with towers instead, and one in ten grows plain again (`plainAgain`). When the early ones were already rich and half of the late ones towered, nothing was left to marvel at. A plain ending has to be thin and fine where the beginning was heavy, or it looks as if they had learned nothing in between.
 - The checks only say that an invented capital stands. Whether it is any good, you have to see. Look at whole peoples side by side, a dozen at a time, with `sheet lost:1..4`. What helped most was weight: slabs thick enough for what they lie on, bands as high as their ornament needs, and nothing repeated without a change in size.
 - Whatever is drawn after a picture or a text goes into `SOURCES.md` in the same commit: plate or figure, a link, and what was taken from it. If nothing was followed, it says so. List only what you have really looked at.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
-- Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes less than 0.1 s.
+- Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes about 0.1 s.
 - Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
 - Shading lines are ruled on the paper, as on the plates of Stuart and Revett. When they were painted on the leaves, they swirled at every curl. `lays` in `mesh.ts` lists the ways to lay them. Upright on flat faces, level on moldings, and on a leaf from foot to tip, evenly spaced between its outlines. On a narrow band, along it. On a body, along it as well, but no closer together than on everything else, or it looks drawn by another hand. Only flat faces in shadow get a second set, at a right angle to the first.
 - Nothing is filled with solid black. Gaps are shaded like everything else. When the gaps between the lobes of a leaf were black, they looked like seed pods.
@@ -79,7 +83,7 @@ The [README](README.md) says what this is and how to run it.
 ## Before you finish
 
 1. `npm test` takes about two and a half minutes on four cores.
-2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Fifteen are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 2, 13, 88, 114, 136, 143, 153, 188, 197, 209, 215, 221, 229, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before: pots and wound leaves put six on this list and took four off.
+2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Eleven are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 13, 75, 114, 136, 143, 150, 153, 215, 273, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
 3. `npm run orders -- fuzz lost:1..100` takes about a minute. None may fail.
 4. Look at `npm run orders -- sheet` and `npm run orders -- sheet lost:1..4`.
 
@@ -87,4 +91,13 @@ Playwright is pinned to the version whose browser comes with Claude Code's cloud
 
 ## Scope
 
-Capitals are done: leaves, volutes, and one creature, the Persian double bull. Now the program also makes up capitals of its own, those of lost civilizations. The shafts, bases and entablatures of phase 2 wait until that has been approved. Don't build ahead for later milestones.
+Capitals are done: leaves, volutes, and one creature, the Persian double bull. The program also makes up capitals of its own, those of lost civilizations. The shafts, bases and entablatures of phase 2 wait until that has been approved. Don't build ahead for later milestones.
+
+What has been agreed for later, with pictures of most of it in [SOURCES.md](SOURCES.md):
+
+| What | When, and why not now |
+|---|---|
+| Moorish and Islamic capitals | The next region to look at. The tiers of small niches in the Alhambra are the most work |
+| Brackets | With the whole order. They carry a beam from the side of a column, and Chinese columns with brackets have no capitals at all |
+| Serpents as columns | Once there are shafts and bases, because the serpent is all three |
+| Sculpture, such as the elephant of Sankissa and the riders of Bedsa | Later. It belongs to many capitals, but is hard to do right |

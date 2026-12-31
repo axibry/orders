@@ -5,7 +5,7 @@ import { check } from '../src/model/check.ts';
 import type { Point } from '../src/model/mesh.ts';
 import { friezeSettings } from '../src/model/preset.ts';
 import type { Raw } from '../src/model/settings.ts';
-import { changed, codes, codesOnceMoved, highest, lowest, named, part, points, preset } from './measure.ts';
+import { changed, codes, codesOnceMoved, highest, lowest, middle, named, part, points, preset } from './measure.ts';
 
 const errors = (raw: Raw) => check(build(raw)).findings.flatMap(({ level, at, code }) => (level === 'error' ? [`${at} ${code}`] : []));
 const drum: Raw = { bell: { height: 0.5, neck: 1, taper: 0, flare: 0 }, bead: null };
@@ -38,6 +38,11 @@ describe('a capital on another', () => {
     expect(codesOnceMoved({ ...cup, on: { ...cup, abacus: 'round' } }, /^rings/, [0, -0.6, 0])).toContain('storeys-collide');
     expect(codes(build({ ...cup, size: 1.4, on: drum }))).toContain('overhang');
   });
+
+  it('may reach out over it if it is no more than a slab', () => {
+    const slab = { bell: null, bead: null, abacus: { plan: 'round', half: 1.6 } };
+    expect(codes(build({ ...slab, on: drum }))).toEqual([]);
+  });
 });
 
 describe('a bell', () => {
@@ -45,6 +50,23 @@ describe('a bell', () => {
     const [up, down] = [ends(cup), ends({ ...cup, hanging: true })];
     expect(down.low[1]).toBeCloseTo(1.2 - up.high[1], 5); // it stands on its lip
     expect(errors({ ...cup, hanging: true })).toEqual([]);
+  });
+
+  it('that hangs covers the shaft, even where it draws in above its lip', () => {
+    // Once the shaft went up as far as the shoulder, and showed at the waist.
+    const capital = build({ hanging: true, bead: null, bell: { height: 0.94, neck: 0.8, taper: 0.05, flare: 0.26, power: 5, bulge: 0.21, belly: 0.3 } });
+    const [bell, shaft] = [part(capital, 'bell'), part(capital, 'neck')];
+    const beside = points(bell).filter(([x, y, z]) => y < highest(shaft) && Math.hypot(x, z) > 0.1).map(([x, , z]) => Math.hypot(x, z)); // without the middle of its flat end
+    expect(Math.min(...beside)).toBeGreaterThan(1);
+  });
+
+  it('can have leaves that reach down from its lip to those that stand on it', () => {
+    const both = (rise: number): Raw => ({ bell: { height: 1.2, neck: 0.86, taper: 0, flare: 0, bulge: 0.35 }, rings: [{ count: 8, rise: 0.45, turn: 0 }, { count: 8, rise, turn: 0, hanging: true }] });
+    const { low, high } = ends(both(0.45), 'rings.1/leaf-00');
+    expect(high[1]).toBeCloseTo(1.2, 2);
+    expect(low[1]).toBeCloseTo(0.55 * 1.2, 2);
+    expect(errors(both(0.45))).toEqual([]);
+    expect(errors(both(0.7))).toEqual(['rings.1.rise rings-collide']);
   });
 
   it('that winds takes its leaves along, but not its abacus', () => {
@@ -82,6 +104,28 @@ describe('a frieze', () => {
     }
   });
 
+  it('of stepped frets winds its hook clear of itself and of the stairs', () => {
+    // No check would see that a closed solid crosses itself, so this counts how many pieces lie on each point of the sheet.
+    const cross = ([ax, ay]: number[], [bx, by]: number[], [x, y]: number[]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    for (const stairs of [0, 1, 5, 8]) for (const legs of [2, 4, 7]) for (const thick of [0.3, 0.75]) {
+      const [sheet] = build({ bell: { height: 1 }, friezes: [{ kind: 'frets', stairs, legs, thick }] }).core.friezes;
+      const cells = sheet.flatMap(({ at, rows }) => rows.slice(1).map((t, k) => [at(-1, rows[k]), at(1, rows[k]), at(1, t), at(-1, t)]));
+      const [xs, ys] = [0, 1].map((q) => cells.flat().map((point) => point[q]));
+      const along = (all: number[], t: number) => Math.min(...all) + t * (Math.max(...all) - Math.min(...all));
+      const samples = Array.from({ length: 80 * 40 }, (_, i) => [along(xs, ((i % 80) + 0.513) / 80), along(ys, (Math.floor(i / 80) + 0.487) / 40)]);
+      const covers = samples.map((point) => cells.filter((cell) => new Set(cell.map((corner, k) => Math.sign(cross(corner, cell[(k + 1) % 4], point)))).size === 1).length);
+      const share = (many: number) => covers.filter((n) => n >= many).length / covers.length;
+      expect(share(2), `${stairs} stairs, ${legs} legs, ${thick} thick`).toBeLessThan(0.004);
+      expect(share(1)).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('can lie on a band of its own that stands out from the bell', () => {
+    const capital = build({ bell: { height: 1, neck: 1, taper: 0, flare: 0 }, friezes: [{ kind: 'pearls', lift: 0.1 }] });
+    expect(Math.max(...points(part(capital, 'friezes.0/ground')).map(([x, , z]) => Math.hypot(x, z)))).toBeCloseTo(1.1, 5);
+    expect(codes(capital)).toEqual([]);
+  });
+
   it('may not run through leaves', () => {
     expect(codes(build({ ...cup, friezes: [{ kind: 'scales' }] }))).toContain('frieze-collides');
   });
@@ -98,6 +142,13 @@ it('cuts beads into pearls, or into the strands of a rope', () => {
   const across = ({ mesh }: { mesh: Parameters<typeof points>[0] }) => { const all = points(mesh).map(azimuth); return Math.max(...all) - Math.min(...all); };
   const [round, twisted] = [0, 1.2].map((twist) => across(pearls({ size: 0.15, cuts: 30, twist })[0]));
   expect(twisted).toBeGreaterThan(1.3 * round);
+});
+
+it('puts reels between the pearls of a bead or of a band', () => {
+  const kinds = (raw: Raw, name: RegExp) => named(build({ bell: { height: 1 }, ...raw }), name)
+    .map(({ name, mesh }) => ({ reel: /reel/.test(name), at: (azimuth(middle(mesh)) + 360) % 360 })).sort((a, b) => a.at - b.at).map(({ reel }) => (reel ? 'o' : 'O')).join('');
+  expect(kinds({ bead: { size: 0.15, cuts: 6, reels: 2 } }, /^bead\/(pearl|reel)/)).toMatch(/^(Ooo|ooO|oOo){6}$/);
+  expect(kinds({ friezes: [{ kind: 'pearls', count: 6, reels: 1 }] }, /^friezes\.0\/\d+\/(pearl|reel)/)).toMatch(/^(Oo|oO){6}$/);
 });
 
 it('winds the horns of a bull round into those of a ram', () => {

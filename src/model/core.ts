@@ -126,7 +126,7 @@ export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'leaf' | 
 }
 
 const NECK = 1;
-const OPEN = 0.15; // how far tips may reach out over the lip of a bell with nothing on it
+export const OPEN = 0.15; // how far tips may reach out over the lip of a bell with nothing on it
 const SHAFT = 0.35; // a stretch of plain shaft below the neck, so that a drawing shows what the capital stands on
 
 export interface Core {
@@ -153,6 +153,8 @@ export interface Core {
   cornice: RZ;
   /** Underside of what lies on the bell. */
   soffit: { y: number; half: number };
+  /** Underside of the abacus, and how far it reaches in each direction. */
+  hem?: { y: number; edge: (azimuth: number) => number };
 }
 
 /** The outline of a pot, from its foot (0) to its lip (1): 1 at its belly, and 0 at both ends. */
@@ -191,10 +193,10 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
       if (bead.cuts) attached.push(pearls(bead, NECK + 0.045, middle, bulge, name));
     }
   }
-  const foot = { y, half: bead ? NECK + 0.045 : bell ? bell.neck : NECK };
+  const foot = { y, half: bead ? NECK + 0.045 : bell ? bell.neck : 0 };
   if (hanging) {
-    // The shaft goes up into the bell, as far as that is wider.
-    const inside = Array.from({ length: 33 }, (_, i) => (height * i) / 32).find((y) => radius(y) > NECK + 0.02) ?? height;
+    // The shaft goes up into the bell, as far as that is wider. A bell may draw in once more above its lip.
+    const inside = (height * (1 + Array.from({ length: 33 }, (_, i) => radius((height * i) / 32)).findLastIndex((r) => r <= NECK + 0.02))) / 32;
     if (!on) add('neck', 'bell', lathe([[[NECK, min(inside + 0.02, height)], [NECK, height + 0.1 + SHAFT]]]));
     y = height;
   } else if (!on && bead) {
@@ -220,11 +222,13 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
 
   const sheets = friezes.map((frieze, i) => {
     const source = `friezes.${i}`;
-    const { from, to, border, relief } = frieze;
-    const { solids, sheet } = friezeOn(frieze, radius, from * height + border, to * height - border, source);
+    const { from, to, border, relief, lift } = frieze;
+    const ground = lift ? (y: number) => radius(y) + lift : radius;
+    const { solids, sheet } = friezeOn(frieze, ground, from * height + border, to * height - border, source);
+    if (lift) add(`${source}/ground`, source, lathe([curve(16, (t) => { const y = mix(from, to, t) * height; return [ground(y), y]; })]), true);
     for (const [name, foot] of border ? [['lower', from * height], ['upper', to * height - border]] as const : []) {
       const out = min(border / 2, relief);
-      add(`${source}/${name}-border`, source, lathe([curve(10, (t) => { const y = foot + border * t; return [radius(y) + out * sin(t * PI), y]; })]));
+      add(`${source}/${name}-border`, source, lathe([curve(10, (t) => { const y = foot + border * t; return [ground(y) + out * sin(t * PI), y]; })]));
     }
     attached.push(solids);
     return sheet;
@@ -238,6 +242,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
   let top = height;
   let bearing = { half: radius(height), deep: radius(height) };
   let lowest: { half: number; cornice: RZ } | undefined; // of what lies on the bell
+  let hem: Core['hem'];
   if (echinus) {
     const foot = bearing.half;
     const cushion = cushionOf(echinus, foot, top);
@@ -277,6 +282,9 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
       top += molding.h;
     });
     if (!lowest.cornice[0]) lowest.cornice = edge;
+    const { from: out } = abacus.moldings[0];
+    const outline = abacus.plan === 'round' ? [] : plan(out).flat();
+    hem = { y: foot, edge: (azimuth) => (outline.length ? edgeOf(outline, azimuth) : half + out) };
     if (abacus.frieze) sheets.push(onSlab(abacus.frieze));
     if (abacus.flower) {
       const outs = abacus.moldings.flatMap(({ from, to }) => [from, to]);
@@ -291,10 +299,15 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     const { plan, moldings } = abacus!;
     const source = 'abacus.frieze';
     const tallest = tallestFlat(moldings);
-    const { h, from: out } = moldings[tallest];
+    const { from, to, border, relief, lift } = frieze;
+    const { h, from: flush } = moldings[tallest];
+    const out = flush + lift;
     const foot = top - moldings.slice(tallest).reduce((sum, { h }) => sum + h, 0);
-    const { from, to, border, relief } = frieze;
     const [low, high] = [foot + from * h + border, foot + to * h - border];
+    if (lift) {
+      const run: Run = [[out, low - border], [out, high + border]];
+      add(`${source}/ground`, source, plan === 'round' ? lathe([run.map(([by, y]) => [abacus!.half + by, y])]) : sweep(planOf(abacus!).plan, run), true);
+    }
     for (const [name, y] of border ? [['lower', low - border], ['upper', high]] as const : []) {
       const run = curve(10, (t): RZ => [out + min(border / 2, relief) * sin(t * PI), y + border * t]);
       add(`${source}/${name}-border`, source, plan === 'round' ? lathe([run.map(([by, y]) => [abacus!.half + by, y])]) : sweep(planOf(abacus!).plan, run));
@@ -310,7 +323,22 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     return sheet;
   }
   const { cornice, half } = lowest ?? { cornice: [bearing.half + OPEN, top], half: bearing.half };
-  return { solids, attached, volute: (grown ?? body)?.volute, creature: herd?.sheet, friezes: sheets, bell: radius, foot, neck, bearing: { y: top, ...bearing }, collar, cornice, soffit: { y: height, half } };
+  foot.half ||= half;
+  return { solids, attached, volute: (grown ?? body)?.volute, creature: herd?.sheet, friezes: sheets, bell: radius, foot, neck, bearing: { y: top, ...bearing }, collar, cornice, soffit: { y: height, half }, hem };
+}
+
+/** How far from the axis an outline lies in some direction. */
+function edgeOf(outline: [x: number, z: number][], azimuth: number) {
+  const [dx, dz] = [sin(azimuth), cos(azimuth)];
+  let far = 0;
+  outline.forEach(([x0, z0], i) => {
+    const [x1, z1] = outline[(i + 1) % outline.length];
+    const [a, b] = [x0 * dz - z0 * dx, x1 * dz - z1 * dx]; // how far to the side its two ends lie
+    if (a * b > 0 || a === b) return;
+    const k = a / (a - b);
+    far = max(far, mix(x0, x1, k) * dx + mix(z0, z1, k) * dz);
+  });
+  return far;
 }
 
 /** The flat molding with room for a frieze. */

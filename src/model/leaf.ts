@@ -28,8 +28,8 @@ const onLeaf = (rows: Row[], spread: (row: Row) => number, at: (row: Row, u: num
 };
 
 /** Wrap a face and a back into one closed solid that spreads `spread(row)` to either side. Shading lines run along the leaf. */
-function shell(rows: Row[], spread: (row: Row) => number, face: (row: Row, u: number) => RZ, back: (row: Row, u: number) => RZ, round: number) {
-  const across: Columns = (row) => columns(spread(row) * row.r, round);
+function shell(rows: Row[], spread: (row: Row) => number, face: (row: Row, u: number) => RZ, back: (row: Row, u: number) => RZ, round: (row: Row) => number) {
+  const across: Columns = (row) => columns(spread(row) * row.r, round(row));
   const [front, rear] = [face, back].map((at) => onLeaf(rows, spread, at, across));
   const [nu, nv] = [across(rows[0]).length - 1, rows.length - 1];
   return merge([
@@ -39,44 +39,65 @@ function shell(rows: Row[], spread: (row: Row) => number, face: (row: Row, u: nu
   ]);
 }
 
-/** How far across a leaf the hollow inside its rim goes. */
-const hollowOf = ({ width, inside, shoulder }: Row) => (width ? Math.min(inside / width, shoulder) : 0);
+/** Lines across a leaf where its border and its hollows meet, from one side to the other: border, hollow, border, and so on. */
+const seams = ({ width, inside, middles, shoulder }: Row) =>
+  [-shoulder, ...middles.flatMap((middle) => [-1, 1].map((side) => (width ? clamp((middle + side * inside) / width, -shoulder, shoulder) : 0))), shoulder];
+
+/** Points across a leaf with a border: so many cells in each stretch of the border, and in each hollow. */
+const seamed = (row: Row, border: number, hollow: number) => {
+  const lines = seams(row);
+  return [lines[0], ...lines.slice(1).flatMap((to, k) => even(lines[k], to, k % 2 ? hollow : border).slice(1))];
+};
 
 /** The same for a leaf with a border round its face, or one that is cut off square. It has hard edges between its pieces. */
-function pieces({ look, rows, at, spine }: LeafShape) {
+function pieces({ look, rows, at, spine, end }: LeafShape) {
   const [cut, rimmed] = [isCut(look), isRimmed(look)];
   const [nose, edge] = [cut ? ARC.length - 1 : 0, ARC.length - 1];
+  const BORDER = 3;
+  const hollow = look.flutes > 1 ? 8 : ACROSS;
   const all: Columns = (row) => {
-    const [side, hollow] = [row.shoulder, rimmed ? hollowOf(row) : row.shoulder];
-    const left = [...ARC.map((d) => -1 + d * (1 - side)), ...(rimmed ? even(-side, -hollow, 3).slice(1) : [])];
-    return [...left, ...even(-hollow, hollow, ACROSS).slice(1, -1), ...left.map((u) => -u).reverse()];
+    const left = ARC.map((d) => -1 + d * (1 - row.shoulder));
+    const us = [...left, ...(rimmed ? seamed(row, BORDER, hollow) : even(-row.shoulder, row.shoulder, ACROSS)).slice(1, -1), ...left.map((u) => -u).reverse()];
+    return us.map((u, i) => (u - us[us.length - 1 - i]) / 2); // to the last digit, one half is the mirror image of the other
   };
   const [front, rear] = ([1, -1] as const).map((side) => onLeaf(rows, (row) => row.spread, (row, u) => at(row, u, side), all));
   const [nu, nv] = [all(rows[0]).length - 1, rows.length - 1 - nose];
+  /** Up to which row the hollows go. If they end before the leaf does, what is left of it above their arches is a plain face. */
+  const crown = rimmed && end < 1 ? clamp(rows.findIndex(({ s }) => s > end - look.rim / spine.length - 1e-9), 1, nv - 1) : nv;
   /** Part of the face or the back, between two columns. */
-  const strip = (from: number, to: number, lay: Lay, onBack = false) => patch(to - from, nv, (i, j) => (onBack ? rear : front)(from + i, j), { lay, flip: onBack });
+  const strip = (from: number, to: number, lay: Lay, onBack = false, [low, high] = [0, onBack ? nv : crown]) => patch(to - from, high - low, (i, j) => (onBack ? rear : front)(from + i, low + j), { lay, flip: onBack });
+  const apart = ([x, y, z]: Point, [u, v, w]: Point) => Math.hypot(x - u, y - v, z - w);
   /** The border on one side. It is too narrow for lines that run over the whole leaf, so it has its own, which follow it round the arch. */
   const border = (from: number, to: number) =>
-    patch(to - from, nv, (i, j) => front(from + i, j), {
-      rule: (_, i, j) => {
+    patch(to - from, crown, (i, j) => front(from + i, j), {
+      rule: (point, i, j) => {
+        const shoulder = clamp(from + i, edge, nu - edge);
+        if (shoulder !== from + i) return [0.5 * look.rim + apart(point, front(shoulder, j)), 0]; // where the leaf stands high, its side is a wall
         const [row, u] = [rows[j], Math.abs(all(rows[j])[from + i])];
-        const beyond = clamp(1 - ((1 - row.s) * spine.length) / look.rim); // past the crown of the arch, the border goes all the way across
-        const out = mix((u - hollowOf(row)) / (1 - hollowOf(row)), 1, beyond);
+        const beyond = clamp(1 - ((end - row.s) * spine.length) / look.rim); // past the crown of the arch, the border goes all the way across
+        const inner = seams(row).at(-2)!;
+        const out = mix((u - inner) / (1 - inner), 1, beyond);
         return [(out - 0.5) * look.rim, 0];
       },
     });
   /** The narrow side of a leaf that is cut off square. Its lines run along it as well, counted from the middle, until it bends round to the end. */
   const flank = (column: number, f: (i: number, j: number) => Point) => {
     const bend = clamp(rows.findIndex(({ s }) => s >= look.widest), 1, nv - 1);
-    const rule = ([x, y, z]: Point, i: number, j: number): [number, number] => {
-      const middle = front(column, j);
-      return [Math.sign(i - edge) * Math.hypot(x - middle[0], y - middle[1], z - middle[2]), 0];
-    };
+    const rule = (point: Point, i: number, j: number): [number, number] => [Math.sign(i - edge) * apart(point, front(column, j)), 0];
     return [patch(2 * edge, bend, f, { lay: 'side', rule }), patch(2 * edge, nv - bend, (i, j) => f(i, bend + j), { lay: 'end' })];
   };
-  const [side, inner] = [cut ? edge : 0, edge + 3];
+  const side = cut ? edge : 0;
+  const stretch = BORDER + hollow;
+  /** The k-th piece of its face, from left to right: a border, a hollow, a border, and so on. */
+  const piece = (k: number) => {
+    const from = edge + (k >> 1) * stretch;
+    if (k % 2) return strip(from + BORDER, from + stretch, 'hollow');
+    if (k && k < 2 * look.flutes) return strip(from, from + BORDER, 'face');
+    return border(k ? from : side, k ? nu - side : from + BORDER);
+  };
   return merge([
-    ...(rimmed ? [border(side, inner), strip(inner, nu - inner, 'hollow'), border(nu - inner, nu - side)] : [strip(side, nu - side, 'face')]),
+    ...(rimmed ? Array.from({ length: 2 * look.flutes + 1 }, (_, k) => piece(k)) : [strip(side, nu - side, 'face')]),
+    ...(crown < nv ? [strip(side, nu - side, 'face', false, [crown, nv])] : []),
     strip(side, nu - side, 'back', true),
     ...(cut
       ? [
@@ -107,12 +128,9 @@ export const solidsOf = (fit: Fit) => grown(fit).solids;
 export function skin(shape: LeafShape): Mesh {
   if (shape.look.lobes) return faceOf(shape);
   const { rows, at } = shape;
-  const across: Columns = (row) => {
-    if (!isRimmed(shape.look)) return even(-row.shoulder, row.shoulder, 12);
-    const hollow = hollowOf(row);
-    return [-row.shoulder, ...even(-hollow, hollow, 10), row.shoulder];
-  };
-  const sheet = (some: Row[], side: 1 | -1) => patch(12, some.length - 1, onLeaf(some, (row) => row.spread, (row, u) => at(row, u, side), across));
+  const across: Columns = (row) => (isRimmed(shape.look) ? seamed(row, 2, 10) : even(-row.shoulder, row.shoulder, 12));
+  const cells = across(rows[0]).length - 1;
+  const sheet = (some: Row[], side: 1 | -1) => patch(cells, some.length - 1, onLeaf(some, (row) => row.spread, (row, u) => at(row, u, side), across));
   const body = rows.filter(({ s }) => s < rows.at(-ARC.length)!.s);
   const hanging = body.filter((row) => hangs(row) || isEnd(row, shape));
   return merge([sheet(body, 1), ...(hanging.length > 1 ? [sheet(hanging, -1)] : [])]);
@@ -127,7 +145,7 @@ export interface Grown {
 function grow(shape: LeafShape): Grown {
   if (shape.look.lobes) return { solids: acanthus(shape) };
   const { look, rows } = shape;
-  const body = isCut(look) || isRimmed(look) ? pieces(shape) : shell(rows, (row) => row.spread, (row, u) => shape.at(row, u, 1), (row, u) => shape.at(row, u, -1), edgeOf(look));
+  const body = isCut(look) || isRimmed(look) ? pieces(shape) : shell(rows, (row) => row.spread, (row, u) => shape.at(row, u, 1), (row, u) => shape.at(row, u, -1), (row) => row.edge);
   const solids = [{ name: '', source: '', mesh: body }];
   if (look.rib) {
     // The midrib is a part of its own, sunk a little into the face, so that the ink finds its outline.
@@ -139,7 +157,7 @@ function grow(shape: LeafShape): Grown {
     const ridge = [...rows.filter(({ s }) => s < end), shape.row(end)];
     const above = (row: Row, u: number) => shape.at(row, onFace(row, u), 1, height(row.s, u) - 0.004);
     const below = (row: Row, u: number) => shape.at(row, onFace(row, u), 1, -Math.min(height(row.s, u), 0.4 * row.sheet) - 0.004); // or it would come out of the back
-    solids.push({ name: '/rib', source: '', mesh: shell(ridge, width, above, below, edgeOf(look)) });
+    solids.push({ name: '/rib', source: '', mesh: shell(ridge, width, above, below, () => edgeOf(look)) });
   }
   const middle = (side: 1 | -1): Middle =>
     rows.map((row) => {

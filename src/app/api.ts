@@ -8,6 +8,7 @@ import type { Piece } from '../model/flat.ts';
 import { found } from '../model/invent.ts';
 import { readPreset } from '../model/preset.ts';
 import { Mistake, type Raw } from '../model/settings.ts';
+import type { Fit } from '../model/shape.ts';
 import { stamp } from './png.ts';
 import type { Recipe } from './recipe.ts';
 
@@ -80,14 +81,16 @@ export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capita
 
 /**
  * What is laid out flat, before it is bent into place: leaves with lobes, the volute at the right of the front with the leaves beside
- * it, and the right one of two bulls. Each lobe has its colour, each leaflet its number at its tip. Of other things in a row, such as
- * locks of hair, the first has its name and the others only their number.
+ * it, the scroll that falls there, and the right one of two bulls. Each lobe has its colour, each leaflet its number at its tip. Of
+ * other things in a row, such as locks of hair, the first has its name and the others only their number.
  */
 export function flat(preset: Raw) {
   type Shown = Piece & { lobe: number; sunk?: boolean };
-  const sheets = storeysOf(capitalFrom(preset).capital).reverse().flatMap(({ at, capital: { preset, rings, core } }) => {
-    const own: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => ({ title: `${at}rings.${index}`, pieces: layout(fit.shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) })); // the floors of the eyes lie below everything
-    if (core.volute) own.push({ title: `${at}volutes`, pieces: [core.volute.channel, ...core.volute.edges.flat(), ...(core.volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
+  const sheets = storeysOf(capitalFrom(preset).capital).reverse().flatMap(({ at, capital: { preset, rings, falls, core } }) => {
+    const flattened = (title: string, { shape }: Fit) => ({ title: at + title, pieces: layout(shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) }); // the floors of the eyes lie below everything
+    const own: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => flattened(`rings.${index}`, fit));
+    if (falls?.leaf?.fit.shape.look.lobes) own.push(flattened('abacus.falls', falls.leaf.fit));
+    for (const [title, volute] of [['volutes', core.volute], ['abacus.falls', falls?.volute]] as const) if (volute) own.push({ title: at + title, pieces: [volute.channel, ...volute.edges.flat(), ...(volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
     core.friezes.forEach((sheet, i) => own.push({ title: `${at}${i < preset.friezes.length ? `friezes.${i}` : 'abacus.frieze'}`, pieces: sheet as Shown[] }));
     if (core.creature) own.push({ title: `${at}creatures`, pieces: core.creature.map((piece, lobe) => ({ ...piece, lobe })) });
     return own;
@@ -134,34 +137,38 @@ export function flat(preset: Raw) {
 
 /** Draw several recipes on one canvas, in rows, each with a caption. All in a row stand on the same line, and take as much of it as they need. */
 export function montage(items: { recipe: Recipe; caption: string }[], columns: number, paper = '#f6f2e9') {
-  const shots = items.map(({ recipe, caption }) => {
+  const drawn = items.map(({ recipe, caption }) => {
     const { width, height, dpi } = draw(recipe);
     return { picture: copyOf(canvas()), width, height, dpi, caption };
   });
-  const dpi = Math.max(...shots.map((s) => s.dpi));
+  const dpi = Math.max(...drawn.map((s) => s.dpi));
   const line = Math.max(16, Math.round(dpi / 14));
+  const font = `${line}px Georgia, 'Times New Roman', serif`;
+  const sheet = document.createElement('canvas');
+  const pen = sheet.getContext('2d')!;
+  pen.font = font;
+  // A caption can be wider than its picture.
+  const shots = drawn.map((shot) => ({ ...shot, room: Math.max(shot.width, Math.ceil(pen.measureText(shot.caption).width)) }));
   const rows = Array.from({ length: Math.ceil(shots.length / columns) }, (_, j) => {
     const shown = shots.slice(j * columns, (j + 1) * columns);
-    return { shown, width: shown.reduce((sum, { width }) => sum + width + line, 0), height: Math.max(...shown.map(({ height }) => height)) + 2 * line };
+    return { shown, width: shown.reduce((sum, { room }) => sum + room + line, 0), height: Math.max(...shown.map(({ height }) => height)) + 2 * line };
   });
-  const sheet = document.createElement('canvas');
   sheet.width = Math.max(...rows.map(({ width }) => width));
   sheet.height = rows.reduce((sum, { height }) => sum + height, 0);
-  const pen = sheet.getContext('2d')!;
   pen.fillStyle = paper;
   pen.fillRect(0, 0, sheet.width, sheet.height);
   pen.fillStyle = '#1a1614';
-  pen.font = `${line}px Georgia, 'Times New Roman', serif`;
+  pen.font = font; // which a canvas forgets when its size changes
   pen.textAlign = 'center';
   pen.globalCompositeOperation = 'multiply'; // the drawings are ink on white
   let foot = 0;
   for (const { shown, width: taken, height: high } of rows) {
     foot += high;
     let x = Math.round((sheet.width - taken + line) / 2);
-    for (const { picture, width, height, caption } of shown) {
-      pen.drawImage(picture, x, foot - 2 * line - height);
-      pen.fillText(caption, x + width / 2, foot - 0.75 * line);
-      x += width + line;
+    for (const { picture, width, height, caption, room } of shown) {
+      pen.drawImage(picture, x + Math.round((room - width) / 2), foot - 2 * line - height);
+      pen.fillText(caption, x + room / 2, foot - 0.75 * line);
+      x += room + line;
     }
   }
   return { sheet, dpi };

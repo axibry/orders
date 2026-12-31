@@ -73,6 +73,18 @@ const leafKinds: Record<string, LeafKind> = {
   },
 };
 
+/** Petals that lie on a pot or on a bell all the way, for the peoples to whom that is what a capital is. */
+const petalKinds: Record<'pot' | 'bell', LeafKind> = {
+  pot: {
+    called: 'petals drawn out to a point', counts: [12, 14, 15, 16, 18], gappy: false,
+    look: (d) => ({ share: 1, reach: 3, base: d.between('base', 0.55, 0.7), widest: d.between('widest', 0.6, 0.7), tip: d.between('tip', 0.35, 0.7), ogee: d.between('ogee', 0.35, 0.65), hollow: d.one('side', [1, 1, -1]) * d.between('hollow', 0.022, 0.04), rim: d.between('rim', 0.026, 0.04), flutes: d.one('flutes', [1, 2, 2, 3]), thick: 0.04, turnStart: 0.97, turn: 0 }),
+  },
+  bell: {
+    called: 'long petals with thick lips', counts: [12, 13, 14, 15, 16, 18], gappy: false,
+    look: (d) => ({ share: 1, reach: 3, base: 0.95, widest: d.between('widest', 0.7, 0.8), tip: d.between('tip', 0.75, 1), hollow: -d.between('hollow', 0.045, 0.075), rim: d.one('rim', [0, 0.045, 0.05]), rib: d.one('rib', [0, 0.016, 0.03]), arch: 0.1, thick: 0.07, blunt: d.between('lip', 0.45, 0.7), round: 1, turnStart: d.between('start', 0.76, 0.82), turn: d.between('turn', 60, 95), tightness: 1 }),
+  },
+};
+
 // ---- A people ----------------------------------------------------------------------------------------------------------------
 
 /** What a capital is to them, in their own words. */
@@ -88,20 +100,25 @@ const ideas = {
   branches: 'a tree with two branches',
   grove: 'a grove of stalks',
   beasts: 'two beasts that carry the beam',
+  pot: 'a pot that brims over',
+  bell: 'a bell that hangs from a cord',
 } as const;
 type Idea = keyof typeof ideas;
 /** Some ideas leave more room for invention than others. */
 const often: Idea[] = ['cup', 'cup', 'bud', 'bud', 'basket', 'basket', 'hourglass', 'hourglass', 'tower', 'tower', 'bundle', 'bundle', 'canopy', 'canopy', 'scrolls', 'branches', 'branches', 'grove', 'beasts', 'beasts'];
+/** These came later. They are a choice of their own, so that all other peoples kept what they had. */
+const later = ['pot', 'bell'] as const;
 
 const ratios: [number, string][] = [[1.25, '5:4'], [4 / 3, '4:3'], [sqrt(2), 'the diagonal of a square to its side'], [1.5, '3:2'], [(1 + sqrt(5)) / 2, 'the golden section'], [5 / 3, '5:3']];
 const numbers = ['', '', '', '', 'fours', 'fives', 'sixes', 'sevens', 'eights', 'nines', 'tens', 'elevens', 'twelves', 'thirteens'];
-const ornaments = { rosettes: 'rosettes', palmettes: 'palmettes', lotus: 'open flowers', scrolls: 'running scrolls', plait: 'plaited bands', lozenges: 'lozenges', stairs: 'stepped lozenges' } as const;
+const ornaments = { rosettes: 'rosettes', palmettes: 'palmettes', lotus: 'open flowers', scrolls: 'running scrolls', plait: 'plaited bands', lozenges: 'lozenges', stairs: 'stepped lozenges', frets: 'stepped frets' } as const;
 
 function habitsOf(seed: number) {
   const d = dice(`lost ${seed}`);
-  const idea = d.one('idea', often);
-  const kind = d.one('leaf', Object.keys(leafKinds));
-  const { counts, look, called, gappy } = leafKinds[kind];
+  const newer = d.chance('a later idea', 0.16) ? d.one('which', later) : undefined;
+  const idea: Idea = newer ?? d.one('idea', often);
+  const kind = newer ? 'petal' : d.one('leaf', Object.keys(leafKinds));
+  const { counts, look, called, gappy } = newer ? petalKinds[newer] : leafKinds[kind];
   const count = d.one('count', counts);
   const [ratio, ratioCalled] = d.one('ratio', ratios);
   // Rich beside plain: where they use a second leaf, it is of another sort.
@@ -117,15 +134,21 @@ function habitsOf(seed: number) {
     other: leafKinds[other].look(dice(`lost ${seed} other leaf`)),
     /** Leaves of another sort stand between theirs, if they like them to take turns. */
     partner: gappy && idea !== 'grove' && idea !== 'bud' && d.chance('take turns', 0.4) ? { called: leafKinds[partner].called, look: leafKinds[partner].look(dice(`lost ${seed} partner`)), rise: d.between('partner rises', 0.74, 0.92) } : undefined,
-    wind: idea !== 'grove' && d.chance('winds', 0.22) ? d.one('hand', [-1, 1]) * d.between('wind', 22, 50) : 0,
+    wind: idea !== 'grove' && idea !== 'pot' && d.chance('winds', 0.22) ? d.one('hand', [-1, 1]) * d.between('wind', 22, 50) : 0,
     curl: { turns: d.between('turns', 1.9, 3.3), power: d.between('power', 1.2, 2.6), eye: d.between('eye', 0.12, 0.28), edge: d.between('edge', 0.05, 0.13), rounds: d.one('rounds', [1, 1, 2]), hollow: d.between('hollow of the curl', -0.2, 0.25), boss: d.between('boss', 0.2, 1) },
     cord: d.one('cord', ['plain', 'plain', 'pearls', 'pearls', 'rope', 'rope'] as const),
     cords: d.one('cords', [1, 1, 1, 2, 3]),
-    ornament: d.one('ornament', ['rosettes', 'palmettes', 'lotus', 'scrolls', 'scrolls', 'plait', 'lozenges', 'stairs'] as const),
+    /** Thin discs between their pearls. */
+    reels: d.chance('reels', 0.35) ? d.one('so many reels', [1, 2]) : 0,
+    ornament: d.chance('frets', 0.1) ? 'frets' as const : d.one('ornament', ['rosettes', 'palmettes', 'lotus', 'scrolls', 'scrolls', 'plait', 'lozenges', 'stairs'] as const),
     shape: d.one('shape', ['trumpet', 'trumpet', 'cone', 'drum', 'pot', 'pot'] as const),
     plan: d.one('plan', ['square', 'square', 'round', 'round', 'many', 'concave'] as const),
     slab: d.one('slab', ['plain', 'steps', 'hollow', 'swell', 'lip'] as const),
     eggs: d.chance('eggs', 0.7),
+    /** Do bells that hang swell and draw in before they turn out? */
+    swings: d.chance('swings', 0.35),
+    /** What falls from the corners of a slab, and strengthens the narrow neck below it. */
+    falls: d.one('falls', ['scrolls', 'leaves'] as const),
     towers,
     /** Or do they grow plain again, as Doric capitals did, and those of the English at the end of the Middle Ages? Then this is what they keep. */
     keeps: !towers && d.chance('grows plain again', 0.11) ? d.one('keeps', ['leaves', 'leaves', 'ornament', 'ornament', 'nothing'] as const) : undefined,
@@ -137,7 +160,7 @@ type Habits = ReturnType<typeof habitsOf>;
 
 /** What they have of their habits at first: few leaves, broad and neither cut nor hollowed, that hardly turn, one plain cord and a plain slab. */
 function atFirst(h: Habits): Habits {
-  const { lobes, leaflets, leafletTip, cut, waist, pipes, rib, rim, ...leaf } = h.leaf;
+  const { lobes, leaflets, leafletTip, cut, waist, pipes, rib, rim, flutes, ogee, ...leaf } = h.leaf;
   return {
     ...h, plain: true,
     count: h.count >= 8 && h.count % 2 === 0 ? h.count / 2 : h.count,
@@ -174,8 +197,9 @@ const part = (h: Habits, length: number, share: number) => tidy(length / h.ratio
 function cordOf(h: Habits, size: number, count = h.cords): Raw {
   const high = tidy(clamp(size / (0.6 * count + 0.4), 0.06, 0.24));
   if (h.cord === 'plain') return { size: high, count };
-  const wide = high * (h.cord === 'rope' ? 1.05 : h.d.one('pearl', [1, 1, 1.8]));
-  return { size: high, count, cuts: inStep(h, (2 * PI * (1.045 + high / 2)) / wide, 72), ...(h.cord === 'rope' && { twist: (h.wind < 0 ? -1 : 1) * h.d.between('twist', 0.9, 1.4) }) };
+  const reels = h.cord === 'pearls' ? h.reels : 0;
+  const wide = high * (h.cord === 'rope' ? 1.05 : reels ? 1.8 + 0.5 * reels : h.d.one('pearl', [1, 1, 1.8]));
+  return { size: high, count, cuts: inStep(h, (2 * PI * (1.045 + high / 2)) / wide, 72), ...(reels && { reels }), ...(h.cord === 'rope' && { twist: (h.wind < 0 ? -1 : 1) * h.d.between('twist', 0.9, 1.4) }) };
 }
 
 /** About so many, but in step with the number they count in. */
@@ -184,7 +208,7 @@ function inStep(h: Habits, about: number, most: number) {
   return clamp(times > 0.75 ? max(1, round(times)) * h.base : round(about), 3, floor(most / h.base) * h.base);
 }
 
-function bellOf(h: Habits, height: number, shape: Habits['shape'] | 'bud' | 'basket' = h.shape): Raw {
+function bellOf(h: Habits, height: number, shape: Habits['shape'] | 'bud' | 'basket' | 'swing' = h.shape): Raw {
   const d = dice(`lost ${h.seed} bell`);
   /** What swells or flares does so less on a low bell, or its leaves stick out like wings. */
   const low = (x: number) => tidy(x * clamp(height / 1.3, 0.5, 1));
@@ -195,6 +219,7 @@ function bellOf(h: Habits, height: number, shape: Habits['shape'] | 'bud' | 'bas
     pot: () => ({ taper: 0, flare: low(d.between('flare', 0.18, 0.36)), power: 8, bulge: low(d.between('bulge', 0.18, 0.36)), belly: d.between('belly', 0.3, 0.45) }),
     bud: () => ({ taper: 0, flare: 0, bulge: low(d.between('bulge', 0.24, 0.38)), belly: d.between('belly', 0.36, 0.5) }),
     basket: () => ({ taper: d.between('taper', 0.02, 0.1), flare: d.between('lip', 0.06, 0.16), power: 8, bulge: low(d.between('swell', 0.18, 0.34)), belly: d.between('waist', 0.42, 0.62) }),
+    swing: () => ({ taper: d.between('taper', 0.04, 0.08), flare: low(d.between('swing', 0.28, 0.42)), power: d.between('late', 5, 7), bulge: low(d.between('shoulder', 0.18, 0.3)), belly: d.between('high', 0.3, 0.42) }),
   }[shape]();
   return { height: tidy(height), neck: 0.95, ...outline, ...(h.wind && { wind: h.wind }) };
 }
@@ -246,8 +271,11 @@ const leavesOf = (h: Habits, leaves: Leaves, held?: (leaf: Raw) => Raw) => (h.pa
 /** Leaves that lie close to the bell and only turn at their tips. */
 const close = (from: number, turn: number) => (leaf: Raw): Raw => ({ ...leaf, arch: min(0.35, (leaf.arch as number) ?? 0.25), turnStart: max(from, leaf.turnStart as number), turn: min(turn, leaf.turn as number) });
 
+/** Hooks reach far out. The higher the bell, the thicker they have to be, or stone would break. */
+const stout = (height: number) => (leaf: Raw): Raw => ((leaf.turn as number) > 200 ? { ...leaf, thick: tidy(max(leaf.thick as number, 0.058 * height)) } : leaf);
+
 const cup = (h: Habits, height: number, leaves: Leaves): Storey =>
-  ({ bell: bellOf(h, height), bead: cordOf(h, part(h, height, 0.12)), rings: leavesOf(h, leaves) });
+  ({ bell: bellOf(h, height), bead: cordOf(h, part(h, height, 0.12)), rings: leavesOf(h, leaves, stout(height)) });
 
 /** A swelling bell with its leaves still closed round it. */
 const bud = (h: Habits, height: number, tiers: number): Storey =>
@@ -261,7 +289,7 @@ const stems = (h: Habits, height: number, many = h.many): Storey => ({
 });
 
 /** A bell upside down, whose leaves hang. */
-const skirt = (h: Habits, height: number, tiers = 1, bell = bellOf(h, height, h.shape === 'pot' ? 'cone' : h.shape)): Storey =>
+const skirt = (h: Habits, height: number, tiers = 1, bell = bellOf(h, height, h.swings ? 'swing' : h.shape === 'pot' ? 'cone' : h.shape)): Storey =>
   ({ hanging: true, bead: null, bell, rings: leavesOf(h, { tiers }, (leaf) => ({ ...close(0.82, 65)(leaf), reach: 1.4 })) });
 
 /** Like a skirt, but low and wide. */
@@ -289,6 +317,10 @@ function ornament(h: Habits, high: number, around: number, endless = true): Raw 
     const mirror = d.one('mirror', [0, 0, 1]);
     return { kind, turns: tidy(clamp(h.curl.turns / 2, 0.9, 1.5)), thick: d.between('thick', 0.6, 0.95), eye: h.curl.eye, mirror, count: count(mirror ? 2.2 : 1.35) };
   }
+  if (kind === 'frets') {
+    const stairs = d.one('flights', [0, 3, 4, 5, 6]);
+    return { kind, stairs, legs: d.one('legs', [3, 4, 4, 5]), thick: d.between('thick', 0.5, 0.65), count: count(stairs ? d.between('long', 2, 2.6) : 1.25) };
+  }
   return { kind: 'lozenges', steps: d.one('steps', [2, 2, 3]), stairs: kind === 'stairs' ? d.one('stairs', [2, 2, 3]) : 0, count: count(d.between('broad', 0.8, 1.15)) };
 }
 
@@ -305,7 +337,7 @@ function basket(h: Habits, height: number, richer: number): Storey {
   const bell = bellOf(h, height, 'basket') as Record<string, number>;
   const bead = cordOf(h, part(h, height, 0.12));
   if (h.plain) return { bell, bead };
-  const net = d.one('net', ['scales', 'scales', 'plait', 'plait', 'lozenges', 'scrolls']);
+  const net = h.ornament === 'frets' ? 'frets' : d.one('net', ['scales', 'scales', 'plait', 'plait', 'lozenges', 'scrolls']);
   const count = inStep(h, d.between('meshes', 12, 17) + 2 * richer, 30);
   const mesh = (2 * PI * (bell.neck + 0.8 * bell.bulge)) / count; // as wide as this
   const rows = (shape: number, most: number) => clamp(round((0.94 * height) / (mesh * shape)), 1, most);
@@ -313,6 +345,7 @@ function basket(h: Habits, height: number, richer: number): Storey {
     net === 'scales' ? { count, rows: rows(d.between('scale', 0.5, 0.8), 8), tip: d.one('tip', [0, 0.15, 0.8, 1]), rib: d.one('rib', [0, 0.02]) }
     : net === 'plait' ? { count, strands: clamp(1 + round((0.94 * height) / (0.5 * mesh)), 3, 9), thick: d.between('thick', 0.75, 0.95), eyes: d.one('eyes', [0, 0.9]) }
     : net === 'lozenges' ? { count, rows: max(1, 2 * rows(d.between('lozenge', 1.1, 1.6), 4) - 1), steps: d.one('steps', [1, 2, 3]), stairs: d.one('stairs', [0, 0, 2]) }
+    : net === 'frets' ? { count: inStep(h, 0.6 * count, 24), rows: clamp(round((0.94 * height * 2.2 * 0.6) / mesh), 2, 6), stairs: d.one('flights', [0, 3, 4, 5]), legs: d.one('legs', [3, 4]), thick: 0.55 }
     : { count: max(6, round(count * 0.7)), rows: rows(1.05, 5), turns: 1.1, thick: d.between('thick', 0.6, 0.9), eye: h.curl.eye };
   return { bell, bead, friezes: [{ kind: net, ...look, from: 0.03, to: 0.97, border: 0.04, relief: 0.05 }] };
 }
@@ -380,6 +413,68 @@ function beasts(h: Habits, rich = false): Storey {
     creatures: { kind: 'bull', ...look, rise: h.d.between('rise', 0.8, 1.3), tuck: -h.d.between('tuck', 0, 14), locks: h.d.between('locks', 0.1, 0.18), studs: clamp(h.base, 5, 10) },
     abacus: null,
   };
+}
+
+/** What has neither bell nor bead lies flat on what is below. */
+const flat = (abacus: Raw, size = 1): Storey => ({ bell: null, bead: null, abacus, ...(size !== 1 && { size }) });
+
+/** Discs that step out, one on another. */
+const discs = (half: number, high: number, count: number, step = 0.13): Raw =>
+  ({ plan: 'round', half: tidy(half), moldings: Array.from({ length: count }, (_, i) => ({ type: 'flat', h: tidy(high / count), ...(i && { from: tidy(step * i) }) })) });
+
+/** A pot. Rows of petals stand round its foot, and tongues reach down to them from its mouth. */
+function pot(h: Habits, height: number, rows: number, { tongues = false, belt = false } = {}): Storey {
+  const d = dice(`lost ${h.seed} pot`);
+  const belly = d.between('belly', 0.46, 0.54);
+  const girdle = belt ? max(0.1, 0.12 / height) : 0; // of pearls, above the petals
+  const bell = { height: tidy(height), neck: 0.86, taper: 0, flare: 0, bulge: tidy(clamp(height * d.between('bulge', 0.36, 0.48), 0.24, 0.56)), belly };
+  const { rim, flutes, ...bare } = h.leaf;
+  const behind = { ...bare, hollow: 0.02, thick: 0.025, offset: 0.5 };
+  const petals = [{ ...h.leaf, count: h.count, rise: tidy(0.88 * belly) }, { ...behind, count: h.count, rise: tidy(0.96 * belly) }, { ...behind, count: 2 * h.count, rise: tidy(0.985 * belly) }].slice(0, rows);
+  const tongue = { hanging: true, count: 2 * h.count, share: 0.96, rise: tidy(1 - belly - girdle - 0.04), base: 0.5, widest: 0.8, tip: 1, hollow: 0.03, rim: 0.02, thick: 0.04, blunt: 0.4, round: 0.3, turnStart: 0.97, turn: 0, reach: 3 };
+  return {
+    bell, bead: cordOf(h, part(h, height, 0.14)), rings: [...petals, ...(tongues ? [tongue] : [])],
+    ...(belt && { friezes: [{ kind: 'pearls', count: inStep(h, 54, 72), from: belly, to: tidy(belly + girdle), border: 0.03, relief: 0.04, lift: 0.03 }] }),
+  };
+}
+
+/**
+ * What stands on a pot: a narrow neck, and a square slab. Whatever falls from the corners of that lies on the shoulders of the pot. It carries
+ * the corners and strengthens the neck, so the neck can be as narrow and high as they like.
+ */
+function lidded(h: Habits, below: Storey, high: number, { rich = false, spills = true, neck = 0.3, steps = 1 } = {}): Storey[] {
+  const d = dice(`lost ${h.seed} lid`);
+  const { height, neck: mouth, bulge, belly } = below.bell as Record<string, number>;
+  const half = tidy((mouth + bulge) * d.between('half', 1, 1.05));
+  const drop = tidy(neck + height * (1 - belly) + (h.falls === 'scrolls' ? 0.2 * height : d.between('hem', -0.05, 0.12)));
+  const falls: Raw = h.falls === 'scrolls'
+    ? { kind: 'scrolls', drop, foot: tidy(half * d.between('foot', 0.5, 0.62)), inset: 0, ...h.curl, turns: min(2.4, h.curl.turns), edge: d.between('edge', 0.12, 0.2), radius: tidy(half * d.between('radius', 0.22, 0.27)) }
+    : { kind: 'leaves', drop, wide: tidy(half * d.between('wide', 0.66, 0.84)), lobes: d.one('lobes', [2, 3, 3, 4]), leaflets: d.one('leaflets', [3, 4, 5]), leafletTip: d.between('leafletTip', 0.2, 0.9), cut: d.between('cut', 0.25, 0.38), pipes: 0.05, turnStart: d.between('start', 0.6, 0.68), turn: d.between('turn', 170, 240) };
+  return [flat(discs(0.72, neck, steps)), flat({ ...slab(h, half, high, { rich, plan: 'square' }), ...(spills && { falls }) })];
+}
+
+/** A bell that hangs from a cord. It swells below that, draws in, and turns out again at its lip, and so do its petals. Small ones look out between them. */
+function swung(h: Habits, height: number, tiers: number): Storey {
+  const d = dice(`lost ${h.seed} swing`);
+  const low = (x: number) => tidy(x * clamp(height / 1.4, 0.5, 1));
+  const bell = { height: tidy(height), neck: tidy(1 - low(0.18)), taper: d.between('taper', 0.05, 0.1), flare: low(d.between('lip', 0.32, 0.48)), power: d.between('late', 5, 7), bulge: low(d.between('swell', 0.3, 0.42)), belly: d.between('belly', 0.3, 0.45), ...(h.wind && { wind: h.wind }) };
+  const small = { ...h.leaf, share: 0.6, offset: 0.5, rise: 1, hollow: -0.01, rim: 0, rib: 0, thick: 0.03, blunt: 1, turnStart: 0.8, turn: 60 };
+  return { hanging: true, bead: null, bell, rings: [{ ...h.leaf, count: h.count, rise: tiers > 1 ? 0.96 : 1 }, { ...small, count: h.count }].slice(0, tiers) };
+}
+
+/** A ribbed cushion in an open box, and slabs on it that step out. */
+function boxed(h: Habits, steps: number): Storey[] {
+  const d = dice(`lost ${h.seed} box`);
+  const high = d.between('box', 0.5, 0.72);
+  const ribs = { count: min(40, 2 * h.count), share: 1, rise: 1, base: 1, widest: 0.97, tip: 1, hollow: -0.05, thick: 0.03, turnStart: 0.97, turn: 0, reach: 3 };
+  const square = (half: number, moldings: Raw[], more: Raw = {}) => ({ plan: 'square', half: tidy(half), moldings, ...more });
+  const step = d.between('step', 0.15, 0.2);
+  return [
+    { bell: null, bead: cordOf(h, 0.17, 1), abacus: square(1.08, [{ type: 'flat', h: 0.13 }]), size: 0.75 },
+    { bell: { height: high, neck: 0.8, taper: 0, flare: 0, bulge: d.between('cushion', 0.16, 0.24), belly: 0.5 }, bead: null, rings: [ribs], size: 1.04 },
+    flat(square(1, [{ type: 'flat', h: 0.13 }], { falls: { kind: 'posts', drop: high, inset: 0, wide: d.between('posts', 0.11, 0.17) } })),
+    flat(square(0.99, Array.from({ length: steps }, (_, i) => ({ type: 'flat', h: 0.12, ...(i && { from: tidy(step * i) }) }))), 1.28),
+  ];
 }
 
 // ---- Plain endings -----------------------------------------------------------------------------------------------------------
@@ -472,6 +567,14 @@ function plainAgain(habits: Habits): Raw {
     }
     case 'beasts': // two small scrolls where their heads were
       return raised(bracket(1.3, 0.38, 0.38, 1.25));
+    case 'pot': { // nothing falls any more, so its neck is thick and low
+      const round = dressed({ bell: smooth(0.85 * tall, { bulge: 0.3, belly: 0.5 }), bead: ringed() }, 0.28);
+      return stack(round, flat(discs(0.86, 0.1, 1)), flat(slab(h, 1.2, thin, { plan: 'round' })));
+    }
+    case 'bell': {
+      const plain = dressed({ hanging: true, bead: null, bell: smooth(0.85 * tall, { taper: 0.04, flare: 0.3, power: 6, bulge: 0.16, belly: 0.36 }) });
+      return stack({ bell: null, bead: ringed() }, plain, { bell: null, bead: ringed(1), abacus: slab(h, 1.2, thin) });
+    }
   }
 }
 
@@ -690,6 +793,45 @@ function build(habits: Habits, age: number): Raw {
         [
           () => stack(hanging(0.6), leaves(2), plinth(frieze()), beasts(h, true)),
           () => stack(frieze(), basket(h, tall, 2), plinth(leaves(1, 0.55)), beasts(h, true)),
+        ],
+      );
+    }
+    case 'pot': {
+      const steps = d.one('steps of the neck', [1, 2, 3]);
+      const neck = d.between('neck', 0.28, 0.5);
+      const lid = max(0.42, thick);
+      const full = pot(h, 0.8 * tall, 3, { tongues: true, belt: true });
+      const first = pot(h, 0.72 * tall, 1);
+      const next = pot(h, 0.76 * tall, 2, { tongues: true });
+      return grown(
+        () => stack({ ...first, rings: d.chance('bare pot', 0.5) ? [] : first.rings }, ...lidded(h, first, thick, { spills: false, neck: 0.12 })),
+        () => stack(next, ...lidded(h, next, thick, { neck: 0.8 * neck, steps })),
+        [
+          () => stack(full, ...lidded(h, full, lid, { rich, neck, steps })),
+          () => stack(frieze(), full, ...lidded(h, full, lid, { rich, neck, steps })),
+          () => stack(hanging(0.5), next, ...lidded(h, next, lid, { rich, neck, steps })),
+        ],
+        [
+          () => stack(frieze(), full, ...lidded(h, full, 0.24, { neck, steps }), { ...next, size: 0.86 }, ...lidded(h, next, lid, { neck, steps })),
+          () => stack(hanging(0.6), full, ...lidded(h, full, 0.24, { neck, steps }), { ...next, size: 0.86 }, ...lidded(h, next, lid, { neck, steps })),
+        ],
+      );
+    }
+    case 'bell': {
+      const ring: Storey = { bell: null, bead: cordOf(h, 0.14, 1) };
+      /** A slab with a cord below it, hardly wider than the lip of the bell. */
+      const hung = (high: number, more = false): Storey => ({ bell: null, bead: cordOf(h, 0.15, more ? 2 : 1), abacus: slab(h, d.between('half of the slab', 1.24, 1.4), high, { rich: more }) });
+      return grown(
+        () => stack(swung(h, 0.85 * tall, 0), hung(thick)),
+        () => stack(ring, swung(h, 0.9 * tall, 1), hung(thick)),
+        [
+          () => stack(ring, swung(h, tall, 2), hung(max(0.4, thick), true)),
+          () => stack(ring, swung(h, tall, 1), ...boxed(h, d.one('slabs', [3, 4]))),
+          () => stack(frieze(), swung(h, 0.9 * tall, 2), cushion(h, thick, rich)),
+        ],
+        [
+          () => stack(frieze(), swung(h, tall, 2), frieze(), ...boxed(h, 4)),
+          () => stack(ring, swung(h, 0.9 * tall, 2), leaves(1, 0.6), scrolls(h, 0.9)),
         ],
       );
     }

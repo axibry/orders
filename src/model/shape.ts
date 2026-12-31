@@ -16,19 +16,23 @@ export interface Slot {
   halfAngle: number;
   /** Height at which the leaf is rooted, hidden behind the bead. */
   foot: number;
+  /** Where no bead hides its foot, a leaf is cut off level with what it stands on. */
+  level: number;
   /** Height the leaf must reach and not pass. */
   top: number;
   /** Radius of the surface the leaf lies against: the bell, or the leaves of the ring behind. */
   seat: Radius;
   /** Radius of the solid core. The back of the leaf is buried in it, so no gap shows behind. */
   core: Radius;
+  /** How much further apart two things are from side to side than square to the bell, at each height: 1, or more where it leans. */
+  steepness: Radius;
   /** Furthest radius the leaf may reach at each height. */
   limit: Radius;
   /** How much of its distance from the core a leaf keeps at each height: 1, or less near the foot, where all rings are pressed in behind the bead. */
   press(y: number): number;
 }
 
-export type Look = Omit<Ring, 'count' | 'offset' | 'share' | 'rise' | 'reach' | 'standoff'>;
+export type Look = Omit<Ring, 'count' | 'offset' | 'share' | 'rise' | 'reach' | 'standoff' | 'hanging'>;
 
 /** The centre line of the leaf's back, seen from the side. Index i stands for s = i / STEPS along the leaf. */
 export interface Spine {
@@ -51,12 +55,12 @@ const BURY = 0.04; // how far the back of a leaf sits inside the core
 const EDGE = 0.014; // radius of the rounded edge of a leaf
 const CUT = 0.004; // the same where it is cut off square
 
-/** Radius of a leaf's edge. */
-export const edgeOf = (look: Look) => (isCut(look) ? CUT : EDGE);
+/** Radius of a leaf's edge where it ends. That of a lip is half as thick as the leaf. */
+export const edgeOf = (look: Look) => (isCut(look) ? CUT : look.lobes ? EDGE : Math.max(EDGE, 0.5 * look.round * look.thick * thinning(1, look)));
 /** Is the edge of the leaf a flat face, with sharp corners? */
-export const isCut = ({ blunt, lobes }: Look) => blunt > 0 && !lobes;
-/** Is the face of the leaf a hollow inside a flat border? */
-export const isRimmed = ({ rim, hollow, lobes }: Look) => rim > 0 && hollow > 0 && !lobes;
+export const isCut = ({ blunt, round, lobes }: Look) => blunt > 0 && !round && !lobes;
+/** Does the face have a border? Round a hollow it is flat. Beside a bulge it is a raised round. */
+export const isRimmed = ({ rim, hollow, lobes }: Look) => rim > 0 && hollow !== 0 && !lobes;
 
 // ---- Side profile -----------------------------------------------------------------------------------------------
 
@@ -73,8 +77,9 @@ function trace(slot: Slot, look: Look, turnStart: number, length: number): Spine
     const onSeat = slope(h);
     if (k <= 0) start = onSeat;
     let angle = k <= 0 ? onSeat : mix(start, turn, Math.min(1, k / (1 - look.hang)) ** look.tightness);
-    // A leaf that turns less than the bell flares would sink into the bell, so it stays on the surface.
-    if (k <= 0 || (radius <= slot.seat(h) && angle < onSeat)) {
+    // A leaf that turns less than the bell flares would sink into the bell, so it stays on the surface. A hair above it counts as on it:
+    // each step goes straight on where the surface curves away, and the leaf would flutter between lying on it and leaving it.
+    if (k <= 0 || (radius <= slot.seat(h) + 1e-3 && angle < onSeat)) {
       radius = slot.seat(h);
       angle = onSeat;
     }
@@ -97,10 +102,17 @@ export const thickest = (look: Look) => look.thick * Math.max(1, thinning(1, loo
 /** How a leaf narrows from its widest point (x = 0) to its tip (x = 1): from pointed (0) to round (1). Leaflets narrow the same way. */
 export const narrowing = (x: number, tip: number) => Math.max(0, 1 - x ** mix(1.25, 2.8, tip)) ** mix(1, 0.5, tip);
 
+/** The width of a leaf at each point along it, as a share of its widest. An ogee is the same outline, but drawn out ever more toward the tip. */
+const outlineOf = ({ base, widest, tip, ogee }: Look) => (s: number) => {
+  if (s < widest) return mix(base, 1, smooth(0, widest, s));
+  const x = (s - widest) / (1 - widest);
+  return narrowing(ogee ? 1 - Math.max(0, 1 - x) ** (1 + 3 * ogee) : x, tip);
+};
+
 /** The most that curl and thickness come to together, anywhere in a turn. */
 const tightest = (look: Look) => {
   const bent = 1 - look.hang; // share of the turned part that bends
-  const border = isRimmed(look) ? look.hollow : 0;
+  const border = isRimmed(look) ? Math.max(0, look.hollow) : 0;
   return Math.max(...[0.1, 0.3, 0.5, 0.7, 0.85, 1].map((k) => (look.tightness / bent) * k ** (look.tightness - 1) * (look.thick * thinning(k * bent, look) + border)));
 };
 
@@ -111,16 +123,20 @@ export function shapeAt(slot: Slot, look: Look, turnStart: number): LeafShape {
   // That is the height of its spine. The finished leaf ends a little higher or lower, so aim off by as much until it ends where it should.
   let [aim, shape] = [slot.top, reaching(slot.top)];
   let miss = slot.top - summit(shape);
+  let gain = 1; // how far its end moves with the aim. On the shoulder of a pot that is almost twice as far.
   for (let tries = 0; tries < 4 && (!tries || Math.abs(miss) > 0.003); tries++) {
-    shape = reaching((aim += miss));
+    const [step, last] = [miss / gain, miss];
+    shape = reaching((aim += step));
     miss = slot.top - summit(shape);
+    if (step) gain = clamp((last - miss) / step, 0.5, 3);
   }
   return shape;
 }
 
 /** The highest point of the finished leaf. */
 function summit({ look, rows, row, at, on }: LeafShape) {
-  const plain = (row: Row) => [0, row.shoulder, 1].map((u) => at(row, u, -1)[1]);
+  // Where a leaf leans in, its face is higher than its back.
+  const plain = (row: Row) => [0, row.shoulder, 1].map((u) => at(row, u, row.lean < 0 ? 1 : -1)[1]);
   if (!look.lobes) return Math.max(...rows.flatMap(plain));
   // Here it is on the back of the leaflets in the middle, somewhere between where they part and their tips.
   const nested = (row: Row, free = 0) => [0, 0.5].map((u) => on(row, u * row.width, -1, undercut(row, free), Math.max(row.free, freed(free)))[1]);
@@ -215,9 +231,15 @@ export interface Row {
   fan: number;
   /** How far across the leaf keeps its full thickness, from 0 to 1. Beyond that, the edge of a plain leaf rounds off. A nested leaf has no such edge. */
   shoulder: number;
-  /** Share of the slot's width inside the rim, and how much of the hollow's depth is left there: both end in an arch below the tip. All of it without a rim. */
+  /** Half the width of each hollow inside the border, and how much of its depth is left there: both end in an arch below the tip. All of it without a border. */
   inside: number;
   deep: number;
+  /** Where the middles of these hollows lie, from left to right. Like all widths here, as shares of the slot's. */
+  middles: number[];
+  /** Width of the border. */
+  border: number;
+  /** Radius of its edge at the sides. */
+  edge: number;
   /** 0 while the leaf is carved from the core, 1 once it stands free. */
   free: number;
   /** How far the leaf has come away from what it lies against. */
@@ -235,6 +257,8 @@ export interface LeafShape {
   slot: Slot;
   look: Look;
   spine: Spine;
+  /** Up to where along the leaf the hollows inside a border go. */
+  end: number;
   row(s: number): Row;
   /** The rows the mesh is built from. Fit and sections use them too, so they see exactly what gets drawn. */
   rows: Row[];
@@ -244,16 +268,30 @@ export interface LeafShape {
   on(row: Row, x: number, side: 1 | -1, lift?: number, free?: number): RZ;
 }
 
+const ONE = [0]; // the middle of a single hollow
+
+/** Half the width of each hollow, when they share a leaf with borders beside and between them. `half` is half the width of the leaf. */
+const hollowWidth = (half: number, border: number, flutes: number) => (2 * half - (flutes + 1) * border) / (2 * flutes);
+
+/** Up to where along the leaf its hollows and their border go. Two or more end where it gets too narrow for the outer ones. On a leaf that ends in a lip, the lip stays plain. */
+function hollowsEnd(look: Look, { turnStart }: Spine, half: number) {
+  if (!isRimmed(look)) return 1;
+  const border = look.rim / half;
+  const outer = look.flutes > 1 ? ((look.flutes - 1) / 2) * (2 * hollowWidth(1, border, look.flutes) + border) : 0;
+  const outline = outlineOf(look);
+  let end = 1;
+  while (outer && end > look.widest && outline(end) < outer + border) end -= 0.005;
+  return look.round && look.blunt ? Math.min(end, mix(turnStart, 1, 0.4)) : end;
+}
+
 function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
   const { turnStart, length } = spine;
-  const [round, rimmed] = [edgeOf(look), isRimmed(look)];
+  const [nose, rimmed, outline] = [edgeOf(look), isRimmed(look), outlineOf(look)];
   const sample = (list: Float64Array, s: number) => {
     const q = clamp(s) * STEPS;
     const i = Math.min(STEPS - 1, Math.floor(q));
     return mix(list[i], list[i + 1], q - i);
   };
-  const outline = (s: number) => (s < look.widest ? mix(look.base, 1, smooth(0, look.widest, s)) : narrowing((s - look.widest) / (1 - look.widest), look.tip));
-
   /** Radius of the face where the leaf starts to lift. */
   const lifted = sample(spine.r, turnStart) + look.thick + Math.max(0, look.hollow);
 
@@ -273,6 +311,9 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
       shoulder: 1,
       inside: width,
       deep: 1,
+      middles: ONE,
+      border: 0,
+      edge: isCut(look) ? CUT : mix(EDGE, nose, free),
       free,
       lift,
       // The leaf thins and flattens toward its tip, but only as fast as it lifts, so its face never sinks into what lies behind.
@@ -284,24 +325,36 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
     const [edge] = at(flat, 1, 1);
     const fan = slot.halfAngle * mix(1, Math.min(1, lifted / edge), free * (1 - look.splay));
     const spread = width * fan;
-    const [inside, deep] = rimmed ? hollowAt(s, width, fan * r) : [width, 1];
-    return { ...flat, fan, spread, inside, deep, shoulder: look.lobes ? 1 : spread ? 1 - Math.min(round / (spread * r), 0.5) : 0 };
+    const hollows = rimmed ? hollowsAt(s, width, fan * r) : undefined;
+    return { ...flat, fan, spread, ...hollows, shoulder: look.lobes ? 1 : spread ? 1 - Math.min(flat.edge / (spread * r), 0.5) : 0 };
   };
 
-  /** The hollow keeps its distance from the sides and the tip of the leaf, and ends in a round arch. `half` is half of the slot in neck radii. */
-  const hollowAt = (s: number, width: number, half: number) => {
-    const bow = Math.max(half - look.rim, look.rim); // radius of the arch
-    const below = clamp(((1 - s) * length - look.rim) / bow); // 0 at its crown, 1 where it springs
+  const end = hollowsEnd(look, spine, slot.halfAngle);
+  /** The hollows keep their distance from each other, and from the sides and the tip of the leaf. Each ends in a round arch. `half` is half of the slot in neck radii. */
+  const hollowsAt = (s: number, width: number, half: number): Pick<Row, 'inside' | 'deep' | 'middles' | 'border'> => {
+    const { rim, flutes } = look;
+    const border = rim / half;
+    const bow = Math.max(hollowWidth(half, rim, flutes), rim); // radius of the arch
+    const below = clamp(((end - s) * length - rim) / bow); // 0 at its crown, 1 where it springs
     const deep = 1 - (1 - below) ** 2;
-    return [clamp(Math.min(width - look.rim / half, (bow / half) * Math.sqrt(deep))), deep];
+    const wide = hollowWidth(width, border, flutes);
+    const middles = flutes > 1 ? Array.from({ length: flutes }, (_, i) => (2 * i + 1 - flutes) * Math.max(0, wide + border / 2)) : ONE;
+    return { inside: clamp(Math.min(wide, (bow / half) * Math.sqrt(deep))), deep, middles, border };
   };
 
   /** How far the hollow or bulge of the face lifts it at x. It flattens as the leaf narrows, so the curve across the leaf stays the same up to the tip. */
-  const cup = ({ width, bulge, inside, deep }: Row, x: number) => {
+  const cup = ({ width, bulge, inside, deep, middles, border }: Row, x: number) => {
     const { hollow } = look;
-    if (rimmed) return hollow * (Math.abs(x) < inside ? 1 - deep * (1 - (x / inside) ** 2) : 1);
     // Below 0 it bulges in the middle, above 0 it lifts the edges.
-    return hollow > 0 ? hollow * x * x : -hollow * Math.max(0, width * width - x * x) * bulge;
+    if (!rimmed) return hollow > 0 ? hollow * x * x : -hollow * Math.max(0, width * width - x * x) * bulge;
+    let off = Infinity; // how far it is to the nearest middle
+    for (const middle of middles) off = Math.min(off, Math.abs(x - middle));
+    const inner = off < inside ? deep * (1 - (off / inside) ** 2) : 0;
+    if (hollow > 0) return hollow * (1 - inner);
+    if (off < inside) return -hollow * inner * bulge;
+    // Rounds run along both sides of the leaf, and between two bulges.
+    const across = Math.abs(x) >= middles[middles.length - 1] ? width - Math.abs(x) : off - (middles[1] - middles[0] - border) / 2;
+    return Math.min(-hollow, 0.5 * look.rim) * Math.sin(Math.PI * clamp(across / (border || 1))) * deep * bulge;
   };
   /** A point `height` off the leaf's centre line, toward the outside of an upright leaf, which is the inside of its curl. */
   const over = ({ r, y, lean, room }: Row, x: number, height: number, sag = look.arch): RZ => {
@@ -320,25 +373,26 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
   /** Near the foot, a leaf is pressed in behind the bead. */
   const pressed = ([r, y]: RZ, free: number): RZ => {
     const out = r - slot.core(y);
-    return [out > 0 ? r - out * (1 - slot.press(y)) * (1 - free) : r, y];
+    return [out > 0 ? r - out * (1 - slot.press(y)) * (1 - free) : r, Math.max(y, slot.level)];
   };
 
   const at = (row: Row, u: number, side: 1 | -1, lift = 0): RZ => {
     const { s, r, spread, width, free } = row;
     const surface = side > 0 ? face(row, u * width, lift) : back(row, u * width);
-    const rounded = look.lobes ? 1 : edgeProfile(u, s, spread * r, length, round);
+    const rounded = look.lobes ? 1 : edgeProfile(u, s, spread * r, length, row.edge, nose);
     if (rounded === 1) return pressed(surface, free);
     const rim = between(back(row, width), between(face(row, width, lift), back(row, width), 0.5), free);
     return pressed(between(rim, surface, rounded), free);
   };
   const on = (row: Row, x: number, side: 1 | -1, lift = 0, free = row.free) => pressed(side > 0 ? face(row, x, lift) : back(row, x, lift, free), row.free);
-  return { slot, look, spine, row, at, on, rows: lengthwise(spine, look, slot).map(row) };
+  return { slot, look, spine, end, row, at, on, rows: lengthwise(spine, look, slot).map(row) };
 }
 
 // Rows are packed closer where the leaf bends: at its foot, in the turn and at the tip.
 export const ARC = [0, 0.02, 0.08, 0.18, 0.33, 0.55, 1]; // distance in from a rounded edge, in edge radii
 
-function lengthwise({ r, y, turnStart, length }: Spine, look: Look, slot: Slot) {
+function lengthwise(spine: Spine, look: Look, slot: Slot) {
+  const { r, y, turnStart, length } = spine;
   const nose = edgeOf(look) / length;
   const swelling = Math.min(turnStart / 2, y.findIndex((h) => h >= SWELL) / STEPS);
   const foot = Array.from({ length: 10 }, (_, i) => (swelling * i) / 10);
@@ -346,9 +400,10 @@ function lengthwise({ r, y, turnStart, length }: Spine, look: Look, slot: Slot) 
   const turn = Array.from({ length: 36 }, (_, i) => mix(turnStart, 1 - nose, 1 - (1 - i / 36) ** 1.4));
   const all = [...foot, ...lower, ...turn, ...ARC.map((d) => 1 - d * nose).reverse()];
   if (!isRimmed(look)) return all;
-  // The arch that ends the hollow needs rows of its own, the closer the nearer to its crown, and none may lie too close to another.
-  const bow = Math.max(slot.halfAngle * r[STEPS] - look.rim, look.rim);
-  const arch = Array.from({ length: 13 }, (_, i) => 1 - (look.rim + bow * (i / 12) ** 2) / length).filter((s) => s > 0 && s < 1 - nose);
+  // The arches that end the hollows need rows of their own, the closer the nearer to their crowns, and none may lie too close to another.
+  const bow = Math.max(hollowWidth(slot.halfAngle * r[STEPS], look.rim, look.flutes), look.rim);
+  const end = hollowsEnd(look, spine, slot.halfAngle);
+  const arch = Array.from({ length: 13 }, (_, i) => end - (look.rim + bow * (i / 12) ** 2) / length).filter((s) => s > 0 && s < 1 - nose);
   const crowded = (s: number) => arch.some((other) => Math.abs(s - other) < 0.0015);
   return [...all.filter((s) => !crowded(s)), ...arch].sort((a, b) => a - b);
 }
@@ -385,6 +440,20 @@ export function faceAt({ rows, at }: LeafShape, angle: number, y: number) {
   return low === high ? a[0] : mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]));
 }
 
+/** How far the end of a leaf stands off with nothing behind it, and how thick it is there. `held` says whether a point of its back is joined to something else. */
+export function overhang({ rows, spine, at }: LeafShape, held: (point: RZ) => boolean) {
+  let [long, volume] = [0, 0];
+  rows.forEach((row, i) => {
+    if (row.free < 0.5 || row.lift < 0.04) return;
+    const [face, back] = [at(row, 0, 1), at(row, 0, -1)];
+    if (held(back)) return;
+    const step = (row.s - rows[i - 1].s) * spine.length;
+    long += step;
+    volume += step * Math.hypot(face[0] - back[0], face[1] - back[1]);
+  });
+  return { long, thick: long ? volume / long : 0 };
+}
+
 /** Does the leaf hang in the open here, past its crest? */
 export const hangs = ({ lean }: Row) => lean > Math.PI * 0.6;
 
@@ -403,10 +472,10 @@ export function crown({ lobes, rib, pipes }: Look, u: number) {
 const between = (a: RZ, b: RZ, t: number): RZ => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 
 /** 1 over the leaf, falling to 0 along its edge in a quarter circle, so that the edge is round. */
-function edgeProfile(u: number, s: number, halfWidth: number, length: number, round: number) {
+function edgeProfile(u: number, s: number, halfWidth: number, length: number, side: number, nose: number) {
   if (Math.abs(u) === 1 || s === 1) return 0;
   const quarter = (distance: number, radius: number) => (distance >= radius ? 1 : Math.sqrt(1 - (1 - distance / radius) ** 2));
-  return quarter((1 - Math.abs(u)) * halfWidth, Math.min(round, halfWidth * 0.5)) * quarter((1 - s) * length, round);
+  return quarter((1 - Math.abs(u)) * halfWidth, Math.min(side, halfWidth * 0.5)) * quarter((1 - s) * length, nose);
 }
 
 // ---- Sections ---------------------------------------------------------------------------------------------------
@@ -416,7 +485,7 @@ function section(shape: LeafShape, angle: number, from = 0, to = 1) {
   const [face, floor]: RZ[][] = [[], []]; // where the leaf stands out most, and least
   const back: RZ[] = [];
   const lip: RZ[] = [];
-  const end = Math.min(to, 1 - edgeOf(shape.look) / shape.spine.length);
+  const end = Math.min(to, 1 - Math.min(EDGE, edgeOf(shape.look)) / shape.spine.length); // a lip is round too, but too thick to be left out
   for (const row of shape.rows) {
     if (row.s < from || row.s > end || Math.abs(angle) >= row.shoulder * row.spread) continue; // in the rounded edge, or past it
     const u = angle / row.spread;
