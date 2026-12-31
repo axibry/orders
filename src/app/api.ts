@@ -81,8 +81,8 @@ export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capita
 
 /**
  * What is laid out flat, before it is bent into place: leaves with lobes, the volute at the right of the front with the leaves beside
- * it, the scroll that falls there, and the right one of two bulls. Each lobe has its colour, each leaflet its number at its tip. Of
- * other things in a row, such as locks of hair, the first has its name and the others only their number.
+ * it, the scroll that falls at the left of the front, and the right one of two bulls. Each lobe has its colour, each leaflet its number
+ * at its tip. Of other things in a row, such as locks of hair, the first has its name and the others only their number.
  */
 export function flat(preset: Raw) {
   type Shown = Piece & { lobe: number; sunk?: boolean };

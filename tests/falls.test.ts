@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { build } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
 import { fallSettings, readPreset } from '../src/model/preset.ts';
+import type { Point } from '../src/model/mesh.ts';
 import type { Raw } from '../src/model/settings.ts';
-import { changed, codes, codesOnceMoved, highest, lowest, named, part, points, preset } from './measure.ts';
+import { changed, codes, codesOnceMoved, crossing, highest, least, lowest, middle, most, named, part, points, preset } from './measure.ts';
 
 /** A pot, a neck, and a square slab from which something falls. */
 const pot: Raw = { bell: { height: 0.8, neck: 0.86, taper: 0, flare: 0, bulge: 0.4, belly: 0.5 } };
@@ -15,6 +16,7 @@ const errors = (raw: Raw) => check(build(raw)).findings.flatMap(({ level, at, co
 const kinds = Object.keys(fallSettings) as (keyof typeof fallSettings)[];
 const drops = { leaves: 0.7, scrolls: 0.8, posts: 0.4 };
 const underside = 1.2; // of the slab
+const fromAxis = ([x, , z]: Point) => Math.hypot(x, z);
 
 describe('what falls from an abacus', () => {
   it.each(kinds)('starts at its underside and ends where it is told: %s', (kind) => {
@@ -40,17 +42,52 @@ describe('what falls from an abacus', () => {
 
   it('has a wall of stone behind it, so that nothing breaks off', () => {
     for (const kind of ['leaves', 'scrolls'] as const) {
-      const [shallow, deep] = [0.15, 0.6].map((deep) => Math.min(...named(build(under({ kind, drop: drops[kind], deep })), /^falls\//).flatMap(({ mesh }) => points(mesh).map(([x, , z]) => Math.hypot(x, z)))));
+      const [shallow, deep] = [0.15, 0.6].map((deep) => least(build(under({ kind, drop: drops[kind], deep })), /^falls\//, fromAxis));
       expect(shallow - deep, kind).toBeGreaterThan(0.2);
     }
   });
 
-  it('may be scrolls, of which two meet at each corner without a gap', () => {
-    const capital = build(under({ kind: 'scrolls', drop: 0.8 }));
-    expect(new Set(named(capital, /^falls\/scroll/).map(({ name }) => name.split('/')[1])).size).toBe(8);
-    const furthest = (name: RegExp, way: (x: number, z: number) => number) => Math.max(...named(capital, name).flatMap(({ mesh }) => points(mesh).map(([x, , z]) => way(x, z))));
-    expect(furthest(/^falls\/scroll-0\//, (x) => x)).toBeCloseTo(furthest(/^falls\/scroll-0\//, (_, z) => z), 0);
-    expect(furthest(/^falls\//, (x, z) => Math.max(Math.abs(x), Math.abs(z)))).toBeLessThan(1.3 + 0.08); // the bands stand out a little
+  describe('leaves that curl in along the corners', () => {
+    const [rise, drop] = [0.4, 0.8];
+    const capital = build(under({ kind: 'scrolls', drop, rise, inset: 0.05 }));
+    const [face, spring] = [1.3 - 0.05, underside - rise];
+    const heights = (from: number, to: number) => Array.from({ length: 12 }, (_, i) => from + ((i + 0.5) / 12) * (to - from));
+
+    it('spring from the neck, two on each side', () => {
+      expect(new Set(named(capital, /^falls\/scroll/).map(({ name }) => name.split('/')[1])).size).toBe(8);
+      for (const [i, { mesh }] of named(capital, /^falls\/scroll-\d\/channel/).entries()) {
+        const [root] = points(mesh).sort((a, b) => fromAxis(a) - fromAxis(b));
+        expect(fromAxis(root), `scroll ${i}`).toBeLessThan(0.72); // the radius of the neck
+      }
+      expect(most(capital, /^falls\//, ([x, , z]) => Math.max(Math.abs(x), Math.abs(z)))).toBeLessThan(1.3 + 0.06); // what is carved stands out a little
+    });
+
+    it('make each corner solid all the way down, and leave the middle open', () => {
+      // Once they fell in the middle and curled out toward the corner, which left a gap beside each of them.
+      const eye = middle(part(capital, 'falls/scroll-0/eye'));
+      for (const y of heights(eye[1], underside)) expect(Math.max(...crossing(capital, /^falls\//, y).map(([x, , z]) => Math.min(x, z))), `corner at ${y}`).toBeGreaterThan(face - 0.05);
+      for (const y of heights(underside - drop, spring - 0.15)) expect(Math.min(...crossing(capital, /^falls\//, y).filter(([, , z]) => z > 1).map(([x]) => Math.abs(x))), `middle at ${y}`).toBeGreaterThan(0.3);
+    });
+
+    it('come down on the outside, and curl in from there', () => {
+      const [x, y] = middle(part(capital, 'falls/scroll-0/eye'));
+      const band = crossing(capital, /^falls\/scroll-0\/(channel|edge)/, (y + spring) / 2).filter(([, , z]) => z > 1).map(([x]) => x); // between the neck and the eye
+      expect((Math.min(...band) + Math.max(...band)) / 2).toBeGreaterThan(x + 0.05);
+    });
+
+    it('can go without lobes, and without the spray between them', () => {
+      const carved = (settings: Raw) => named(build(under({ kind: 'scrolls', drop, rise, ...settings })), /^falls\/(scroll-0\/lobe|side-0\/leaflet)/).map(({ name }) => name.split('/')[2].split('-')[0]);
+      expect(carved({ lobes: 5, leaflets: 3 }).sort().join(' ')).toBe('leaflet leaflet leaflet lobe lobe lobe lobe lobe');
+      expect(carved({ lobes: 0, leaflets: 0 })).toEqual([]);
+    });
+
+    it('fit slabs and necks of any width', () => {
+      const wrong = [1.3, 1.6, 2].flatMap((half) => [0.7, 1].flatMap((neck) => [[0.2, 2.2], [1.2, 2.5]].flatMap(([rise, drop]) => {
+        const stem: Raw = { bell: null, bead: null, abacus: { plan: 'round', half: neck, moldings: Array.from({ length: 5 }, () => ({ type: 'flat', h: 0.6 })) } };
+        return errors({ ...slab(half, { kind: 'scrolls', rise, drop }), on: stem }).map((error) => `slab ${half}, neck ${neck}, rise ${rise}, drop ${drop}: ${error}`);
+      })));
+      expect(wrong).toEqual([]);
+    });
   });
 
   it('needs the corners of a square for scrolls and posts', () => {

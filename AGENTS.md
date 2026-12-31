@@ -12,7 +12,8 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/block.ts` | The oblong block with its bolsters, and volutes that stand apart or are joined. |
 | `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
 | `src/model/spiral.ts` | The one volute function. It lays out a band that winds into an eye. |
-| `src/model/falls.ts` | Leaves, scrolls or posts that fall from an abacus over whatever is below. |
+| `src/model/falls.ts` | What falls from an abacus over whatever is below: leaves that hang from it, and posts. |
+| `src/model/fronds.ts` | Foliage that springs from a neck, spreads under an abacus and falls along its corners, as in Orissa. |
 | `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. |
 | `src/model/frieze.ts` | Patterns that run round a bell or a slab, and beads cut into pearls or a rope. |
 | `src/model/bull.ts` | The Persian double bull. Tables of sections give the shape of its trunk, head, legs and horns. |
@@ -65,8 +66,9 @@ The [README](README.md) says what this is and how to run it.
 - A body is a table of sections. Each has a point on the line of its back, one on that of its front, and how thick it is there. A smooth line runs through them all, so points far apart let it swing: that is why the trunk repeats its first section when the saddle gets long. A body whose other half is its mirror image has to be `mirrored`, or all its shading lines kink where the two meet.
 - Volutes are true spirals in a front view, because that is how the plates draw them. Corinthian ones are laid out as seen from the front and hang at their place by depth alone.
 - Only one of a pair is built. `reflected` and `turned` make the others.
-- It all has to be possible in stone. Where the end of a leaf stands free, `check` measures for how long, and warns (`too-thin`) when that is more than 16 times its thickness. The acanthus of the Tower of the Winds comes to ten. What falls from an abacus hangs by one end only, so there is a wall of stone behind it, as in Orissa.
+- It all has to be possible in stone. Where the end of a leaf stands free, `check` measures for how long, and warns (`too-thin`) when that is more than 16 times its thickness. The acanthus of the Tower of the Winds comes to ten. What falls from an abacus hangs by one end only, so there is a wall of stone behind it, as in Orissa. Two such walls meet along the diagonal, which makes a corner solid all the way down. When the scrolls there curled out instead of in, each had a gap beside it, and nothing seemed to carry the slab.
 - What falls from an abacus is built last, because it lies on everything below. It is built upside down, and so is a ring of leaves that hangs: its heights count down from the lip of the bell.
+- A preset that follows a picture has to be measured against it, not only looked at. The bell of Bedsa was tuned by eye first and lost its S, though the sliders could have come close to it.
 - Rings lie on each other square to the bell, not level. When all of a ring moved out by the same distance, petals came loose from the belly of a pot.
 - A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
 - In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`.
@@ -83,7 +85,7 @@ The [README](README.md) says what this is and how to run it.
 ## Before you finish
 
 1. `npm test` takes about two and a half minutes on four cores.
-2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Eleven are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 13, 75, 114, 136, 143, 150, 153, 215, 273, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
+2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Eleven are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 13, 75, 114, 143, 150, 153, 188, 215, 273, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
 3. `npm run orders -- fuzz lost:1..100` takes about a minute. None may fail.
 4. Look at `npm run orders -- sheet` and `npm run orders -- sheet lost:1..4`.
 

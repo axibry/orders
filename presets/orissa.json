@@ -1,17 +1,17 @@
 {
   "title": "Indian, after a temple in Orissa",
-  "note": "A pot with three rows of petals, and tongues that reach down to them. The scrolls that fall from the slab strengthen the thin neck of the pot and carry the corners.",
-  "bell": null,
+  "note": "A pot with three rows of petals, and tongues that reach down to them. Leaves spring from its neck, arch over to the corners of the slab, fall along them and curl in. So each corner is one solid stone, and the thin neck gets the strength it needs.",
+  "bell": { "height": 0.5, "neck": 0.8, "taper": 0, "flare": 0.36, "power": 1.6 },
   "bead": null,
   "abacus": {
     "plan": "square",
-    "half": 1.38,
-    "moldings": [{ "type": "flat", "h": 0.56 }, { "type": "flat", "h": 0.1, "from": 0.05 }],
-    "frieze": {
-      "kind": "fans", "count": 16, "rays": 7, "spread": 200, "curls": 0, "links": 0.9, "pendant": 0.7, "tip": 0.6, "crown": 0.2, "from": 0.02,
-      "to": 0.98, "border": 0.03
-    },
-    "falls": { "kind": "scrolls", "drop": 1.42, "foot": 0.78, "inset": 0, "radius": 0.36, "edge": 0.18, "rounds": 2, "hollow": 0.25 }
+    "half": 1.43,
+    "moldings": [{ "type": "flat", "h": 0.18 }],
+    "frieze": { "kind": "pearls", "count": 72, "twist": 1, "from": 0, "to": 1, "border": 0.03, "relief": 0.04 },
+    "falls": {
+      "kind": "scrolls", "drop": 1.86, "rise": 0.56, "inset": 0.05, "deep": 0.5, "radius": 0.36, "edge": 0.16, "hollow": 0.25, "flutes": 3, "lobes": 11,
+      "leaflets": 9
+    }
   },
   "on": {
     "bell": null,

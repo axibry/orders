@@ -10,11 +10,12 @@ import { mix } from './math.ts';
 import { merge, type Mesh } from './mesh.ts';
 import type { Spiral } from './preset.ts';
 
-/** Where a line sets out, and which way: an angle up from level. It keeps to that for a share `hold` of its length, more or less. */
+/** Where a line sets out, and which way: an angle up from level. It keeps to that for a share `hold` of its length, more or less, and runs the way it arrives for a share `settle`. */
 export interface Start {
   from: Flat;
   way: number;
   hold?: number;
+  settle?: number;
 }
 
 export interface Volute {
@@ -95,17 +96,17 @@ export function voluteOf(look: Spiral, eye: Flat, way: number, deepest: number, 
   return { eye, look, outer, inner, turn, hub: spiral.hub - last / 2, depth: max(0, depth), channel, edges };
 }
 
-/** What a volute is made of, `thick` below the surface it is laid on. */
-export const solidsOf = ({ eye, hub, look, channel, edges }: Volute, place: Place, thick: number): { name: string; mesh: Mesh }[] => [
-  { name: 'channel', mesh: solidOf(channel, place, thick, 12) },
+/** What a volute is made of, `thick` below the surface it is laid on. Its channel has so many cells `across`. */
+export const solidsOf = ({ eye, hub, look, channel, edges }: Volute, place: Place, thick: number, across = 12): { name: string; mesh: Mesh }[] => [
+  { name: 'channel', mesh: solidOf(channel, place, thick, across) },
   { name: 'eye', mesh: boss(eye, hub, look.boss * hub, place, thick) },
   ...edges.map((pieces) => ({ name: pieces[0].name, mesh: merge(pieces.map((piece) => solidOf(piece, place, thick))) })),
 ];
 
 /** A line from -1 to 0 that sets out one way and arrives another. */
-function leading({ from, way, hold = 0.42 }: Start, to: Flat, arrives: number): Line {
+export function leading({ from, way, hold = 0.42, settle = 0.42 }: Start, to: Flat, arrives: number): Line {
   const far = hypot(to[0] - from[0], to[1] - from[1]);
   const out: Flat = [from[0] + hold * far * cos(way), from[1] + hold * far * sin(way)];
-  const back: Flat = [to[0] - 0.42 * far * cos(arrives), to[1] - 0.42 * far * sin(arrives)];
+  const back: Flat = [to[0] - settle * far * cos(arrives), to[1] - settle * far * sin(arrives)];
   return lineOf((t) => curve(from, out, back, to, t + 1), -1, 0);
 }

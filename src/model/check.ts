@@ -70,6 +70,7 @@ type Storey = Pick<Report, 'rings' | 'volutes' | 'creatures' | 'falls'>;
 
 const SLACK = 0.006;
 const JOINT = 0.03; // how far from where two capitals touch they may run into each other
+const ROOTS = 0.12; // the same for leaves, from the height at which they spring from a neck
 const BREAKS = 16; // where the end of a leaf stands free, how many times as long as it is thick it may be at most. The acanthus drawn after Athens comes to ten
 const f = (x: number) => x.toFixed(3);
 type Find = (level: Finding['level'], code: string, at: string, message: string) => void;
@@ -253,7 +254,7 @@ function checkStone(shape: LeafShape, at: string, find: Find, roof?: { y: number
 }
 
 /** What falls from an abacus is of one stone with what it lies on, so its back may run into that. But its face may not. */
-function checkFalls(at: string, { falls, parts, core, move }: Capital, find: Find) {
+function checkFalls(at: string, { falls, parts, core, preset, move }: Capital, find: Find) {
   if (!falls) return;
   const isOwn = ({ name }: Part) => name.startsWith(`${at}falls/`);
   let face: Mesh;
@@ -262,23 +263,39 @@ function checkFalls(at: string, { falls, parts, core, move }: Capital, find: Fin
     const placed = move ? moved(outside, { ...move, wind: undefined }) : outside;
     face = merge(falls.leaf.azimuths.map((azimuth) => turned(placed, azimuth)));
   } else {
-    // Scrolls come in pairs, posts one by one, and both face the four sides in turn.
-    const sideOf = (name: string) => { const [, kind, i] = /(scroll|post)-(\d)/.exec(name)!; return kind === 'post' ? Number(i) : Math.ceil(Number(i) / 2); };
+    // Scrolls come in pairs, posts one by one, and what lies between two scrolls has the number of its side. All face the four sides in turn.
+    const sideOf = (name: string) => { const [, kind, i] = /(scroll|side|post)-(\d)/.exec(name)!; return kind === 'scroll' ? Math.ceil(Number(i) / 2) : Number(i); };
     face = merge(parts.filter(isOwn).map(({ name, mesh }) => facing(mesh, (sideOf(name) * Math.PI) / 2)));
   }
   const others = parts.filter((part) => !isOwn(part) && !part.source.startsWith(`${at}abacus.`)).map(({ mesh }) => mesh);
-  const ends = boxOf(face).low[1]; // posts stand on what is below
-  const points = others.length ? cuts(face, merge(others)).filter(([, y]) => falls.kind !== 'posts' || y > ends + JOINT) : [];
+  // Posts stand on what is below, and the leaves that curl in at the corners spring from it.
+  const { size, up } = move ?? { size: 1, up: 0 };
+  const asked = preset.abacus!.falls!;
+  const ends = boxOf(face).low[1];
+  const joined = (y: number) => {
+    if (asked.kind === 'posts') return y < ends + JOINT;
+    return asked.kind === 'scrolls' && Math.abs(y - up - size * (core.hem!.y - Math.min(asked.rise, asked.drop / 2))) < size * ROOTS;
+  };
+  const points = others.length ? cuts(face, merge(others)).filter(([, y]) => !joined(y)) : [];
   if (points.length) find('error', 'falls-collide', `${at}abacus.falls.drop`, `what is below comes through their faces ${where(points)}; lower this or abacus.falls.inset, or make what is below narrower`);
 }
 
-/** The part of a mesh that looks in a direction. */
-function facing({ positions, normals: n, rulings, indices }: Mesh, azimuth: number): Mesh {
+/**
+ * The part of a mesh that looks in a direction. Triangles are judged by their own planes, because where a corner is cut to a mitre some
+ * have no area, and spoil the normals of their neighbours. The mitre itself is at 45 degrees and lies within the stone, so it does not count.
+ */
+function facing(mesh: Mesh, azimuth: number): Mesh {
+  const { positions: p, indices } = mesh;
   const [x, z] = [Math.sin(azimuth), Math.cos(azimuth)];
-  const looks = (k: number) => n[3 * k] * x + n[3 * k + 2] * z > 0.5;
   const kept: number[] = [];
-  for (let t = 0; t < indices.length; t += 3) if (looks(indices[t]) && looks(indices[t + 1]) && looks(indices[t + 2])) kept.push(indices[t], indices[t + 1], indices[t + 2]);
-  return { positions, normals: n, rulings, indices: Uint32Array.from(kept) };
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [3 * indices[t], 3 * indices[t + 1], 3 * indices[t + 2]];
+    const [[ux, uy, uz], [vx, vy, vz]] = [b, c].map((k) => [p[k] - p[a], p[k + 1] - p[a + 1], p[k + 2] - p[a + 2]]);
+    const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const twice = Math.hypot(nx, ny, nz);
+    if (twice > 1e-9 && nx * x + nz * z > 0.72 * twice) kept.push(indices[t], indices[t + 1], indices[t + 2]);
+  }
+  return { ...mesh, indices: Uint32Array.from(kept) };
 }
 
 /** Do the volutes have room, between each other, the leaves, the bell and the abacus? */

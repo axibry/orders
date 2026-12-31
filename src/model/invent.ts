@@ -439,25 +439,37 @@ function pot(h: Habits, height: number, rows: number, { tongues = false, belt = 
 }
 
 /**
- * What stands on a pot: a narrow neck, and a square slab. Whatever falls from the corners of that lies on the shoulders of the pot. It carries
- * the corners and strengthens the neck, so the neck can be as narrow and high as they like.
+ * What stands on a pot: a narrow neck, and a square slab. What falls from the corners of that carries them and strengthens the neck, so the
+ * neck can be as narrow and high as they like. Lobed leaves hang from the slab and lie on the shoulders of the pot. Those that curl in spring
+ * from the neck, so there the slab is thin, and spreads from the neck in a curve.
  */
 function lidded(h: Habits, below: Storey, high: number, { rich = false, spills = true, neck = 0.3, steps = 1 } = {}): Storey[] {
   const d = dice(`lost ${h.seed} lid`);
   const { height, neck: mouth, bulge, belly } = below.bell as Record<string, number>;
   const half = tidy((mouth + bulge) * d.between('half', 1, 1.05));
-  const drop = tidy(neck + height * (1 - belly) + (h.falls === 'scrolls' ? 0.2 * height : d.between('hem', -0.05, 0.12)));
-  const falls: Raw = h.falls === 'scrolls'
-    ? { kind: 'scrolls', drop, foot: tidy(half * d.between('foot', 0.5, 0.62)), inset: 0, ...h.curl, turns: min(2.4, h.curl.turns), edge: d.between('edge', 0.12, 0.2), radius: tidy(half * d.between('radius', 0.22, 0.27)) }
-    : { kind: 'leaves', drop, wide: tidy(half * d.between('wide', 0.66, 0.84)), lobes: d.one('lobes', [2, 3, 3, 4]), leaflets: d.one('leaflets', [3, 4, 5]), leafletTip: d.between('leafletTip', 0.2, 0.9), cut: d.between('cut', 0.25, 0.38), pipes: 0.05, turnStart: d.between('start', 0.6, 0.68), turn: d.between('turn', 170, 240) };
-  return [flat(discs(0.72, neck, steps)), flat({ ...slab(h, half, high, { rich, plan: 'square' }), ...(spills && { falls }) })];
+  const drop = neck + height * (1 - belly);
+  const narrow = flat(discs(0.72, neck, steps));
+  if (!spills) return [narrow, flat(slab(h, half, high, { rich, plan: 'square' }))];
+  if (h.falls === 'leaves') {
+    const leaf = { lobes: d.one('lobes', [2, 3, 3, 4]), leaflets: d.one('leaflets', [3, 4, 5]), leafletTip: d.between('leafletTip', 0.2, 0.9), cut: d.between('cut', 0.25, 0.38), pipes: 0.05 };
+    const falls = { kind: 'leaves', drop: tidy(drop + d.between('hem', -0.05, 0.12)), wide: tidy(half * d.between('wide', 0.66, 0.84)), ...leaf, turnStart: d.between('start', 0.6, 0.68), turn: d.between('turn', 170, 240) };
+    return [narrow, flat({ ...slab(h, half, high, { rich, plan: 'square' }), falls })];
+  }
+  const rise = d.between('rise', 0.42, 0.62);
+  const falls = {
+    kind: 'scrolls', drop: tidy(rise + drop + 0.2 * height), rise, inset: 0.05, ...h.curl, turns: min(2.4, h.curl.turns), edge: d.between('edge', 0.12, 0.2),
+    radius: tidy(half * d.between('radius', 0.22, 0.27)), flutes: d.one('flutes', [1, 2, 3, 3]), lobes: d.one('frill', [0, 7, 9, 11]), leaflets: d.one('spray', [3, 5, 7, 7, 9]),
+  };
+  const bell = { height: tidy(rise - 0.05), neck: 0.8, taper: 0, flare: tidy(0.6 * (half - 0.8)), power: 1.6 };
+  return [narrow, { bell, bead: null, abacus: { ...slab(h, half + 0.05, rich ? 0.6 * high : max(0.14, 0.4 * high), { rich, plan: 'square' }), falls } }];
 }
 
 /** A bell that hangs from a cord. It swells below that, draws in, and turns out again at its lip, and so do its petals. Small ones look out between them. */
 function swung(h: Habits, height: number, tiers: number): Storey {
   const d = dice(`lost ${h.seed} swing`);
   const low = (x: number) => tidy(x * clamp(height / 1.4, 0.5, 1));
-  const bell = { height: tidy(height), neck: tidy(1 - low(0.18)), taper: d.between('taper', 0.05, 0.1), flare: low(d.between('lip', 0.32, 0.48)), power: d.between('late', 5, 7), bulge: low(d.between('swell', 0.3, 0.42)), belly: d.between('belly', 0.3, 0.45), ...(h.wind && { wind: h.wind }) };
+  const deep = d.chance('deep', 0.5); // then it swells and draws in as far as at Bedsa, not as little as at Sankissa
+  const bell = { height: tidy(height), neck: tidy(1 - low(0.18)), taper: d.between('taper', 0.05, 0.1), flare: low(d.between('lip', 0.32, 0.48)), power: d.between('late', 5, 7), bulge: low(d.between('swell', 0.3, 0.42) + (deep ? 0.18 : 0)), belly: d.between('belly', 0.3, 0.45), ...(deep && { waist: low(d.between('waist', 0.12, 0.2)) }), ...(h.wind && { wind: h.wind }) };
   const small = { ...h.leaf, share: 0.6, offset: 0.5, rise: 1, hollow: -0.01, rim: 0, rib: 0, thick: 0.03, blunt: 1, turnStart: 0.8, turn: 60 };
   return { hanging: true, bead: null, bell, rings: [{ ...h.leaf, count: h.count, rise: tiers > 1 ? 0.96 : 1 }, { ...small, count: h.count }].slice(0, tiers) };
 }

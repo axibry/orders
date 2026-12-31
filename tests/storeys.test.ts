@@ -5,7 +5,7 @@ import { check } from '../src/model/check.ts';
 import type { Point } from '../src/model/mesh.ts';
 import { friezeSettings } from '../src/model/preset.ts';
 import type { Raw } from '../src/model/settings.ts';
-import { changed, codes, codesOnceMoved, highest, lowest, middle, named, part, points, preset } from './measure.ts';
+import { changed, codes, codesOnceMoved, highest, lowest, middle, most, named, part, points, preset } from './measure.ts';
 
 const errors = (raw: Raw) => check(build(raw)).findings.flatMap(({ level, at, code }) => (level === 'error' ? [`${at} ${code}`] : []));
 const drum: Raw = { bell: { height: 0.5, neck: 1, taper: 0, flare: 0 }, bead: null };
@@ -58,6 +58,16 @@ describe('a bell', () => {
     const [bell, shaft] = [part(capital, 'bell'), part(capital, 'neck')];
     const beside = points(bell).filter(([x, y, z]) => y < highest(shaft) && Math.hypot(x, z) > 0.1).map(([x, , z]) => Math.hypot(x, z)); // without the middle of its flat end
     expect(Math.min(...beside)).toBeGreaterThan(1);
+  });
+
+  it('can have a waist between its belly and its lip, which makes an S of its outline, and its leaves follow', () => {
+    const bell = { height: 2, neck: 0.8, taper: 0, flare: 0.28, power: 5, bulge: 0.68, belly: 0.37 };
+    const petals = { count: 16, share: 1, rise: 1, reach: 3, base: 1, widest: 0.97, tip: 1, thick: 0.05, turnStart: 0.97, turn: 0 };
+    const [without, drawnIn] = [0, 0.2].map((waist) => build({ bell: { ...bell, waist }, bead: null, rings: [petals], abacus: { plan: 'round', half: 1.3 } }));
+    const change = [0, 0.2, 0.37, 0.685, 1].map((share) => without.core.bell(share * 2) - drawnIn.core.bell(share * 2));
+    [0, 0, 0, 0.2, 0].forEach((expected, i) => expect(change[i], `${i}`).toBeCloseTo(expected, 3)); // foot, belly and lip stay where they are
+    expect(drawnIn.core.bell(1.6)).toBeLessThan(drawnIn.core.bell(2)); // so it turns out again at its lip
+    expect(codes(drawnIn)).toEqual([]);
   });
 
   it('can have leaves that reach down from its lip to those that stand on it', () => {
@@ -124,6 +134,17 @@ describe('a frieze', () => {
     const capital = build({ bell: { height: 1, neck: 1, taper: 0, flare: 0 }, friezes: [{ kind: 'pearls', lift: 0.1 }] });
     expect(Math.max(...points(part(capital, 'friezes.0/ground')).map(([x, , z]) => Math.hypot(x, z)))).toBeCloseTo(1.1, 5);
     expect(codes(capital)).toEqual([]);
+  });
+
+  it('of pearls that lean is a rope, and does not reach round the corner of a slab', () => {
+    const slab = (twist: number): Raw => ({ bell: { height: 1 }, abacus: { plan: 'square', half: 1.4, moldings: [{ type: 'flat', h: 0.3 }], frieze: { kind: 'pearls', count: 48, twist, relief: 0.04 } } });
+    const lean = (twist: number) => { const all = points(named(build(slab(twist)), /^abacus\.frieze.*pearl/)[0].mesh).sort((a, b) => a[1] - b[1]); return Math.abs(all.at(-1)![0] - all[0][0]); };
+    expect(lean(0)).toBeCloseTo(0, 2);
+    expect(lean(1)).toBeGreaterThan(0.1);
+    for (const twist of [-2, 1, 2]) {
+      expect(most(build(slab(twist)), /^abacus\.frieze/, ([x, , z]) => Math.max(Math.abs(x), Math.abs(z))), `${twist}`).toBeLessThan(1.4 + 0.041);
+      expect(errors(slab(twist))).toEqual([]);
+    }
   });
 
   it('may not run through leaves', () => {

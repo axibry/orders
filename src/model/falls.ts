@@ -1,13 +1,14 @@
-// What hangs from the edge of an abacus and falls over whatever is below, as on the pots of Orissa: leaves or scrolls, built upside
-// down. Nothing else holds them up, so each has a wall of stone behind it. Posts stand there too.
+// What falls from an abacus over whatever is below. Leaves hang from its edge and are built upside down. Nothing else holds them up, so
+// each has a wall of stone behind it. Posts stand there too. The foliage that falls along its corners has a file of its own, `fronds.ts`.
 import type { Core, Solid } from './core.ts';
-import { solidOf, type Flat, type Piece } from './flat.ts';
+import { solidOf, type Piece } from './flat.ts';
+import { fronds } from './fronds.ts';
 import { leaf } from './leaf.ts';
 import { clamp, mix } from './math.ts';
-import { reflected, turned, type Mesh } from './mesh.ts';
+import { turned, type Mesh } from './mesh.ts';
 import type { Falls } from './preset.ts';
 import { fitLeaf, type Fit, type Slot } from './shape.ts';
-import { solidsOf, spiralOf, voluteOf, type Volute } from './spiral.ts';
+import type { Volute } from './spiral.ts';
 
 /** What falls from an abacus, built upside down, so that heights count down from the underside of that. */
 export interface Falling {
@@ -16,19 +17,26 @@ export interface Falling {
   attached: Solid[][];
   /** Leaves are alike, so one fit serves them all. */
   leaf?: { azimuths: number[]; fit: Fit };
-  /** The scroll at the right of the front, laid out flat. The others are its copies. */
+  /** The scroll at the left of the front, laid out flat with what is carved beside it. The others are its copies. */
   volute?: Volute;
 }
 
 const STEPS = 240;
 const CLEAR = 0.015; // between a leaf and what it falls over
 const EASE = 0.2; // how gently it lays itself on that
-const DEEPEST = 0.05; // of the channel in a scroll
+const ROOTS = 0.08; // how far down foliage is rooted in a neck
 const { PI, ceil, floor, hypot, max, min, sin, sqrt } = Math;
 
 /** Build what falls from an abacus. `below` gives everything under it. */
-export const fallsFrom = (falls: Falls, hem: NonNullable<Core['hem']>, below: () => Mesh[], seed: number): Falling =>
-  falls.kind === 'leaves' ? leaves(falls, hem, below(), seed) : falls.kind === 'scrolls' ? scrolls(falls, hem.edge(0)) : posts(falls, hem.edge(0));
+export function fallsFrom(falls: Falls, hem: NonNullable<Core['hem']>, below: () => Mesh[], seed: number): Falling {
+  if (falls.kind === 'leaves') return leaves(falls, hem, below(), seed);
+  if (falls.kind === 'posts') return posts(falls, hem.edge(0));
+  const rise = min(falls.rise, falls.drop / 2);
+  // Their roots go a little further down than the height at which they spring. They lie within the neck, so it counts where that is narrowest.
+  const reach = outlineOf(below(), hem.y, 2 * rise);
+  const neck = min(...reach.slice(STEPS / 2 + 4, ceil((STEPS / 2) * (1 + ROOTS / rise))));
+  return { kind: 'scrolls', ...fronds({ ...falls, rise }, hem.edge(0), neck) };
+}
 
 function leaves(falls: Extract<Falls, { kind: 'leaves' }>, { y: top, edge }: NonNullable<Core['hem']>, below: Mesh[], seed: number): Falling {
   const { count, offset, drop, inset, sway, deep } = falls;
@@ -64,26 +72,6 @@ function leaves(falls: Extract<Falls, { kind: 'leaves' }>, { y: top, edge }: Non
   }));
   const fit = fitLeaf(slots[0], falls);
   return { kind: 'leaves', attached: slots.map((slot, i) => leaf(slot, falls, seed + i, fit)), leaf: { azimuths, fit } };
-}
-
-/** Two scrolls meet at each corner. `half` is half the width of the underside of a square abacus. */
-function scrolls(falls: Extract<Falls, { kind: 'scrolls' }>, half: number): Falling {
-  const { drop, inset, deep, foot } = falls;
-  const side = half - inset; // where their faces lie
-  const end = side - DEEPEST - 0.02; // they stop short of those round the corner, whose faces must not show through theirs
-  const way = (110 * PI) / 180;
-  const bare = spiralOf({ ...falls, radius: 1 }, way).reach;
-  const radius = min(falls.radius, (0.45 * drop) / (bare.up + bare.down), (0.9 * end) / (bare.left + bare.right));
-  const eye: Flat = [end - bare.right * radius, drop - bare.up * radius];
-  // The band leaves the abacus in an arch, and comes down along the corner on its other side.
-  const from = max(0.05, end - foot);
-  const volute = voluteOf({ ...falls, radius }, eye, way, DEEPEST, { outer: { from: [from, 0], way: 0.1, hold: 0.6 }, inner: { from: [end - falls.edge * radius, 0], way: PI / 2, hold: 0.4 } }); // its raised edge lies to the right of that
-  const right = solidsOf(volute, (x, y, out) => [x, max(0, y), side + out], deep);
-  const left = right.map(({ name, mesh }) => ({ name, mesh: reflected(mesh) }));
-  const attached = Array.from({ length: 8 }, (_, i) =>
-    (i % 2 ? left : right).map(({ name, mesh }): Solid => ({ name: `falls/scroll-${i}/${name}`, source: 'abacus.falls', mesh: turned(mesh, (ceil(i / 2) * PI) / 2) })),
-  );
-  return { kind: 'scrolls', attached, volute };
 }
 
 /** One stands under each corner. */

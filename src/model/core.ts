@@ -8,7 +8,7 @@ import { flowers } from './flower.ts';
 import { friezeOn, friezeOnFaces, pearls, uncut } from './frieze.ts';
 import { clamp, mix, type RZ } from './math.ts';
 import { merge, patch, type Mesh, type Part, type Point } from './mesh.ts';
-import type { Abacus, Frieze, Molding, Preset } from './preset.ts';
+import type { Abacus, Bell, Frieze, Molding, Preset } from './preset.ts';
 import type { Volute } from './spiral.ts';
 import { stalks } from './stalks.ts';
 
@@ -163,6 +163,13 @@ function pot(t: number, belly: number) {
   return (t / belly) ** rising * ((1 - t) / (1 - belly)) ** falling;
 }
 
+/** The radius of a bell, from its foot (0) to its lip (1). A waist eases in from the belly and out to the lip. */
+function outlineOf({ neck, taper, flare, power, bulge, belly, waist }: Bell, t: number) {
+  const swell = bulge && t < 1 ? bulge * pot(t, belly) : 0;
+  const drawn = waist && t > belly && t < 1 ? waist * sin((PI * (t - belly)) / (1 - belly)) ** 2 : 0;
+  return neck + taper * t + flare * t ** power + swell - drawn;
+}
+
 /** Build it upright, with a neck of radius 1 at height 0. Whatever stands on something, or hangs, is put in its place later. */
 export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, block, volutes, creatures, abacus }: Preset): Core {
   const solids: Solid[] = [];
@@ -170,7 +177,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
   const add = (name: string, source: string, mesh: Mesh, ground = false) => solids.push({ name, source, mesh, ground });
 
   // The bell's outline. It is read from a table, because the leaves ask for it millions of times.
-  const outline = Float64Array.from({ length: 514 }, (_, i) => (bell ? bell.neck + bell.taper * (i / 512) + bell.flare * (i / 512) ** bell.power + (bell.bulge && i < 512 ? bell.bulge * pot(i / 512, bell.belly) : 0) : NECK));
+  const outline = Float64Array.from({ length: 514 }, (_, i) => (bell ? outlineOf(bell, i / 512) : NECK));
   const height = bell?.height ?? 0;
   const radius = (y: number) => {
     const at = height && clamp(y / height) * 512;

@@ -61,15 +61,15 @@ Which parts there are is a choice. Every part has settings of its own, and one w
 
 | Part | What it can be |
 |---|---|
-| `bell` | there, unless it is `null`. It can swell like a pot (`bulge`), and its leaves can wind round it (`wind`) |
+| `bell` | there, unless it is `null`. It can swell like a pot (`bulge`) and draw in again above that (`waist`), and its leaves can wind round it (`wind`) |
 | `bead` | there, unless it is `null`. It can be cut into pearls or a rope (`cuts`, `twist`), with small disks between the pearls (`reels`) |
 | `rings` | rings of leaves on the bell, as many as you like. With `hanging`, a ring reaches down from the lip |
-| `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, `lozenges`, `pearls`, or stepped `frets` |
+| `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, `lozenges`, `pearls` that make a rope if they lean (`twist`), or stepped `frets` |
 | `echinus` | a cushion on the bell, with `eggs` carved into it if you want |
 | `core` | `lathed`, or `oblong` with a `block` on top |
 | `volutes` | `apart` with a palmette between them (Aeolic), `joined` across the top (Ionic), or on `stalks` among the leaves (Corinthian) |
 | `creatures` | `bull`: the front halves of two bulls, back to back, with the beam in the saddle between their heads (Persian). With `coil`, their horns wind round, and they are rams |
-| `abacus` | `square`, `oblong`, `concave`, `round`, with `many` sides, or `null`. It can have a `flower` on each side, or a `frieze`. `leaves`, `scrolls` or `posts` can fall from it (`falls`) |
+| `abacus` | `square`, `oblong`, `concave`, `round`, with `many` sides, or `null`. It can have a `flower` on each side, or a `frieze`. With `falls`, `leaves` hang from it over what is below, or `scrolls` of foliage spring from the neck, fall along its corners and curl in, or it stands on `posts` |
 | `hanging` | `true` turns the capital upside down, so that its leaves hang |
 | `on` | another capital, which this one stands on. `size` says how large it is, compared to that |
 

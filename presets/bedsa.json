@@ -41,11 +41,11 @@
         "on": {
           "hanging": true,
           "size": 0.85,
-          "bell": { "height": 2.035, "neck": 0.812, "taper": 0.02, "flare": 0.14, "power": 6, "bulge": 0.565, "belly": 0.45 },
+          "bell": { "height": 2.15, "neck": 0.8, "taper": 0, "flare": 0.28, "power": 5, "bulge": 0.68, "belly": 0.37, "waist": 0.2 },
           "bead": null,
           "rings": [
             {
-              "count": 16, "share": 1, "rise": 1, "reach": 3, "base": 1, "widest": 0.97, "tip": 1, "hollow": -0.07, "rim": 0.05, "thick": 0.05,
+              "count": 16, "share": 1, "rise": 1, "reach": 3, "base": 1, "widest": 0.97, "tip": 1, "hollow": -0.055, "rim": 0.07, "thick": 0.05,
               "turnStart": 0.97, "turn": 0
             }
           ],

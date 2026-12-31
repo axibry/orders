@@ -15,9 +15,9 @@ What the drawings follow, and what was taken from it. Where no picture was follo
 | | [Dieulafoy 1888], pp. 115, 117, 307 and 308 | How far things stand out |
 | `pergamene` | A pen drawing without a caption, found by an image search. The article that it came from does not say who drew it | Blunt leaves side by side right under the abacus, and broad ones in its corners |
 | `sankissa` | [Fergusson 1891], fig. 5 | The whole capital but for its elephant: petals that follow the bell out and in and end in thick lips, ropes, and beads with reels between them |
-| `bedsa` | [Fergusson 1891], fig. 50 | The whole capital but for its animals and their riders: a swelling bell, a ribbed cushion between the posts of an open box, and four slabs that step out |
-| `orissa` | [Fergusson 1891], fig. 180 | A pot with three rows of petals, tongues that reach down to them, and scrolls that fall from the corners of the slab. What is carved on the scrolls is left out |
-| | The same, pp. 316 to 318 | What the scrolls are for: they strengthen the weak neck of the pot, and lead from its circle to the square of the slab. So they are thick |
+| `bedsa` | [Fergusson 1891], fig. 50 | The whole capital but for its animals and their riders: a bell whose outline is an S, a ribbed cushion between the posts of an open box, and four slabs that step out. The outline of the bell was measured in the figure |
+| `orissa` | [Fergusson 1891], fig. 180 | A pot with three rows of petals, tongues that reach down to them, and foliage that springs from its neck and comes down at the corners of a thin slab, with small round lobes along its inner edges. There the feet of the leaves are carved more richly |
+| | The same, pp. 316 to 318 | What the foliage is for: it "appears to grow out of the vase", strengthens its weak neck, and leads from its circle to the square of the slab. So it is thick, and solid at the corners |
 
 `aeolic-leaves` and `persian-leaves` mix parts of these. The program made up the ones that begin with `lost-`. Two ideas in `invent.ts`, `bell` and `pot`, follow the three Indian capitals.
 
@@ -30,7 +30,7 @@ These rest on common knowledge, so they are the first to check against real ones
 - `crocket`, `water-leaf`, `lotus`, `palm`, `flutes`, `reeds`, `two-tiers` and `three-tiers`. Their first shapes come from the prototype, which names no sources.
 - Ropes, plain pearls, the coiled horns of the rams, and all patterns in `frieze.ts` but two.
 
-The two are `frets`, whose steps and hook follow [Spinden 1928], fig. 54 (Mitla), and `pearls`, with or without reels, which follow [Fergusson 1891], figs. 5 and 180.
+The two are `frets`, whose steps and hook follow [Spinden 1928], fig. 54 (Mitla), and `pearls`, which follow [Fergusson 1891], figs. 5 and 180: alone, with reels between them, or leaning like the strokes on the slab of Orissa.
 
 ## Ink and sliders
 

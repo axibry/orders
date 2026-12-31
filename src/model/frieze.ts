@@ -46,7 +46,7 @@ export function friezeOnFaces(frieze: Frieze, faces: { line: Flat[]; turns: numb
   let [sheet, first]: [Carved[], number] = [[], 0];
   const solids = measured.flatMap(({ line, turns, far, long }) => {
     const steps = max(1, Math.round((frieze.count * long) / round));
-    const wide = long / steps;
+    const wide = long / (steps + (frieze.kind === 'pearls' ? abs(frieze.twist) : 0)); // the last one may not lean out over the corner
     const own = patternOf(frieze, wide, high - low);
     if (!sheet.length) sheet = own;
     const all = Array.from({ length: steps }, (_, i) => {
@@ -293,15 +293,16 @@ function lozenges({ rows, steps, stairs, relief }: Of<'lozenges'>, wide: number,
 }
 
 /** A string of pearls. Between reels they are drawn out like barrels. */
-function string({ reels, relief }: Of<'pearls'>, wide: number, high: number): Carved[] {
-  if (!reels) return [{ ...knob('pearl', [0, high / 2], min(0.48 * wide, high / 2), relief), lobe: 0 }];
+function string({ reels, twist, relief }: Of<'pearls'>, wide: number, high: number): Carved[] {
+  const stretch = min(1, abs(twist));
+  if (!reels && !twist) return [{ ...knob('pearl', [0, high / 2], min(0.48 * wide, high / 2), relief), lobe: 0 }];
   const share = strung(reels);
   const cut = (name: string, lobe: number, at: number, broad: number, round: number): Carved => ({
     name,
     lobe,
     between: lobe > 0,
     rows: evenly(12).map((t) => (1 - cos(PI * t)) / 2),
-    at: (a, t) => { const up = 2 * t - 1; return [(at + 0.47 * broad * a * (1 - abs(up) ** round) ** 0.5) * wide, high * t]; },
+    at: (a, t) => { const up = 2 * t - 1; return [(at + 0.5 * twist * up + 0.47 * broad * a * (1 - abs(up) ** mix(round, 6, stretch)) ** 0.5) * wide, high * t]; },
     relief: (a, t) => relief * (0.3 + 0.7 * dome(0.96 * a) * dome(0.9 * (2 * t - 1))),
   });
   return [cut('pearl', 0, 0, share.pearl, 4), ...share.reels.map(({ at, wide }, i) => cut(`reel-${i}`, 1 + i, at, wide, 6))];

@@ -13,6 +13,7 @@ export const bellSettings = {
   power: [4, 1, 8, 'how late the flare begins'],
   bulge: [0, 0, 0.8, 'how far it swells out between foot and lip, like a pot'],
   belly: [0.4, 0.2, 0.8, 'where it swells out most, as a share of its height'],
+  waist: [0, 0, 0.3, 'how far it is drawn in between there and the lip, so that its outline is an S'],
   wind: [0, -90, 90, 'how far the leaves wind round it on their way up, in degrees'],
 } as const satisfies Table;
 
@@ -118,11 +119,12 @@ export const friezeSettings = {
     steps: [2, 1, 4, 'how many lie one on another, each smaller than the last'],
     stairs: [0, 0, 6, 'stairs on each of their four sides; 0 makes them straight'],
   },
-  /** A string of pearls. */
+  /** A string of pearls, or a rope. */
   pearls: {
     ...bandSettings(36, 1),
     count: [36, 3, 72, 'pearls round the bell'],
     reels: [0, 0, 3, 'thin discs between one pearl and the next, which draws the pearls out'],
+    twist: [0, -2, 2, 'how far they lean, which makes a rope of them'],
   },
   /** Stepped frets, as in Mexico: stairs that run out into a hook. Without stairs they are a key pattern. */
   frets: {
@@ -209,10 +211,13 @@ export const fallSettings = {
     turnStart: [0.66, 0.4, 0.97, leafSettings.turnStart[3]],
     turn: [200, 0, 300, leafSettings.turn[3]],
   },
-  /** Volutes upside down: two at each corner of a square, one on either side of it. */
+  /** Leaves that spring from the neck, arch over to the corners of a square, fall along them and curl in. Two meet at each corner. */
   scrolls: {
     ...hangingSettings(1.3),
-    foot: [0.7, 0.3, 2, 'how wide each scroll is where it leaves the abacus'],
+    rise: [0.5, 0.2, 1.2, 'how far below the abacus they spring from the neck, at most half of drop'],
+    flutes: [3, 1, 5, 'hollows that run along each of them'],
+    lobes: [8, 0, 12, 'small round lobes along its inner edge; 0 leaves them out'],
+    leaflets: [7, 0, 11, 'leaflets of the spray that rises between two of them; 0 leaves it out'],
     ...spiralSettings([0.34, 0.1, 0.6], 2, 1.6),
     edge: [0.14, 0.02, 0.3, 'width of the raised edge where the spiral begins, as a share of the radius; it has a spiral of its own, and narrows on the way in'],
   },
@@ -509,9 +514,9 @@ export function randomPreset(seed: number): Raw {
   const chance = (what: string) => randomFor(`${seed} ${what}`)();
   const oneOf = <T>(what: string, options: T[]) => options[Math.floor(chance(what) * options.length)];
   const rings = 1 + Math.floor(chance('rings') * 3);
-  const { height, bulge } = bellSettings;
-  // Lower ones are bands, without room for leaves. Those that swell out further are pots, and need leaves that suit them.
-  const bell = pick('bell.', { ...bellSettings, height: [height[0], 0.8, height[2], height[3]], bulge: [bulge[0], bulge[1], 0.45, bulge[3]] });
+  const { height, bulge, waist } = bellSettings;
+  // Lower ones are bands, without room for leaves. Those that swell out or draw in further are pots or have an S for an outline, and need leaves that suit them.
+  const bell = pick('bell.', { ...bellSettings, height: [height[0], 0.8, height[2], height[3]], bulge: [bulge[0], bulge[1], 0.45, bulge[3]], waist: [waist[0], waist[1], 0.15, waist[3]] });
   const plain: Raw = { title: `Random ${seed}`, seed, bell, rings: Array.from({ length: rings }, (_, i) => pick(`rings.${i}.`, ringSettings)) };
   if (chance('mixed') < 0.5) return plain;
 
