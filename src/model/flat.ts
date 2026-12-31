@@ -20,6 +20,8 @@ export interface Piece {
   relief(a: number, t: number): number;
   /** The same for its back, if that does not lie on the surface. */
   back?(a: number, t: number): number;
+  /** Into how many strips its sides are divided, from front to back. Where front and back run different ways, a line along a side has a kink in every row. The more strips, the smaller they are. */
+  strips?: number;
   /** How far along its free end you are: 0 up to where a leaflet parts from the next, 1 at its tip. */
   free?(t: number): number;
 }
@@ -31,26 +33,30 @@ const ACROSS = 8; // cells across a piece
 const { PI, abs, cos, hypot, max, min, sign, sin, sqrt } = Math;
 
 /** A closed solid between a face and a back, with two sides and two ends. `corner` says where a corner of the grid lies on both. */
-export function slab(across: number, up: number, corner: (i: number, j: number) => [face: Point, back: Point], lay?: Lay): Mesh {
+export function slab(across: number, up: number, corner: (i: number, j: number) => [face: Point, back: Point], lay?: Lay, strips = 1): Mesh {
   const corners = Array.from({ length: up + 1 }, (_, j) => Array.from({ length: across + 1 }, (_, i) => corner(i, j)));
-  const [face, back] = [0, 1];
+  /** A point `k` strips behind the face. */
+  const behind = (i: number, j: number, k: number) => {
+    const [face, back] = corners[j][i];
+    return k === 0 ? face : k === strips ? back : (face.map((from, q) => mix(from, back[q], k / strips)) as Point);
+  };
   return merge([
-    patch(across, up, (i, j) => corners[j][i][face], { lay }),
-    patch(across, up, (i, j) => corners[j][i][back], { lay, flip: true }),
-    patch(1, up, (i, j) => corners[j][0][i ? face : back], { lay }),
-    patch(1, up, (i, j) => corners[j][across][i ? face : back], { lay, flip: true }), // divided like the other side, or a thin piece crosses itself when it is wound
-    patch(across, 1, (i, j) => corners[0][i][j ? face : back], { lay }),
-    patch(across, 1, (i, j) => corners[up][i][j ? back : face], { lay }),
+    patch(across, up, (i, j) => behind(i, j, 0), { lay }),
+    patch(across, up, (i, j) => behind(i, j, strips), { lay, flip: true }),
+    patch(strips, up, (k, j) => behind(0, j, strips - k), { lay }),
+    patch(strips, up, (k, j) => behind(across, j, strips - k), { lay, flip: true }), // divided like the other side, or a thin piece crosses itself when it is wound
+    patch(across, strips, (i, k) => behind(i, 0, strips - k), { lay }),
+    patch(across, strips, (i, k) => behind(i, up, k), { lay }),
   ]);
 }
 
 /** A piece as a solid that reaches `deep` below the surface it is laid on. */
-export const solidOf = ({ rows, at, relief, back = () => -deep }: Piece, place: Place, deep: number, across = ACROSS, lay?: Lay) =>
+export const solidOf = ({ rows, at, relief, back = () => -deep, strips }: Piece, place: Place, deep: number, across = ACROSS, lay?: Lay) =>
   slab(across, rows.length - 1, (i, j) => {
     const [a, t] = [(2 * i) / across - 1, rows[j]];
     const [x, y] = at(a, t);
     return [place(x, y, relief(a, t)), place(x, y, back(a, t))];
-  }, lay);
+  }, lay, strips);
 
 /** A round boss, `radius` wide and `high`, whose foot reaches `deep` below the surface. It is ruled in circles. */
 export function boss([x, y]: Flat, radius: number, high: number, place: Place, deep: number): Mesh {

@@ -71,9 +71,10 @@ export function fronds(falls: Extract<Falls, { kind: 'scrolls' }>, half: number,
     const other = own.map((solid) => ({ ...solid, mesh: reflected(solid.mesh) }));
     return Array.from({ length: 8 }, (_, i) => round(`scroll-${i}`, i % 2 ? own : other, ceil(i / 2)));
   };
-  const leaf = solidsOf({ ...volute, channel }, place, deep, 8 * flutes);
+  const edges = volute.edges.map((pieces) => pieces.map((piece): Piece => ({ ...piece, strips: 6 }))); // their inner sides are the walls of the opening between two leaves
+  const leaf = solidsOf({ ...volute, channel, edges }, place, deep, 8 * flutes);
   const attached = [
-    ...sides(solids([stone], deep).map((solid) => ({ ...solid, ground: true }))),
+    ...sides([{ name: 'stone', mesh: solidOf(stone, place, deep, 8, 'upright'), ground: true }]),
     ...pairs(asOne(solids(corner, GROUND + 0.02))),
     ...pairs([...solids(rim, 0.1).map((solid, k) => ({ ...solid, lobe: k + 1 })), ...leaf]),
     ...(spray.length ? sides(asOne(solids(spray, GROUND + 0.05))) : []),
@@ -99,7 +100,7 @@ function sprig(outer: Line, side: number): Piece[] {
     const tip: Flat = [mix(mix(-side, x, 0.8), -side + 0.015, sin(angle) ** 0.4), mix(0.8 * y, 0.015, cos(angle) ** 0.4)];
     return [mix(root[0], tip[0], t), mix(root[1], tip[1], t)];
   };
-  return leaflets(fan, { count: 3, web: 0.4, rows: 8, tip: 0.5, ridge: 0.03, fade: 0.3, lift: (_, t) => 0.02 * rounded(t) }).map((piece) => ({ ...piece, name: `sprig/${piece.name}` }));
+  return leaflets(fan, { count: 3, web: 0.4, rows: 8, tip: 0.5, ridge: 0.025, fade: 1, lift: (_, t) => 0.06 * t * rounded(t) - 0.02 }).map((piece) => ({ ...piece, name: `sprig/${piece.name}` }));
 }
 
 /** Small round lobes along the inner edge of a leaf, from a place on that to where it winds in. Each lies over the next one down, and is a little larger. */
