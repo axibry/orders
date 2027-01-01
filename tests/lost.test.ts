@@ -34,7 +34,7 @@ it.each([4, 18, 28, 35, 42, 48, 50, 88, 95, 102, 106, 107, 110, 111, 142, 151, 1
   const left = storeys(readPreset(lostCapital(seed, 'late')));
   expect(left.flatMap(({ rings, bead, echinus, abacus }) => [bead?.cuts, echinus?.eggs, abacus?.flower, abacus?.frieze, ...rings.flatMap(({ lobes, rib, rim }) => [lobes, rib, rim])]).filter(Boolean)).toEqual([]);
   expect(left.flatMap(({ friezes }) => friezes).length).toBe(/but their/.test(peopleOf(seed).habits) ? 1 : 0);
-  expect(left.flatMap(({ niches, cube }) => [cube?.tongues, cube?.boughs, cube?.foliage, ...niches.flatMap(({ panels, foliage, rim }) => [panels, foliage, rim])]).filter(Boolean)).toEqual([]);
+  expect(left.flatMap(({ niches, cube }) => [cube?.tongues, cube?.boughs, cube?.foliage, niches?.neck, niches?.face, ...(niches?.tiers ?? []).flatMap(({ foliage, rim }) => [foliage, rim])]).filter(Boolean)).toEqual([]);
   expect(left.flatMap(({ rings }) => rings).filter(({ count }) => count % numberOf(seed))).toEqual([]);
 });
 
@@ -55,14 +55,14 @@ describe('a people', () => {
     const builders = upTo(400).filter((seed) => peopleOf(seed).habits.includes('arch upon arch'));
     expect(builders.length).toBeGreaterThan(20);
     for (const seed of builders) for (const period of periods) for (const { niches } of storeys(readPreset(lostCapital(seed, period)))) {
-      expect(niches.filter(({ sides, count, corner }) => (sides * (count + corner)) % numberOf(seed)), `${seed} ${period}`).toEqual([]);
+      if (niches?.plan === 'rings') expect((niches.sides * niches.count) % numberOf(seed), `${seed} ${period}`).toBe(0);
     }
   });
 
   it('begins with the bare idea, and carves more as time goes on', () => {
     const carved = periods.map((period) => upTo(200).map((seed) =>
       storeys(readPreset(lostCapital(seed, period))).reduce((sum, { rings, friezes, bead, echinus, niches, cube, volutes, creatures, abacus }) =>
-        sum + rings.length + friezes.length + [bead?.cuts, echinus?.eggs, volutes, creatures, abacus?.flower, abacus?.frieze, cube?.tongues, cube?.boughs, cube?.foliage, ...niches.flatMap(({ panels, foliage }) => [panels, foliage])].filter(Boolean).length, 0)));
+        sum + rings.length + friezes.length + [bead?.cuts, echinus?.eggs, volutes, creatures, abacus?.flower, abacus?.frieze, cube?.tongues, cube?.boughs, cube?.foliage, niches?.face, ...[niches?.neck, ...(niches?.tiers ?? [])].map((part) => part?.foliage)].filter(Boolean).length, 0)));
     expect(Math.max(...carved[0])).toBe(1);
     const [early, high, late] = carved.map((all) => all.reduce((sum, n) => sum + n) / all.length);
     expect(high).toBeGreaterThan(early + 1.5);

@@ -9,7 +9,7 @@ export type Values<T extends Table> = { -readonly [K in keyof T]: number };
 export type Raw = { [key: string]: unknown };
 
 /** Settings that count things, so they must be whole numbers. */
-export const whole = new Set(['count', 'seed', 'lobes', 'leaflets', 'leaves', 'rounds', 'straps', 'eggs', 'petals', 'studs', 'sides', 'rows', 'rays', 'strands', 'steps', 'stairs', 'mirror', 'cuts', 'flutes', 'reels', 'legs', 'foils', 'fold', 'columns', 'spray']);
+export const whole = new Set(['count', 'seed', 'lobes', 'leaflets', 'leaves', 'rounds', 'straps', 'eggs', 'petals', 'studs', 'sides', 'rows', 'rays', 'strands', 'steps', 'stairs', 'mirror', 'cuts', 'flutes', 'reels', 'legs', 'spray', 'open']);
 
 /** Something is wrong with what was asked for, not with the code. The message says what, one problem to a line. */
 export class Mistake extends Error {
@@ -46,7 +46,7 @@ export function unknownKeys(at: string, given: Raw, names: string[], problems: s
 }
 
 /** Parts that can be written as one word, such as "abacus": "square", and the setting that this word stands for. */
-const shorthands: Record<string, string> = { abacus: 'plan', volutes: 'attach', creatures: 'kind' };
+const shorthands: Record<string, string> = { niches: 'plan', abacus: 'plan', volutes: 'attach', creatures: 'kind' };
 
 /** Change one setting by its path, such as `rings.1.turnStart`. Returns a copy, which still has to be checked. */
 export function withSetting(raw: Raw, path: string, value: unknown): Raw {

@@ -66,7 +66,7 @@ Which parts there are is a choice. Every part has settings of its own, and one w
 | `rings` | rings of leaves on the bell, as many as you like. With `hanging`, a ring reaches down from the lip |
 | `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, `lozenges`, `pearls` that make a rope if they lean (`twist`), stepped `frets`, `foliage` that winds into curls, `straps` that go over and under each other, or a `ribbon` that runs down and up again in loops |
 | `echinus` | a cushion on the bell, with `eggs` carved into it if you want |
-| `niches` | tiers of small niches, one on another, from a round neck to a square slab. Each can have foliage in its niches (`panels`) and above them (`foliage`) |
+| `niches` | tiers of small niches between a neck and a slab, where legs stand on the points of the arches below them. `square` is the grid of the Alhambra, which leads from eight sides to a square block. `rings` make tiers of any number, for a slab with any number of sides. There can be small columns below them (`neck`), an upright `face` above, and `foliage` in all of it |
 | `cube` | a cube whose lower part is rounded in, like a cushion. `tongues` can hang over the neck below it, and `boughs` with scrolls or `foliage` can grow on its sides |
 | `core` | `lathed`, or `oblong` with a `block` on top |
 | `volutes` | `apart` with a palmette between them (Aeolic), `joined` across the top (Ionic), or on `stalks` among the leaves (Corinthian) |

@@ -1,508 +1,416 @@
-// Tiers of niches, as in the Alhambra and under the domes of Islam (muqarnas). Small piers stand on the edge of what is below. Half
-// arches rise from them and meet in points that hang in front, and between those the piers open out like fans and carry the next
-// tier. So it leads from a narrow neck to a wide slab, and from a plan with eight sides to a square.
+// Tiers of niches, as in the Alhambra and under the domes of Islam (muqarnas). Seen from below, they are a grid. Legs stand on it, and from
+// each of them half arches rise to the points round it, where they meet those of other legs. On every such point stands a leg of the next
+// tier. So each tier reaches further out than the one below, and all of them hang together.
 //
-// Every half arch lies in an upright plane, from the foot of a pier to the point where it ends. Behind it, a niche is a cell: its walls
-// stand upright up to where the arch springs. From there on they all close toward that point, each keeping the way it faces.
+// Between two legs lies a niche. It is closed if an upright wall joins them. It is open if its walls stand on two arches of the tier below.
+// Those rise from one leg, which then runs down through both tiers, and the walls meet in a hollow corner above it.
 import { arabesque, ferns, within, type Field } from './arabesque.ts';
+import { curved, half, type Half } from './arch.ts';
 import type { Solid } from './core.ts';
-import { evenly, slab, solidOf, type Flat, type Piece, type Place } from './flat.ts';
+import { facing, opening } from './face.ts';
+import { evenly, slab, solidOf, type Flat, type Place } from './flat.ts';
 import { clamp, mix, type RZ } from './math.ts';
 import { merge, patch, turned, type Mesh, type Point } from './mesh.ts';
-import { curve, lathe, many, sweep } from './plan.ts';
-import type { Foliage, Niche } from './preset.ts';
+import { curve, lathe } from './plan.ts';
+import type { Foliage, Niches } from './preset.ts';
 
-const LEDGE = 0.02; // how far the plate on a tier stands out
-const SHELL = 0.05; // thickness of the stone in front of the cells
-const INSET = 0.035; // how much narrower a cell is than the opening in front of it
-const BACKED = 0.05; // stone behind the deepest cell
+const LEDGE = 0.01; // how far a plate stands out
 const TINY = 1e-3;
-const CUT = 0.03; // how far foliage reaches into the stone
-const { PI, abs, hypot, max, min, round, sin, cos, sqrt, tan } = Math;
+const CUT = 0.03; // how far ornament reaches into the stone
+const RAISED = 0.01; // how far borders stand out
+const NARROW = 0.36; // at most so much of a front is border, on each side
+const ABOVE = 1.6; // the room for a border above a point, for each 1 of its breadth
+const FEWEST = 6; // legs all round
+const { PI, SQRT2, ceil, cos, floor, hypot, max, min, sin, tan } = Math;
 
-/** An opening between two piers, laid out flat. It is alike on both sides of its middle. Where that is a corner of the plan, each side has half of it. */
-interface Opening {
-  middle: number;
-  /** Half its width at its foot. */
-  half: number;
-  /** -1 or 1 if it lies across the corner at the left or right end of its side. */
-  end: -1 | 0 | 1;
-  /** Is the back of its cell folded, or flat? */
-  folded: boolean;
-  /** Half its width at some heights, from its foot to its crown. */
-  outline: Flat[];
-  /** The same where its cell begins. These points belong to those of the outline one by one. */
-  inner: Flat[];
-  /** The heights at which the outline has a corner. */
-  corners: number[];
-  /** Up to where its jambs are upright. */
-  jambs: number;
-  /** Half the width of a straight lintel between the curves of its arch. */
-  lintel: number;
-  /** If it closes in several steps: half the width of the cell just below and just above the last shoulder. */
-  shoulder?: [below: number, above: number];
+// ---- Plans ----------------------------------------------------------------------------------------------------------------
+
+/** A place as seen from above: to the right, and toward the viewer. A leg there can have a width of its own, and this is half of that. */
+type Spot = [x: number, z: number, slim?: number];
+
+interface Niche {
+  tier: number;
+  /** From left to right, as seen from outside. */
+  legs: [Spot, Spot];
+  point: Spot;
+  /** If it is open, the leg of the tier below in its corner. */
+  corner?: Spot;
+  /** How far its wall lies behind its legs, if not as far as others. */
+  deep?: number;
+  /** Its wall ends in the same arch as its front, so that the viewer sees only one. */
+  single?: boolean;
 }
 
-/** A place as seen from above: to the right, and toward the viewer. */
-type Spot = [x: number, z: number];
-/** An upright line that bends forward higher up. It is given by the heights of the front of its tier. */
-type Edge = (y: number) => Spot;
+/** A leg with a closed front, and the points to which that opens out, from left to right. Before and after it come the legs at the other end of its outer arches, if there are any. */
+interface Front { tier: number; legs: [Spot | undefined, Spot, Spot | undefined]; points: Spot[] }
 
-/** What lies behind an opening. */
-interface Cell {
-  /** Its walls from left to right, and the two places behind each where its stone ends. */
-  walls: { left: Edge; right: Edge; behind: [Spot, Spot] }[];
-  /** Where two walls meet in a crease that can have ornament on both sides. */
-  folds: { left: Edge; crease: Edge; right: Edge }[];
-  /** The back, if it is flat. */
-  flat?: number;
+/** Where legs stand, and where their arches meet. This is one of `turns` equal parts, which is repeated round the axis. */
+interface Plan {
+  turns: number;
+  niches: Niche[];
+  fronts: Front[];
+  /** For each tier with closed niches, the outline on which their walls stand. */
+  outlines: (Spot[] | undefined)[];
+  /** One wall of the neck, with the niches above it. */
+  wall: { from: Spot; to: Spot; niches: Niche[] };
+  /** What a plate at the very top covers, if there is no face. */
+  lid?: Spot[];
+  /** Stone behind flat panels of the face. */
+  fills: Spot[][];
+  /** The tier whose legs stand in the face, and the openings there: where the middle of each lies, and how far from that each of its arches begins and ends. */
+  face?: { tier: number; back: number; slope: number; openings: { middle: number; arches: { tier: number; from: number; to: number }[] }[] };
 }
 
-/** Tiers from the bottom up, on something that is `half` wide from its axis and ends at the height `foot`. */
-export function nichesOn(tiers: Niche[], foot: number, half: number) {
-  const solids: Solid[] = [];
-  const attached: Solid[][] = [];
-  let [y, was] = [foot, half];
-  tiers.forEach((tier, k) => {
-    const source = `niches.${k}`;
-    const plate = min(tier.plate, 0.3 * tier.height);
-    const [near, high] = [was + tier.step, tier.height - plate];
-    /** What one side has, on all of them. */
-    const around = (name: string, meshes: Mesh[], o: { ground?: boolean; of?: string } = {}): Solid[] =>
-      Array.from({ length: tier.sides * meshes.length }, (_, i): Solid => {
-        const mesh = turned(meshes[i % meshes.length], (Math.floor(i / meshes.length) * 2 * PI) / tier.sides);
-        return { name: `${source}/${name}-${String(i).padStart(2, '0')}`, source: source + (o.of ?? ''), lobe: i, mesh, ground: o.ground };
-      });
-    const made = side(tier, near, high, y);
-    solids.push({ name: `${source}/core`, source, mesh: prism(tier.sides, made.core, y, y + tier.height) });
-    solids.push(...around('cell', made.cells, { ground: !!tier.panels }), ...around('side', [made.front], { ground: !!tier.foliage }), ...around('column', made.columns));
-    attached.push(...[around('lobe', made.lobes, { ground: true, of: '.panels' }), around('panel', made.panels, { of: '.panels' }), around('rim', made.rims), around('foliage', made.foliage, { of: '.foliage' })].filter(({ length }) => length));
-    const far = near + tier.out + (plate ? LEDGE : 0);
-    if (plate) solids.push({ name: `${source}/plate`, source, mesh: prism(tier.sides, far, y + high, y + tier.height) });
-    [y, was] = [y + tier.height, far];
-  });
-  return { solids, attached, top: { y, half: was } };
-}
+const toward = (a: Spot, b: Spot, t: number): Spot => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+const times = ([x, z]: Spot, by: number): Spot => [x * by, z * by];
+const plus = (a: Spot, b: Spot, times = 1): Spot => [a[0] + times * b[0], a[1] + times * b[1]];
+const less = (a: Spot, b: Spot): Spot => [a[0] - b[0], a[1] - b[1]];
+const dot = (a: Spot, b: Spot) => a[0] * b[0] + a[1] * b[1];
+/** Above 0 if b lies to the left of a, for someone who looks out from the axis. */
+const turn = (a: Spot, b: Spot) => a[0] * b[1] - a[1] * b[0];
+const apart = (a: Spot, b: Spot) => hypot(a[0] - b[0], a[1] - b[1]);
+const at = ([x, z]: Spot, y: number): Point => [x, y, z];
 
-const prism = (sides: number, half: number, from: number, to: number) => sweep(many({ half, sides, bow: 0 }), [[0, from], [0, to]]);
+/**
+ * The grid of the largest capitals in the Alhambra, from an octagon to a square with half as much again between its sides. All half arches
+ * run square to the block or at 45 degrees to it, and all are equally long. Its four tiers are not alike. The first two have walls of their
+ * own. Above the legs D and F at the edge of the second one open niches lie, and above the leg G, which stands between those, another one.
+ * Only the legs F stand on no arch, but at the outer corners of a flat square. The plan on the plate shows a rosette on its underside.
+ */
+function square({ half, hang }: { half: number; hang: number }, thick: number): Plan {
+  const h = half / 1.5; // of the octagon
+  const m = (h * (SQRT2 - 1)) / SQRT2; // one half arch
+  const q = m / SQRT2; // and how far it runs to the side, if it lies at 45 degrees
+  const back = half - thick;
+  const slim = 0.6 * hang;
+  // On the right half of the front. M hangs between the columns P.
+  const [P, M, N, C, D, F, G]: Spot[] = [[h - 2 * m, h], [hang, h, hang ? slim : undefined], [q, h + q], [h - m, h], [h - 2 * m, h + m], [h, h + m], [h - m, h + m]];
+  // These lie in the face, or right behind it.
+  const [J1, J2, J3, J4, K, L]: Spot[] = [[h + q, back], [h - m + q, back], [h - m - q, back], [q, back], [back, back], [h - m, back]];
+  const I: Spot = [h + m, h + m]; // on the diagonal
+  const [inFront, onSlant]: Spot[] = [[0, h + q], [h - m / 2, h - m / 2]]; // the points of the small niches between two legs M
+  const beyond: Spot = [0, h + 2 * q];
+  const M2: Spot = [h - m - hang / SQRT2, h - m + hang / SQRT2, hang ? slim : undefined];
 
-/** Divides a side that reaches `long` to the left and right into openings. */
-function openingsOf(tier: Niche, long: number, high: number): { openings: Opening[]; pier: number } {
-  const { count, corner, middle, rise } = tier;
-  const shares = Array.from({ length: count }, (_, i) => (i === (count - 1) / 2 ? middle : 1));
-  const step = (2 * long) / (shares.reduce((sum, share) => sum + share, 0) + corner);
-  const pier = (tier.pier * step * min(...shares, corner || 1)) / 2;
-  let at = -long + (corner * step) / 2;
-  // One in the middle with a width of its own is a place for a picture, so it keeps a flat back.
-  const bays: Pick<Opening, 'middle' | 'half' | 'end' | 'folded'>[] = shares.map((share) => {
-    at += share * step;
-    return { middle: at - (share * step) / 2, half: (share * step) / 2 - pier, end: 0, folded: tier.fold >= 0.5 && share === 1 };
-  });
-  if (corner) {
-    const half = (corner * step) / 2 - pier;
-    bays.unshift({ middle: -long, half, end: -1, folded: false });
-    bays.push({ middle: long, half, end: 1, folded: false });
-  }
-  const widths = bays.map(({ half }) => half);
-  const [least, most] = [min(...widths), max(...widths)];
-  const openings = bays.map((bay): Opening => {
-    // Either wide ones are larger arches, or all are as high, and the widest have a straight lintel between their curves.
-    const share = mix(1, bay.half / most, rise);
-    return { ...bay, ...arch(tier, bay.half, mix(min(2 * least, bay.half), bay.half, min(1, 2 * rise)), share, tier.crown * high * share) };
-  });
-  return { openings, pier };
-}
-
-/** The outline of an opening, `half` its width. Its arch takes up `curved` of that on each side, and closes in one step or in several, with a shoulder between two. */
-function arch({ spring, tip, foils }: Niche, half: number, curved: number, share: number, crown: number): Pick<Opening, 'outline' | 'inner' | 'corners' | 'jambs' | 'lintel' | 'shoulder'> {
-  const steps = max(1, round(foils * share));
-  const lintel = half - curved;
-  /** How far from the lintel each step begins and ends. */
-  const begins = (i: number) => (i < steps ? curved * (1 - i / (steps - 0.55)) : 0);
-  const ends = (i: number) => (i < steps - 1 ? mix(begins(i + 1), begins(i), 0.2) : 0);
-  // It is as high as compasses draw it, or lower where there is no room. If some height is left over, its jambs are higher.
-  const radius = 1 + 3 * (1 - tip); // of both its arcs, in halves of its width. Round ones share one centre
-  const slender = sqrt(2 * radius - 1);
-  const all = evenly(steps).slice(1).reduce((sum, _, i) => sum + slender * (begins(i) - ends(i)) + (ends(i) && ends(i) - begins(i + 1)), 0);
-  const room = (1 - spring) * crown;
-  const flatter = min(1, room / all);
-  const over = room - flatter * all;
-  const jambs = spring * crown + (steps === 1 ? over : 0);
-  const inset = min(INSET, ...evenly(steps).slice(1).map((_, i) => 0.3 * min(1, max(0.1, flatter * slender)) * (begins(i) - ends(i))));
-  const [outline, inner]: [Flat[], Flat[]] = [[], []];
-  const put = (x: number, y: number, x1: number, y1: number) => { outline.push([x, y]); inner.push([x1, y1]); };
-  const corners = [0];
-  put(half, 0, half - inset, 0);
-  let y = jambs;
-  if (y > TINY) put(half, y, half - inset, y);
-  for (let i = 0; i < steps; i++) {
-    const [from, to] = [lintel + begins(i), lintel + ends(i)];
-    if (i) {
-      const last = lintel + ends(i - 1);
-      put(last, y + TINY, last - inset, y + TINY - inset);
-      corners.push(y + TINY);
-      y += TINY + flatter * (last - from);
-      put(last, y, last - inset, y - inset);
-      put(from, y + TINY, from - inset, y + TINY - inset);
-      corners.push(y, y + TINY);
-      y += TINY + over / (steps - 1);
-      put(from, y, from - inset, y);
-    }
-    const high = flatter * slender * (from - to);
-    for (let j = 1; j <= 14; j++) {
-      const v = sin((j * PI) / 28);
-      const wide = max(0, sqrt(max(0, radius ** 2 - (v * slender) ** 2)) - (radius - 1));
-      put(mix(to, from, wide), y + v * high, mix(to, from - inset, wide), y + v * max(0, high - inset)); // both arcs have one centre
-    }
-    y += high;
-  }
-  if (lintel > TINY) {
-    corners.push(y);
-    y += TINY;
-    put(0, y, 0, y - inset);
-  }
-  const shoulder: Opening['shoulder'] = steps > 1 ? [lintel + ends(steps - 2) - inset, lintel + begins(steps - 1) - inset] : undefined;
-  return { outline, inner, corners: [...corners, y], jambs, lintel, shoulder };
-}
-
-/** At a height of the front: half the width of an opening, how far its arch has closed, and half the width and height of its cell there. */
-function across({ outline, inner, half, lintel }: Opening, y: number, high: number): { wide: number; shut: number; cell: Flat } {
-  const next = outline.findIndex(([, top]) => top >= y - 1e-9);
-  if (next < 0) {
-    const [crown, under] = [outline.at(-1)![1], inner.at(-1)![1]];
-    return { wide: 0, shut: 1, cell: [0, mix(under, high, (y - crown) / (high - crown))] };
-  }
-  const i = max(1, next);
-  const [[w0, y0], [w1, y1]] = [outline[i - 1], outline[i]];
-  const t = clamp((y - y0) / (y1 - y0));
-  const wide = mix(w0, w1, t);
-  return { wide, shut: clamp((half - wide) / (half - lintel)), cell: [mix(inner[i - 1][0], inner[i][0], t), mix(inner[i - 1][1], inner[i][1], t)] };
-}
-
-/** One side of a tier, the one that faces the viewer. Its foot is `near` from the axis and at the height `up`, and it rises `high` from there. */
-function side(tier: Niche, near: number, high: number, up: number) {
-  const { out } = tier;
-  const slope = tan(PI / tier.sides); // how far a corner lies from the middle of its side, for each 1 from the axis
-  const { openings, pier } = openingsOf(tier, near * slope, high);
-  const [first, last] = [openings[0], openings.at(-1)!];
-  const shell = near - SHELL; // where the cells begin
-
-  // Everything on a side has the same rows: those that any opening needs.
-  const wanted = openings.flatMap(({ outline }) => outline.map(([, y]) => y)).sort((a, b) => a - b);
-  const levels = wanted.filter((y, i) => y <= high - 2e-5 && !(y - wanted[i - 1] < 1e-5)).concat(high);
-  const jambs = min(...openings.map(({ jambs }) => jambs));
-  const columns = tier.columns >= 0.5 && jambs > 2 * pier;
-  const foot = columns ? jambs : 0; // of the stone, if it stands on columns
-
-  /** Where the middle of an opening is, some way from the axis. Across a corner, that leans out with the two sides. */
-  const centre = ({ middle, end }: Opening, z: number) => (end ? end * z * slope : middle);
-  /** How wide the cell of an opening is, compared with its inner outline. Across a corner, what lies further back is nearer to the corner. */
-  const scale = ({ half, end, inner }: Opening) => (end ? 1 - (slope * SHELL) / max(inner[0][0], slope * SHELL + 0.2 * half) : 1);
-  const shutAt = (opening: Opening, y: number) => across(opening, y, high).shut;
-
-  /** Where stone and opening meet, at a height: in front and at the back. */
-  interface Jamb { at: (y: number) => [front: Point, back: Point]; corners: number[] }
-  /** The left jamb of an opening (-1) or its right one (1). */
-  const jamb = (opening: Opening, way: number): Jamb => ({
-    corners: opening.corners,
-    at: (y) => {
-      const { wide, shut, cell } = across(opening, y, high);
-      const z = near + out * shut;
-      return [[centre(opening, z) + way * wide, up + y, z], [centre(opening, shell) + way * scale(opening) * cell[0], up + cell[1], shell]];
-    },
-  });
-  /** The end of a side without an opening there. The pier at a corner has two arms, one along each side. */
-  const mitre = (way: -1 | 1): Jamb => ({
-    corners: [0],
-    at: (y) => { const z = near + out * shutAt(way < 0 ? first : last, y); return [[way * z * slope, up + y, z], [way * shell * slope, up + y, shell]]; },
-  });
-
-  /** The ridge of a pier that opens out like a fan. It fades toward the top, where the fan ends in a straight line. */
-  const ridged = out > 0 && !columns;
-  const ridge = (left: Opening, right: Opening, y: number): Point => {
-    const shut = max(shutAt(left, y), shutAt(right, y));
-    return [(left.middle + left.half + right.middle - right.half) / 2, up + y, near + mix(0.7 * pier, out, shut)];
+  const left = ([x, z, slim]: Spot): Spot => [-x, z, slim];
+  const over = ([x, z, slim]: Spot): Spot => [z, x, slim]; // on the other side of the diagonal
+  const both = (niche: Niche): Niche[] => [{ ...niche, legs: [left(niche.legs[1]), left(niche.legs[0])], point: left(niche.point), corner: niche.corner && left(niche.corner) }, niche];
+  const twice = (tier: number, legs: Front['legs'], points: Spot[]): Front[] => [{ tier, legs: legs.map((leg) => leg && left(leg)).reverse() as Front['legs'], points: points.map(left).reverse() }, { tier, legs, points }];
+  /** Places from the middle of the front to the corner, as an outline all the way round. */
+  const ring = (spots: Spot[]) => {
+    const quarter = [...spots, ...spots.slice().reverse().map(over)];
+    return [0, 1, 2, 3].flatMap((k) => quarter.map(([x, z]): Spot => [[x, z], [z, -x], [-x, -z], [-z, x]][k] as Spot));
   };
-  /** The stone between two openings, from its foot up. */
-  function stone(left: Jamb, right: Jamb, middle?: (y: number) => Point): Mesh {
-    const rows = levels.filter((y) => y >= foot);
-    const top = rows.length - 1;
-    const edges = rows.map((y) => {
-      const [l, r] = [left.at(y), right.at(y)];
-      return middle ? [l, [middle(y), l[1].map((x, q) => (x + r[1][q]) / 2) as Point], r] : [l, r];
-    });
-    const spans = edges[0].length - 1;
-    const inside = ({ corners }: Jamb, which: number) => {
-      const kinks = [0, ...corners.map((y) => rows.findIndex((level) => level >= y - 1e-5)).filter((j) => j > 0 && j < top), top];
-      return kinks.slice(1).map((to, k) => patch(1, to - kinks[k], (i, j) => edges[kinks[k] + j][which][1 - i], { flip: which > 0 }));
-    };
-    const lid = { lay: 'flat', rule: ([x, , z]: Point): [number, number] => [x, z] } as const;
-    return merge([
-      ...Array.from({ length: spans }, (_, k) => patch(1, top, (i, j) => edges[j][k + i][0], out ? { rule: ([, y]) => [y, 0] } : { lay: 'flat', rule: ([x, y]) => [x, y] })),
-      patch(spans, top, (i, j) => edges[j][i][1], { flip: true, lay: 'upright' }),
-      ...inside(left, 0),
-      ...inside(right, spans),
-      patch(spans, 1, (i, k) => edges[0][i][1 - k], lid),
-      patch(spans, 1, (i, k) => edges[top][i][k], lid),
-    ]);
-  }
-  const between = openings.slice(1).map((opening, i) => stone(jamb(openings[i], 1), jamb(opening, -1), ridged ? (y) => ridge(openings[i], opening, y) : undefined));
-  const stones = tier.corner ? between : [stone(mitre(-1), jamb(first, -1)), ...between, stone(jamb(last, 1), mitre(1))];
-
-  // Behind the stone are the cells. The one across the right corner belongs to this side, that at the left to the next.
-  const deepest = shell - max(0.01, tier.deep - SHELL);
-  const core = deepest - 0.6 * BACKED;
-  const own = openings.filter(({ end }) => end >= 0);
-  const cells = own.map((opening) => cellOf(opening, { slope, shell, deepest, pier, high, scale: scale(opening) }));
-  const heightAt = (opening: Opening, y: number) => across(opening, y, high).cell[1];
-  const walled = cells.map(({ walls }, n) => {
-    const opening = own[n];
-    const x0 = opening.end ? 0 : opening.middle;
-    const kinks = [0, ...opening.corners.map((y) => levels.findIndex((level) => level >= y - 1e-5)).filter((j) => j > 0 && j < levels.length - 1), levels.length - 1];
-    return merge(walls.flatMap(({ left, right, behind }) => kinks.slice(1).flatMap((to, k) => (to === kinks[k] ? [] : [slab(1, to - kinks[k], (i, j) => {
-      const y = levels[kinks[k] + j];
-      const [x, z] = (i ? right : left)(y);
-      const height = up + heightAt(opening, y);
-      return [[x0 + x, height, z], [x0 + behind[i][0], height, behind[i][1]]];
-    }, 'upright')]))));
-  });
-
-  const piers = openings.slice(1).map((opening, i) => (openings[i].middle + openings[i].half + opening.middle - opening.half) / 2);
-  const column = columns ? colonnette(0.96 * pier, jambs) : undefined;
-  const posts = [...piers, ...(tier.corner ? [] : [(near - pier) * slope])]; // that at its left belongs to the next side
-  const broad = min(tier.rim, 0.9 * pier);
-
-  /** The front at a height, as seen from above: the places where it has an edge, from left to right. */
-  const front = remembered((y: number): Spot[] => [
-    ...(tier.corner ? [] : [mitre(-1).at(y)[0]]),
-    ...openings.flatMap((opening, i) => [
-      ...(opening.end < 0 ? [] : [jamb(opening, -1).at(y)[0]]),
-      ...(opening.end > 0 ? [] : [jamb(opening, 1).at(y)[0]]),
-      ...(ridged && i < openings.length - 1 ? [ridge(opening, openings[i + 1], y)] : []),
-    ]),
-    ...(tier.corner ? [] : [mitre(1).at(y)[0]]),
-  ].map(([x, , z]): Spot => [x, z]));
-  const onFront: Place = (x, y, height) => {
-    const line = front(clamp(y, 0, high));
-    const i = clamp(line.findIndex(([right]) => right >= x), 1, line.length - 1);
-    const [[x0, z0], [x1, z1]] = [line[i - 1], line[i]];
-    const z = (x1 - x0 > 1e-9 ? mix(z0, z1, clamp((x - x0) / (x1 - x0))) : z1) + height;
-    return [clamp(x, -z * slope, z * slope), up + clamp(y, 0, high), z];
-  };
-
+  const above: Niche = { tier: 0, legs: [M, P], point: N };
   return {
-    core,
-    cells: walled,
-    front: merge(stones),
-    columns: column ? posts.map((x) => shifted(column, [x, up, near - pier])) : [],
-    rims: broad < 0.004 ? [] : openings.map((opening) => border(opening, (y, way) => jamb(opening, way).at(y)[0][0], broad, foot, onFront)),
-    ...(tier.panels ? inCells(tier.panels, own, cells, levels, high, up) : { lobes: [], panels: [] }),
-    foliage: !tier.foliage ? [] : out ? onFans(tier.foliage) : onWall(tier.foliage),
-  };
-
-  /** Foliage all over an upright front. It springs from between the arches. */
-  function onWall(look: Foliage): Mesh[] {
-    const open = within(openings.map(({ middle, outline }) => bothSides(outline).map(([x, y]): Flat => [middle + x, y])));
-    const inside = (x: number, y: number) => min(near * slope - abs(x), high - y, y, -open(x, y) - broad) - 0.012;
-    const roots = piers.filter((at) => at > -1e-6).map((at): Flat => [at, evenly(60).map((t) => t * high).find((y) => inside(at, y) > 0.25 * look.size) ?? high]);
-    return arabesque(look, { inside, low: 0, high, half: near * slope, roots }).map((piece) => solidOf(piece, onFront, CUT, 4, 'upright'));
-  }
-  /** Foliage that springs from the foot of each pier and spreads on its fan. */
-  function onFans(look: Foliage): Mesh[] {
-    const fans = openings.slice(1).map((right, i) => ({ at: piers[i], left: openings[i], right }));
-    return fans.flatMap(({ at, left, right }) => {
-      const halves = levels.map((y): Flat => [min(at - jamb(left, 1).at(y)[0][0], jamb(right, -1).at(y)[0][0] - at), y]);
-      const edge = within([bothSides(halves)]);
-      const inside = (x: number, y: number) => edge(x, y) - broad - 0.008;
-      const low = evenly(40).map((t) => t * high).find((y) => inside(0, y) > 0) ?? high;
-      const half = max(...halves.map(([x]) => x));
-      return ferns(look, { inside, low, high, half, roots: [[0, low]] }).map((piece) => solidOf(piece, (x, y, height) => onFront(at + x, y, height), CUT, 4, 'upright'));
-    });
-  }
-}
-
-/** A closed outline, from half its width at some heights. */
-const bothSides = (halves: Flat[]): Flat[] => [...halves.map(([x, y]): Flat => [-x, y]), ...halves.map(([x, y]): Flat => [x, y]).reverse()];
-
-/** What lies behind an opening. Places count from the middle of that, but across a corner from the middle of its side. */
-function cellOf(opening: Opening, { slope, shell, deepest, pier, high, scale }: { slope: number; shell: number; deepest: number; pier: number; high: number; scale: number }): Cell {
-  const { middle, end, folded, lintel, shoulder } = opening;
-  const wide = scale * opening.inner[0][0];
-  const half = (y: number) => scale * across(opening, y, high).cell[0];
-  const behind = deepest - BACKED;
-  const toward = (from: Spot, to: Spot, by: (y: number) => number): Edge => (y) => { const t = by(y); return [mix(from[0], to[0], t), mix(from[1], to[1], t)]; };
-  const wall = (left: Edge, right: Edge, ...behind: [Spot, Spot]) => ({ left, right, behind });
-  if (end) {
-    // Two walls that meet on the way from the axis to the corner. All of it closes toward that.
-    const shut = (y: number) => 1 - half(y) / wide;
-    const corner: Spot = [shell * slope, shell];
-    const other = ([x, z]: Spot): Spot => { const along = (2 * (x * slope + z)) / (1 + slope * slope); return [along * slope - x, along - z]; }; // the same on the next side
-    const z = max(deepest, shell - 0.66 * wide);
-    const [jamb, back]: Spot[] = [[corner[0] - wide, shell], [z * slope, z]];
-    const [outside, far]: Spot[] = [[corner[0] - wide - pier, shell], [behind * slope, behind]];
-    const edges = [toward(jamb, corner, shut), toward(back, corner, shut), toward(other(jamb), corner, shut)];
-    return { walls: [wall(edges[0], edges[1], outside, far), wall(edges[1], edges[2], far, other(outside))], folds: [{ left: edges[0], crease: edges[1], right: edges[2] }] };
-  }
-  // No cell may run into those of the next side.
-  const back = min(shell - 0.01, max(deepest, (abs(middle) + wide + 0.01) / slope));
-  const deep = shell - back;
-  const thick = 0.42 * (shoulder?.[0] ?? 0); // half the width of the small pier that stands at the back of some
-  /** Its stone reaches to that of its neighbours, or to where the next side begins. Where that comes too near to its middle, it ends further in front. */
-  const limit = (way: number, z: number): Spot => {
-    const from = max(z, (way * middle + thick + TINY) / slope);
-    return [way * min(wide + pier + 0.003, slope * from - way * middle), from];
-  };
-  /** A spot, or an edge, on the other side of its middle. */
-  const mirror = ([x, z]: Spot): Spot => [-x, z];
-  const mirrored = (edge: Edge): Edge => (y) => mirror(edge(y));
-  const left: Edge = (y) => [-half(y), shell];
-  if (!folded || lintel > TINY) {
-    const corner: Edge = (y) => [-half(y), back];
-    return {
-      flat: back,
-      folds: [],
-      walls: [wall(left, corner, limit(-1, shell), limit(-1, behind)), wall(corner, mirrored(corner), limit(-1, behind), limit(1, behind)), wall(mirrored(corner), mirrored(left), limit(1, behind), limit(1, shell))],
-    };
-  }
-  const middling: Spot = [0, behind];
-  const crown: Spot = [0, shell];
-  if (!shoulder) {
-    const crease = toward([0, back], crown, (y) => 1 - half(y) / wide);
-    return { walls: [wall(left, crease, limit(-1, shell), middling), wall(crease, mirrored(left), middling, limit(1, shell))], folds: [{ left, crease, right: mirrored(left) }] };
-  }
-  // Three cells: a low one on each side, and a tall one between them, which stands on a pier at the back. Two half arches rise from that to
-  // the shoulders of the opening, and carry the walls of the tall cell.
-  const [below, above] = shoulder;
-  const point = min(0.9 * thick, 0.45 * deep); // how far it stands out
-  const low = (y: number) => clamp((wide - half(y)) / (wide - below));
-  const tall = (y: number) => clamp(1 - half(y) / above);
-  const hangs: Spot = [-below, shell];
-  const jamb = toward([-wide, shell], hangs, low);
-  const crease = toward([-wide + min(deep, 0.5 * (wide - thick)), back], hangs, low);
-  const soffit = toward([-thick, back], hangs, low);
-  const arris = (y: number) => (low(y) < 1 ? toward([0, back + point], [-above, shell], low)(y) : toward([-above, shell], crown, tall)(y));
-  const inmost = toward([0, back + point], crown, tall);
-  const half3 = [
-    wall(jamb, crease, limit(-1, shell), limit(-1, behind)),
-    wall(crease, soffit, limit(-1, behind), [-thick, behind]),
-    wall(soffit, arris, [-thick, behind], middling),
-    wall(arris, inmost, middling, middling),
-  ];
-  return {
-    walls: [...half3, ...half3.map(({ left, right, behind: [a, b] }) => wall(mirrored(right), mirrored(left), mirror(b), mirror(a))).reverse()],
-    folds: [
-      { left: jamb, crease, right: soffit },
-      { left: mirrored(soffit), crease: mirrored(crease), right: mirrored(jamb) },
-      { left: arris, crease: inmost, right: mirrored(arris) },
+    turns: 4,
+    niches: [
+      ...both(above),
+      ...both({ tier: 0, legs: [P, M2], point: C }),
+      ...(hang ? [{ tier: 0, legs: [left(M), M], point: inFront, deep: 0, single: true }, { tier: 0, legs: [M2, over(M2)], point: onSlant, deep: 0, single: true }] as Niche[] : []),
+      ...both({ tier: 1, legs: [N, D], point: J4 }),
+      ...both({ tier: 1, legs: [D, C], point: G }),
+      ...both({ tier: 1, legs: [C, F], point: G }),
+      { tier: 1, legs: [left(N), N], point: beyond, single: true },
+      { tier: 1, legs: [F, over(F)], point: I },
+      ...both({ tier: 2, legs: [J4, G], point: J3, corner: D }),
+      ...both({ tier: 2, legs: [G, J1], point: J2, corner: F }),
+      ...both({ tier: 3, legs: [J3, J2], point: L, corner: G }),
     ],
+    fronts: [
+      ...twice(0, [M, P, M2], [N, D, C]),
+      ...(hang ? [...twice(0, [left(M), M, P], [inFront, N]), ...twice(0, [P, M2, over(M2)], [C, onSlant])] : [{ tier: 0, legs: [left(P), M, P], points: [left(N), N] }, { tier: 0, legs: [P, M2, over(P)], points: [C, over(C)] }] as Front[]),
+      ...twice(1, [left(N), N, D], [beyond, J4]),
+      ...twice(1, [undefined, F, over(F)], [J1, I]),
+    ],
+    outlines: [ring([P]), ring([N, D, C, F])],
+    wall: { from: left(P), to: P, niches: both(above) },
+    fills: [[beyond, J4, left(J4)], [I, over(J1), K, J1]],
+    face: {
+      tier: 2, back, slope: 1,
+      openings: [-half, -L[0], 0, L[0], half].map((middle) => ({
+        middle,
+        arches: middle === 0 ? [{ tier: 2, from: q, to: 0 }]
+          : middle ** 2 === half ** 2 ? [{ tier: 2, from: half - J1[0], to: 0 }]
+          : [{ tier: 2, from: m + q, to: q }, { tier: 3, from: q, to: 0 }],
+      })),
+    },
   };
 }
 
-/** Foliage inside the cells: on a flat back as on a page, and where that is folded, in two panels with round heads, one on each side of the crease. */
-function inCells(look: Foliage, openings: Opening[], cells: Cell[], levels: number[], high: number, up: number): { lobes: Mesh[]; panels: Mesh[] } {
-  const lobes: Mesh[] = [];
-  const panels: Mesh[] = [];
-  const fill = (pieces: Piece[], place: Place) => panels.push(...pieces.map((piece) => solidOf(piece, place, CUT, 4, 'upright')));
-  cells.forEach(({ flat, folds }, n) => {
-    const opening = openings[n];
-    const { middle, inner, end } = opening;
-    if (flat !== undefined) {
-      const inside = within([bothSides(inner)]);
-      const field: Field = { inside: (x, y) => inside(x, y) - 0.012, low: 0, high: inner.at(-1)![1], half: inner[0][0], roots: [[0, 0]] };
-      fill((field.half < 1.3 * look.size ? ferns : arabesque)(look, field), (x, y, height) => [middle + x, up + y, flat + height]);
-      return;
-    }
-    for (const { left, crease, right } of folds) {
-      const rows = levels.map((y) => ({ y: across(opening, y, high).cell[1], left: left(y), crease: crease(y), right: right(y) })).filter(({ y }, i, all) => !i || y > all[i - 1].y + 1e-6);
-      const at = remembered((y: number) => {
-        const i = clamp(rows.findIndex((row) => row.y >= y), 1, rows.length - 1);
-        const t = clamp((y - rows[i - 1].y) / (rows[i].y - rows[i - 1].y));
-        const on = (edge: 'left' | 'crease' | 'right'): Spot => [mix(rows[i - 1][edge][0], rows[i][edge][0], t), mix(rows[i - 1][edge][1], rows[i][edge][1], t)];
-        return { left: on('left'), crease: on('crease'), right: on('right') };
-      });
-      const long = ([x, z]: Spot, [u, v]: Spot) => hypot(x - u, z - v);
-      const half = (y: number) => { const { left, crease, right } = at(y); return min(long(left, crease), long(right, crease)); };
-      const place: Place = (x, y, height) => {
-        const spots = at(y);
-        const [[cx, cz], [ex, ez]] = [spots.crease, x < 0 ? spots.left : spots.right];
-        const far = hypot(ex - cx, ez - cz) || 1;
-        const [u, v] = [(ex - cx) / far, (ez - cz) / far];
-        const way = x < 0 ? -1 : 1;
-        return [(end ? 0 : middle) + cx + abs(x) * u - way * v * height, up + y, cz + abs(x) * v + way * u * height];
-      };
-      // They end a little above where their cell begins to close.
-      const full = max(...rows.map(({ y }) => half(y)));
-      const closes = rows.findLast(({ y }) => half(y) > 0.93 * full)!.y;
-      const gap = 0.012;
-      const wide = (y: number) => half(y) - 2 * gap;
-      const radius = wide(closes) / 2;
-      if (radius < 0.02) continue;
-      const low = rows.find(({ y }) => wide(y) > 0.2 * radius)!.y;
-      const head = (y: number) => sqrt(max(0, 1 - (max(0, y - closes + radius) / radius) ** 2));
-      const edge = (y: number): [number, number] => { const [from, to] = [gap, gap + wide(y)]; const [c, r] = [(from + to) / 2, (head(y) * (to - from)) / 2]; return [c - r, c + r]; };
-      const heights = [...evenly(10).map((t) => mix(low, closes - radius, t)), ...evenly(8).slice(1).map((t) => closes - radius + radius * sin((t * PI) / 2))];
-      for (const way of [-1, 1]) {
-        lobes.push(solidOf({
-          name: 'lobe',
-          rows: evenly(heights.length - 1),
-          at: (a, t) => { const y = heights[round(t * (heights.length - 1))]; const [from, to] = edge(y); return [way * mix(from, to, (1 + way * a) / 2), y]; },
-          relief: () => 0.01,
-        }, place, CUT, 1, 'upright'));
-      }
-      const outline = [...heights.map((y): Flat => [edge(y)[0], y]), ...heights.map((y): Flat => [edge(y)[1], y]).reverse()];
-      const inside = within([outline]);
-      // What stands out from two walls that face each other must not meet in the crease.
-      const relief = min(look.relief, 0.12 * full);
-      const { left: [lx, lz], crease: [cx, cz], right: [rx, rz] } = at(low);
-      const [facing, along] = [(lx - cx) * (rx - cx) + (lz - cz) * (rz - cz), long([lx, lz], [cx, cz]) * long([rx, rz], [cx, cz])];
-      const clear = 0.006 + (0.01 + relief) * sqrt(max(0, along + facing) / max(1e-9, along - facing)); // the tangent of half the angle between them, turned over
-      const field: Field = { inside: (x, y) => min(inside(abs(x), y) - 0.006, abs(x) - clear), low, high: closes, half: full, roots: [[clear, low]] };
-      fill(ferns({ ...look, relief }, field), (x, y, height) => place(x, y, height + 0.01));
-    }
-  });
-  return { lobes, panels };
+/**
+ * Rings of legs, each half a step further round than the one below it. They begin as a circle and end as the outline of a slab with any
+ * number of sides, which has a leg or a point at each corner. In the last tier under a face, points lie between the legs, not in front of them.
+ */
+function rings({ sides, count: wanted, half, bow, open }: { sides: number; count: number; half: number; bow: number; open: number }, near: number, heights: number[], thick?: number): Plan {
+  const upright = thick !== undefined;
+  const last = heights.length - (upright ? 1 : 0); // the ring that lies on the outline of the slab
+  const count = max(wanted, ceil(FEWEST / sides));
+  const all = sides * count;
+  const risen = (k: number) => heights.slice(0, k).reduce((sum, height) => sum + height, 0);
+  /** The legs of a tier, or the places between them, on one side of the slab. Azimuths count half steps, so that there are legs at every other one. */
+  const legs = (k: number, between = 0) => Array.from({ length: 2 * count }, (_, i) => i + 1 - count).filter((step) => (step + count + last - k + between) % 2 === 0);
+  /** Where something stands on a ring, if that is 1 wide from the axis to the middle of a side. */
+  const placed = (k: number, step: number): Spot => {
+    const angle = (PI * step) / all;
+    const side = floor((step + count) / (2 * count));
+    const [facing, aside] = [(2 * PI * side) / sides, ((step - 2 * count * side) / count) * tan(PI / sides)];
+    const onSlab: Spot = [sin(facing) + aside * cos(facing), cos(facing) - aside * sin(facing)];
+    return toward([sin(angle) / cos(PI / all), cos(angle) / cos(PI / all)], onSlab, last ? min(1, k / last) : 1);
+  };
+  const radii = [near];
+  for (let k = 1; k <= last; k++) {
+    // The two points of a leg have to lie further out than the leg itself, or it has no front. At the corners of a slab with few sides, that takes the most.
+    const least = max(...legs(k - 1).map((step) => { const [a, b] = [placed(k, step - 1), placed(k, step + 1)]; return turn(placed(k - 1, step), less(b, a)) / turn(a, b); }));
+    radii.push(max(mix(near, half - (thick ?? 0), (risen(k) / risen(last)) ** bow), radii[k - 1] * (least + 0.15 * tan(PI / all))));
+  }
+  const out = (k: number) => radii[min(k, last)];
+  const spot = (k: number, step: number) => times(placed(k, step), out(k));
+  const isOpen = (k: number) => k > 0 && (open > 0 || (upright && k === last));
+  const whole = (k: number): Spot[] => Array.from({ length: all }, (_, i) => spot(k, legs(k)[0] + 2 * i));
+
+  const tiers = heights.map((_, k) => k).slice(0, upright && !last ? 0 : undefined);
+  const niches = tiers.flatMap((k) => legs(k, 1).map((step): Niche => ({
+    tier: k, legs: [spot(k, step - 1), spot(k, step + 1)], point: spot(k + 1, step), ...(isOpen(k) && { corner: spot(k - 1, step) }),
+  })));
+  const [first] = legs(0, 1);
+  const middle = (step: number) => (step * out(last) * tan(PI / sides)) / count;
+  return {
+    turns: sides,
+    niches,
+    fronts: tiers.filter((k) => !isOpen(k + 1) && !(upright && k === last)).flatMap((k) => legs(k).map((step): Front => ({ tier: k, legs: [spot(k, step - 2), spot(k, step), spot(k, step + 2)], points: [-1, 1].map((by) => spot(k + 1, step + by)) }))),
+    outlines: heights.map((_, k) => (isOpen(k) ? undefined : whole(k))),
+    wall: { from: spot(0, first - 1), to: spot(0, first + 1), niches: niches.slice(0, 1) },
+    ...(!upright && { lid: whole(last) }),
+    fills: [],
+    ...(upright && { face: { tier: last, back: out(last), slope: tan(PI / sides), openings: legs(last, 1).map((step) => ({ middle: middle(step), arches: [{ tier: last, from: middle(1), to: 0 }] })) } }),
+  };
 }
 
-/** A border on the stone round an opening. It follows the corners of that, and is cut off square at its feet. `edge` says where its left (-1) and right (1) jamb is. */
-function border({ outline, end }: Opening, edge: (y: number, way: number) => number, broad: number, foot: number, place: Place): Mesh {
-  const rows = [foot, ...outline.map(([, y]) => y).filter((y) => y > foot + 1e-5)];
-  const jambs = [end < 0 ? [] : rows.map((y): Flat => [edge(y, -1), y]), end > 0 ? [] : rows.map((y): Flat => [edge(y, 1), y]).reverse()];
-  const path: Flat[] = [];
-  for (const point of jambs.flat()) if (!path.length || hypot(point[0] - path.at(-1)![0], point[1] - path.at(-1)![1]) > 1.5 * TINY) path.push(point);
-  const top = path.length - 1;
-  // At each point, the way into the stone: square to the border on both sides of it, and longer where that has a corner.
-  const square = path.slice(1).map(([x, y], i): Flat => { const [dx, dy] = [x - path[i][0], y - path[i][1]]; const length = hypot(dx, dy); return [-dy / length, dx / length]; });
-  const joints = path.map(([x, y], i) => {
-    const [[ax, ay], [bx, by]] = [square[max(0, i - 1)], square[min(top - 1, i)]];
-    const both = max(0.3, 1 + ax * bx + ay * by);
-    const [u, v] = [(broad * (ax + bx)) / both, (broad * (ay + by)) / both];
-    return { x, y, u, v, inward: ax * by - ay * bx > 0.2 };
+// ---- The stone ------------------------------------------------------------------------------------------------------------
+
+const level = { rule: ([, y]: Point): [number, number] => [y, 0] };
+/** Upright lines on a flat face that looks any way. */
+const upright = (from: Point, to: Point) => {
+  const long = hypot(to[0] - from[0], to[2] - from[2]) || 1;
+  const [u, w] = [(to[0] - from[0]) / long, (to[2] - from[2]) / long];
+  return { lay: 'flat', rule: ([x, y, z]: Point): [number, number] => [x * u + z * w, y] } as const;
+};
+/** What closes some upright edges at their feet or at their tops. All of it can be seen from `hub`, which is the first of them unless given. */
+const lid = (corners: Point[], over: boolean, flip: boolean, hub = corners[0]) =>
+  patch(corners.length, 1, (i, k) => (k === (over ? 1 : 0) ? hub : corners[i % corners.length]), { flip, lay: 'flat', rule: ([x, , z]) => [x, z] });
+const isClockwise = (outline: Spot[]) => outline.reduce((sum, spot, i) => sum + turn(spot, outline[(i + 1) % outline.length]), 0) > 0;
+
+/** Something upright. Its outline goes round the axis, or is one without hollow corners. */
+function prism(outline: Spot[], from: number, to: number, hub?: Spot): Mesh {
+  const flip = isClockwise(outline);
+  const end = (y: number, over: boolean) => lid(outline.map((spot) => at(spot, y)), over, flip, hub && at(hub, y));
+  return merge([
+    end(from, false),
+    ...outline.map((spot, i) => { const next = outline[(i + 1) % outline.length]; return patch(1, 1, (k, j) => at(k ? next : spot, j ? to : from), { flip, ...upright(at(spot, 0), at(next, 0)) }); }),
+    end(to, true),
+  ]);
+}
+
+/** An outline round the axis that reaches so far further out, or in if less than 0. */
+function grown(outline: Spot[], by: number): Spot[] {
+  const way = isClockwise(outline) ? 1 : -1;
+  const outward = outline.map((spot, i): Spot => {
+    const next = outline[(i + 1) % outline.length];
+    const long = apart(spot, next);
+    return [(way * (next[1] - spot[1])) / long, (way * (spot[0] - next[0])) / long];
   });
-  // Where a corner points into the stone, what comes from either side meets at the far end of the line that halves it.
-  const halved = joints.filter(({ inward }) => inward);
-  const outside = joints.map((joint): Flat => {
-    const { x, y, u, v } = joint;
-    const crossed = halved.find((corner) => {
-      const turn = corner.u * v - corner.v * u;
-      if (corner === joint || abs(turn) < 1e-12) return false;
-      const [right, up] = [corner.x - x, corner.y - y];
-      const [out, along] = [(up * corner.u - right * corner.v) / turn, (up * u - right * v) / turn]; // where the two lines meet, as a share of each
-      return out > 0 && out < 1 && along > 0 && along < 1;
+  return outline.map((spot, i) => {
+    const [a, b] = [outward.at(i - 1)!, outward[i]];
+    const k = by / (1 + dot(a, b));
+    return plus(plus(spot, a, k), b, k);
+  });
+}
+
+/** An upright wall between two places, as seen from the side on which a third lies. */
+function wallOf(from: Spot, to: Spot, front: Spot) {
+  const long = apart(from, to);
+  const along: Spot = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+  const way = turn(along, less(front, from)) > 0 ? 1 : -1;
+  const out: Spot = [-along[1] * way, along[0] * way];
+  return {
+    long, out, flip: way > 0,
+    at: (far: number, off = 0) => plus(plus(from, along, far), out, off),
+    /** How far along it a place lies, and how far in front of it. */
+    of: (spot: Spot): [far: number, off: number] => [dot(less(spot, from), along), dot(less(spot, from), out)],
+  };
+}
+
+/** A half arch and the place to which it rises. */
+interface Arch { to: Spot; half: Half }
+
+/** What lies behind a leg: the spot where the walls on both sides of it meet, and the way from the first of its arches back to the wall there. */
+interface Behind { corner: Spot; back: Spot }
+
+/** A leg that opens out like a fan between two of its half arches, and the stone above it, up to `roof`. */
+function fan(leg: Spot, [a, b]: [Arch, Arch], roof: number, behind?: Behind): Mesh {
+  const rows = curved(a.half).map(([v]) => v);
+  // If one arch begins to curve further up than the other, a level line is needed where shading lines turn. Or they turn along a slope.
+  const [low, high] = [a, b].map(({ half }) => half.springs).sort((a, b) => a - b);
+  const turns = high - low > 1e-5 ? [low] : [];
+  const edge = (spot: (v: number) => Spot, height: (v: number) => number): Point[] => [...[a.half.foot, ...turns].map((y) => at(spot(0), y)), ...rows.map((v) => at(spot(v), height(v))), at(spot(1), roof)];
+  /** Somewhere between both arches. Each begins to curve at the edge of its own pier. */
+  const places = ({ half: { pier } }: Arch) => (v: number) => mix(pier, 1, clamp((v - a.half.pier) / (1 - a.half.pier)));
+  const [first, second] = [places(a), places(b)];
+  const middle = (t: number) => edge((v) => toward(toward(leg, a.to, first(v)), toward(leg, b.to, second(v)), t), (v) => mix(a.half.at(first(v)), b.half.at(second(v)), t));
+  const front = evenly(4).map(middle);
+  const height = (v: number) => b.half.at(second(v));
+  const hidden = behind ? [edge(() => behind.corner, height), edge((v) => plus(toward(leg, a.to, first(v)), behind.back), (v) => a.half.at(first(v)))] : [];
+  const edges = [edge(() => leg, height), ...hidden, ...front];
+  const top = edges[0].length - 1;
+  const flip = isClockwise(edges.map((edge): Spot => [edge[top][0], edge[top][2]]));
+  const shown = edges.length - front.length;
+  return merge([
+    lid(edges.map((edge) => edge[0]), false, flip),
+    ...[...edges.slice(0, shown).keys(), edges.length - 1].map((i) => {
+      const next = edges[(i + 1) % edges.length];
+      const isReveal = behind && i === shown - 1; // as deep as the wall lies behind the arch
+      return patch(1, top, (k, j) => (k ? next : edges[i])[j], { flip, ...(isReveal ? level : upright(edges[i][top], next[top])) });
+    }),
+    patch(front.length - 1, 1, (i, j) => front[i][j], { flip, ...upright(front[0][0], front.at(-1)![0]) }),
+    patch(front.length - 1, top - 1, (i, j) => front[i][j + 1], { flip, ...level }),
+    lid(edges.map((edge) => edge[top]), true, flip),
+  ]);
+}
+
+/**
+ * A border that runs down one edge of a leg's front, across its foot, and up the other edge. To someone who stands in front of an arch, it is
+ * equally broad all round that, and ends right above its point, at most `room` higher. Legs and arches are given from left to right.
+ */
+function border([before, leg, after]: Front['legs'], arches: Arch[], broad: number, room: number): Mesh {
+  /** Places from the edge of the stone (0) to that of the border (1), and which way the front looks at each. */
+  type Row = { t: number; spot: Point; out: Point }[];
+  const upOne = ({ to, half }: Arch, next: Arch, other?: Spot): Row[] => {
+    const { foot, point } = half;
+    const arm = less(to, leg);
+    const chord = less(next.to, to);
+    const square = times([-chord[1], chord[0]], 1 / apart(to, next.to));
+    const front = times(square, dot(square, arm) > 0 ? 1 : -1);
+    const wall = other ? times(less(leg, other), 1 / apart(leg, other)) : times(chord, 1 / apart(to, next.to));
+    const ahead = at(front, 0);
+    const [aside, deep] = [-dot(arm, wall), dot(arm, front)]; // from the leg to the point
+    /** Where the stone lies, for someone in front of the arch. It comes forward up to the height of the points. Above that it is upright. */
+    const on = (x: number, y: number): Point => { const v = half.by(y); return at(toward(leg, toward(to, next.to, clamp((x - (1 - v) * aside) / (v * dot(chord, wall)), 0, NARROW)), v), y); };
+    const lines = curved(half).map(([v, y], j, all) => {
+      const [[v0, y0], [v1, y1]] = j ? [all[j - 1], all[min(j + 1, all.length - 1)]] : [[v, 0], [v, 1]]; // it begins upright
+      const [over, rise] = [v1 - v0, y1 - y0];
+      const size = hypot(over * aside, rise);
+      const lean = hypot(over * deep, rise);
+      const x = (1 - v) * aside;
+      return { edge: [x, y] as Flat, inner: [x + (broad * rise) / size, max(foot + broad, y + (broad * over * aside) / size)] as Flat, out: at(times(front, rise / lean), (-over * deep) / lean) };
     });
-    return crossed ? [crossed.x + crossed.u, crossed.y + crossed.v] : [x + u, y + v];
+    // Where its outer line comes to the height of the points, the stone bends, and so does the border.
+    const k = lines.findIndex(({ inner: [, y] }) => y > point + TINY);
+    if (k > 0 && lines[k - 1].inner[1] < point - TINY) {
+      const [a, b] = [lines[k - 1], lines[k]];
+      const t = (point - a.inner[1]) / (b.inner[1] - a.inner[1]);
+      const part = (p: Flat, q: Flat): Flat => [mix(p[0], q[0], t), mix(p[1], q[1], t)];
+      lines.splice(k, 0, { edge: part(a.edge, b.edge), inner: part(a.inner, b.inner), out: a.out });
+    }
+    const rows = lines.map(({ edge, inner, out }): Row => {
+      const bend = (point - edge[1]) / (inner[1] - edge[1]);
+      return [0, bend > 0 && bend < 1 ? bend : 0.5, 1].map((t) => { const y = mix(edge[1], inner[1], t); return { t, spot: on(mix(edge[0], inner[0], t), y), out: t && y > point - TINY ? ahead : out }; });
+    });
+    const upright = (from: Point, to: Point): Row => [0, 0.5, 1].map((t) => ({ t, spot: from.map((x, q) => mix(x, to[q], t)) as Point, out: ahead }));
+    const [{ edge: [x0, y0] }, { edge: [x1, y1] }] = lines.slice(-2);
+    const [first, , last] = rows[0].map(({ spot: [x, , z] }): Spot => [x, z]);
+    return [
+      upright(at(first, foot), at(last, foot + broad)),
+      ...rows,
+      upright(at(to, point), at(to, point + min(room, broad * hypot(1, (y1 - y0) / (x1 - x0))))),
+    ];
+  };
+  const [first, last] = [upOne(arches[0], arches[1], before), upOne(arches.at(-1)!, arches.at(-2)!, after)];
+  const creases = arches.slice(1, -1).map(({ to, half }, i): Row => {
+    const [a, b] = [[arches[i].to, to], [to, arches[i + 2].to]].map(([from, to]): Spot => { const long = apart(from, to); return [(from[1] - to[1]) / long, (to[0] - from[0]) / long]; });
+    return [0, 0.5, 1].map((t) => ({ t, spot: at(toward(leg, to, half.pier), half.foot + t * broad), out: at(times(plus(a, b), 1 / (1 + dot(a, b))), 0) }));
   });
-  const rim = solidOf({
-    name: 'rim',
-    rows: evenly(top),
-    at: (a, t) => { const i = round(t * top); return a > 0 ? path[i] : outside[i]; },
-    relief: () => 0.012,
-  }, place, CUT, 1);
-  // Its shading lines keep their distance from the opening. Its face comes first, two corners to a row.
-  path.forEach((_, i) => { rim.rulings.set([-broad], 6 * i); rim.rulings.set([0], 6 * i + 3); });
-  return rim;
+  const rows = [...first.reverse(), ...creases, ...last];
+  const solid = slab(2, rows.length - 1, (i, j) => {
+    const { spot, out } = rows[j][2 - i];
+    const way = rows[j][2].spot.map((x, q) => x - rows[j][0].spot[q]);
+    const size = hypot(...way);
+    const cut = min(CUT, 0.6 * size);
+    // Its sides lead from the edge into the stone, or they would show in the niche.
+    return [spot.map((x, q) => x + RAISED * out[q]) as Point, spot.map((x, q) => x - cut * out[q] + (i === 2 ? (cut * way[q]) / size : 0)) as Point];
+  });
+  // Its shading lines keep their distance from the edge. Its face comes first, three corners to a row.
+  rows.flat().forEach(({ t }, k) => { solid.rulings[3 * (k - (k % 3) + 2 - (k % 3))] = -broad * t; });
+  return solid;
 }
 
-/** A small column, `half` as wide as the pier in whose place it stands. */
+/** A border across the foot of a niche that hangs, from one of its legs to the other. */
+function sill([a, b]: Arch[], legs: Spot[], broad: number): Mesh {
+  const [from, to] = [a, b].map(({ to, half }, i) => toward(legs[i], to, half.pier));
+  const { at: spot, long } = wallOf(from, to, a.to);
+  return slab(1, 1, (i, j) => { const y = a.half.foot + j * broad; return [at(spot(i * long, RAISED), y), at(spot(i * long, -2 * CUT), y)]; });
+}
+
+/** A wall of an open niche, from the leg in its corner to one of its own. */
+interface Bay {
+  wall: ReturnType<typeof wallOf>;
+  /** From its own leg to the point of the niche. */
+  arch: Half;
+  /** Between the strips that run up beside both legs lies a round-headed panel: where its middle is along the wall, half its width, and its outline. */
+  middle: number;
+  wide: number;
+  panel: Half;
+}
+
+/**
+ * The stone in front of such a wall, which stands on the arch between its legs. Strips run up beside both of them, and lean out above to
+ * the point of the niche. The one in the corner begins at the height `low`, where the leg there has its foot.
+ */
+function bay({ wall, arch, middle, wide, panel }: Bay, point: Spot, low: number, roof: number): Mesh {
+  const [far, deep] = wall.of(point);
+  const { flip, long } = wall;
+  const spot = ([along, off]: Flat, y: number): Point => at(wall.at(along, off), y);
+  const heights = [arch.foot, arch.springs, panel.point, roof, ...[panel, arch].flatMap((half) => curved(half).map(([, y]) => y))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 1e-5);
+  const last = arch.by(panel.point); // how far the strips have come where the panel ends
+  const rows = [low, ...heights].map((y) => {
+    const v = arch.by(y);
+    const [from, to] = [v * far, long + v * (far - long)];
+    const open = y < panel.point - 1e-5 ? max(0, min(wide * (1 - panel.by(y)), 0.98 * (middle - from), 0.98 * (to - middle))) : 0;
+    const t = open ? 0 : clamp((1 - v) / (1 - last || 1));
+    const ridge: Flat = [mix(far, middle, t), mix(deep, last * deep, t)];
+    return {
+      corner: spot([0, 0], y), leg: spot([long, 0], y),
+      wall: [spot([middle - open, 0], y), spot([middle + open, 0], y)],
+      edge: [spot(open ? [middle - open, v * deep] : ridge, y), spot(open ? [middle + open, v * deep] : ridge, y)],
+      from: spot([from, v * deep], y), to: spot([to, v * deep], y),
+    };
+  });
+  type Row = (typeof rows)[number];
+  const top = rows.length - 1;
+  const row = (height: number) => 1 + heights.findIndex((y) => y >= height - 1e-5);
+  const [shut, springs] = [row(panel.point), row(arch.springs)];
+  const face = (from: number, to: number, a: (row: Row) => Point, b: (row: Row) => Point, flat = true) =>
+    to <= from ? [] : [patch(1, to - from, (i, j) => (i ? b : a)(rows[from + j]), { flip, ...(flat ? upright(a(rows[0]), b(rows[0])) : level) })];
+  const strips = (first: number, a: (row: Row) => Point, b: (row: Row) => Point) => [...face(first, springs, a, b), ...face(max(first, springs), top, a, b, false)];
+  const beside = ({ corner, wall, edge, from }: Row) => [corner, wall[0], edge[0], from];
+  const beyond = ({ leg, wall, edge, to }: Row) => [wall[1], leg, to, edge[1]];
+  return merge([
+    ...face(0, top, (row) => row.corner, (row) => row.wall[0]),
+    ...face(0, shut, (row) => row.wall[0], (row) => row.edge[0], false),
+    ...strips(0, (row) => row.edge[0], (row) => row.from),
+    ...face(0, top, (row) => row.from, (row) => row.corner),
+    lid(beside(rows[0]), false, flip),
+    lid(beside(rows[top]), true, flip),
+    ...face(1, top, (row) => row.wall[1], (row) => row.leg),
+    ...face(1, top, (row) => row.leg, (row) => row.to),
+    ...strips(1, (row) => row.to, (row) => row.edge[1]),
+    ...face(1, shut, (row) => row.edge[1], (row) => row.wall[1], false),
+    lid(beyond(rows[1]), false, flip),
+    lid(beyond(rows[top]), true, flip),
+  ]);
+}
+
+/** A small column. */
 function colonnette(half: number, height: number): Mesh {
   const shaft = 0.72 * half;
   const [foot, head] = [min(0.6 * half, 0.1 * height), min(2.6 * half, 0.35 * height)];
@@ -519,11 +427,172 @@ function colonnette(half: number, height: number): Mesh {
 
 const shifted = (mesh: Mesh, by: Point): Mesh => ({ ...mesh, positions: mesh.positions.map((x, k) => x + by[k % 3]) });
 
-/** The same function, but it remembers its last answer, because it will be asked for it again straight away. */
-function remembered<T>(f: (y: number) => T) {
-  let [last, answer]: [number, T | undefined] = [NaN, undefined];
-  return (y: number): T => {
-    if (y !== last) [last, answer] = [y, f(y)];
-    return answer!;
+// ---- All of it ------------------------------------------------------------------------------------------------------------
+
+/** Tiers from the bottom up, on something that is `near` wide from its axis and ends at the height `foot`. */
+export function nichesOn(niches: Niches, foot: number, near: number) {
+  const { neck, tiers, face, deep } = niches;
+  const first = neck?.deep ?? deep; // how deep the first niches are
+  const plan = niches.plan === 'square' ? square(niches, face!.deep) : rings(niches, near + first, tiers.map(({ height }) => height), face?.deep);
+  const feet = [foot + (neck?.height ?? 0)];
+  for (const { height } of tiers) feet.push(feet.at(-1)! + height);
+  const plates = tiers.map(({ plate, height }) => min(plate, 0.3 * height));
+  const rims = tiers.map(({ rim, height }) => min(rim, 0.12 * height));
+  const points = tiers.map((_, k) => feet[k + 1] - plates[k] - ABOVE * rims[k]);
+  const top = feet.at(-1)! + (face?.height ?? 0);
+  /** Up to where the stone of a tier goes on: into the next plate, or to the top. */
+  const roofs = tiers.map((_, k) => { const next = plan.outlines.findIndex((outline, j) => j > k && outline); return next < 0 ? top : feet[next] - 0.5 * plates[next - 1]; });
+  const source = (k: number) => `niches.tiers.${k}`;
+
+  const solids: Solid[] = [];
+  const attached: Solid[][] = [];
+  const turns = evenly(plan.turns).slice(1).map((t) => t * 2 * PI);
+  /** Everything of one sort, repeated round the axis. */
+  const around = (source: string, name: string, meshes: Mesh[], angles = turns) =>
+    angles.flatMap((angle, k) => meshes.map((mesh, i) => ({ name: `${source}/${name}-${String(k * meshes.length + i).padStart(2, '0')}`, source, mesh: turned(mesh, angle) })));
+  /** What lies on the stone. Each is a thing of its own. */
+  const attach = (made: Solid[]) => { if (made.length) attached.push(made.map((solid, lobe) => ({ ...solid, lobe }))); };
+
+  const hangs = (niche: Niche) => niche.deep === 0;
+  const pierOf = (k: number, leg: Spot, long: number) => (leg[2] === undefined ? tiers[k].pier : min(0.45, leg[2] / long));
+  const arch = (k: number, leg: Spot, to: Spot): Arch => { const long = apart(leg, to); return { to, half: half({ ...tiers[k], pier: pierOf(k, leg, long) }, long, feet[k], points[k]) }; };
+  /** The head of a panel is lower than the arches in front of it, and rounder. */
+  const headOf = (k: number, pier: number, long: number, most = Infinity) => half({ pier, spring: 0, tip: mix(tiers[k].tip, 1, 0.6) }, long, feet[k], min(most, mix(feet[k], points[k], tiers[k].head)));
+  const closed = ({ tier: k, legs, point, single }: Niche) => {
+    const wall = wallOf(legs[0], legs[1], point);
+    const far = clamp(wall.of(point)[0], 0.2 * wall.long, 0.8 * wall.long);
+    const arches = legs.map((leg, i) => { const long = i ? wall.long - far : far; return single ? arch(k, leg, point).half : headOf(k, pierOf(k, leg, long), long); });
+    return { wall, far, arches };
   };
+  const opened = ({ tier: k, legs, point }: Niche, corner: Spot) => legs.map((leg): Bay => {
+    const wall = wallOf(corner, leg, point);
+    const far = max(TINY, wall.of(point)[0]);
+    const strip = pierOf(k - 1, corner, wall.long);
+    // If the niche is much deeper than wide, its strips soon lean out past the panel. So they are narrow there, and the panel is low.
+    const long = apart(leg, point);
+    const arch = half({ ...tiers[k], pier: min(pierOf(k, leg, long), (0.8 * strip * wall.long) / far) }, long, feet[k], points[k]);
+    const [middle, wide] = [((1 + strip - arch.pier) * wall.long) / 2, ((1 - strip - arch.pier) * wall.long) / 2];
+    return { wall, arch, middle, wide, panel: headOf(k, 0, wide, arch.at(min(1, (0.85 * middle) / far))) };
+  });
+
+  // Walls and plates, from the inside out.
+  const { outlines, lid: cover } = plan;
+  const isCorner = (leg: Spot) => (spot: Spot) => apart(spot, leg) < TINY;
+  /** How far the walls of each tier lie behind its legs: no further than a leg can hide the corner where two of them meet. */
+  const sunk = outlines.map((outline, k) => {
+    const wanted = k ? deep : first;
+    if (!outline) return wanted;
+    const corners = grown(outline, -1);
+    return min(wanted, ...plan.niches.filter((niche) => niche.tier === k && !hangs(niche)).flatMap((niche) => {
+      const { wall, far, arches } = closed(niche);
+      return niche.legs.map((leg, i) => {
+        const corner = corners[outline.findIndex(isCorner(leg))];
+        const along = (x: number) => (i ? wall.long - x : x); // from this leg
+        const aside = corner ? along(wall.of(corner)[0]) : 0;
+        return aside > TINY ? (0.95 * arches[i].pier * along(far)) / aside : wanted;
+      });
+    }));
+  });
+  const walled = outlines.map((outline, k) => outline && grown(outline, -sunk[k]));
+  outlines.forEach((outline, k) => {
+    if (!outline) return;
+    const inNeck = !k && neck;
+    const mesh = prism(walled[k]!, k ? feet[k] - 0.5 * plates[k - 1] : foot, roofs[k], [0, 0]);
+    solids.push({ name: inNeck ? 'niches.neck/wall' : `${source(k)}/wall`, source: inNeck ? 'niches.neck' : source(k), mesh, ground: !!(tiers[k].foliage || (inNeck && neck.foliage)) });
+  });
+  [...outlines.slice(1), cover].forEach((outline, k) => {
+    if (outline && plates[k] >= TINY) solids.push({ name: `${source(k)}/plate`, source: source(k), mesh: prism(grown(outline, LEDGE), feet[k + 1] - plates[k], feet[k + 1], [0, 0]) });
+  });
+
+  tiers.forEach(({ foliage }, k) => {
+    const here = plan.niches.filter(({ tier }) => tier === k);
+    solids.push(...around(source(k), 'niche', here.flatMap((niche) => {
+      const { legs, point, corner } = niche;
+      if (corner) return opened(niche, corner).map((wall) => bay(wall, point, feet[k - 1], roofs[k]));
+      const { wall, far, arches } = closed(niche);
+      const back = times(wall.out, -sunk[k]);
+      return legs.map((leg, i) => fan(leg, [{ to: wall.at(far), half: arches[i] }, arch(k, leg, point)], roofs[k], hangs(niche) ? undefined : { back, corner: walled[k]![outlines[k]!.findIndex(isCorner(leg))] ?? plus(leg, back) }));
+    })));
+    const fronts = plan.fronts.filter(({ tier }) => tier === k).map(({ legs, points }) => ({ legs, arches: points.map((point) => arch(k, legs[1], point)) }));
+    solids.push(...around(source(k), 'leg', fronts.flatMap(({ legs, arches }) => arches.slice(1).map((next, i) => fan(legs[1], [arches[i], next], roofs[k])))));
+    if (rims[k] >= 0.004) {
+      attach(around(source(k), 'border', fronts.map(({ legs, arches }) => border(legs, arches, rims[k], ABOVE * rims[k]))));
+      attach(around(source(k), 'sill', here.filter(hangs).map(({ legs, point }) => sill(legs.map((leg) => arch(k, leg, point)), legs, rims[k]))));
+    }
+    // What grows on the neck fills the first niches as well.
+    if (foliage && (k || !neck?.foliage)) attach(around(`${source(k)}.foliage`, 'leaf', here.filter(({ single }) => !single).flatMap((niche) => inNiche(niche, foliage))));
+  });
+  // Under a niche between two legs that hang, there is stone.
+  const shields = plan.niches.filter(hangs).map(({ legs: [a, b] }) => prism([a, b, [0, 0]], feet[0], roofs[0]));
+  solids.push(...around(source(0), 'shield', shields));
+  solids.push(...around('niches.face', 'panel', plan.fills.map((outline) => prism(outline, points[1] + 0.4 * plates[1], top))));
+
+  const { wall } = plan;
+  const walls = evenly(outlines[0]!.length).slice(1).map((t) => t * 2 * PI);
+  if (neck) {
+    // The columns stand at the corners of the wall, and the legs on them a little further out.
+    const corner = times(wall.to, 1 - sunk[0] / apart(toward(wall.from, wall.to, 0.5), [0, 0]));
+    const column = min(neck.column, 0.9 * tiers[0].pier * apart(wall.to, plan.fronts[0]?.points[0] ?? wall.from));
+    if (column >= 0.01) solids.push(...around('niches.neck', 'column', [shifted(colonnette(column, feet[0] - foot), at(corner, foot))], walls));
+    if (neck.foliage) attach(around('niches.neck.foliage', 'leaf', onNeck(neck.foliage, column), walls));
+  }
+
+  if (face) {
+    const { tier: k, openings, back, slope } = plan.face!;
+    const low = k ? points[k - 1] : feet[0];
+    const made = facing(openings.map(({ middle, arches }) => opening(middle, low, arches.map(({ tier, from, to }, i) => ({
+      from, to, half: half({ ...tiers[tier], pier: i ? mix(tiers[tier].pier, face.pier, 0.5) : face.pier }, from - to, feet[tier], points[tier]),
+    })))), { half: back + face.deep, back, slope, foot: low, top, rim: face.rim, foliage: face.foliage });
+    solids.push(...around('niches.face', 'side', [made.stone]));
+    attach(around('niches.face', 'border', made.border));
+    attach(around('niches.face.foliage', 'leaf', made.foliage));
+  }
+  return { solids, attached, top: { y: top, half: plan.face ? plan.face.back + face!.deep : max(...cover!.map(([, z]) => z)) } };
+
+  /** Foliage on a wall. Places on it count from a spot at its foot, to the right as seen from outside. */
+  function onWall(look: Foliage, outline: Flat[], from: Spot, out: Spot): Mesh[] {
+    const inside = within([outline]);
+    const [wide, heights] = [max(...outline.map(([x]) => x)), outline.map(([, y]) => y)];
+    const low = min(...heights);
+    const field: Field = { inside: (x, y) => inside(x, y) - 0.012, low, high: max(...heights), half: wide, roots: [[0, low]] };
+    const place: Place = (x, y, height) => at(plus(plus(from, [out[1], -out[0]], x), out, height), y);
+    return (wide < 1.7 * look.size ? ferns : arabesque)(look, field).map((piece) => solidOf(piece, place, CUT, 4, 'upright'));
+  }
+
+  /** Where the panel of a closed niche ends, from its left foot up and down to its right one. Places count from the left leg. */
+  function headed(niche: Niche): Flat[] {
+    const { wall, far, arches: [a, b] } = closed(niche);
+    return [
+      ...curved(a).map(([v, y]): Flat => [v * far, y]),
+      ...curved(b).map(([v, y]): Flat => [wall.long - v * (wall.long - far), y]).reverse(),
+    ];
+  }
+
+  function inNiche(niche: Niche, look: Foliage): Mesh[] {
+    const { tier: k, corner } = niche;
+    if (!corner) {
+      const { wall } = closed(niche);
+      const outline = headed(niche);
+      const [low, high] = [outline[0], outline.at(-1)!];
+      const middle = (low[0] + high[0]) / 2;
+      return onWall(look, [[low[0], feet[k]], ...outline, [high[0], feet[k]]].map(([x, y]): Flat => [x - middle, y]), wall.at(middle, -sunk[k]), wall.out);
+    }
+    return opened(niche, corner).flatMap(({ wall, middle, wide, panel }) => {
+      const edge = curved(panel).map(([v, y]): Flat => [wide * (1 - v), y]);
+      return onWall(look, [[-wide, feet[k]], ...edge.map(([x, y]): Flat => [-x, y]), ...edge.slice().reverse(), [wide, feet[k]]], wall.at(middle), wall.out);
+    });
+  }
+
+  /** Between two columns, and up into the niches above them. */
+  function onNeck(look: Foliage, column: number): Mesh[] {
+    const side = wallOf(wall.from, wall.to, plus(wall.from, wall.to));
+    const wide = side.long / 2 - 1.15 * column - 0.01;
+    const heads = wall.niches.flatMap((niche) => {
+      const from = side.of(niche.legs[0])[0] - side.long / 2;
+      const outline = headed(niche).map(([x, y]): Flat => [clamp(x + from, -wide, wide), y]);
+      return [[outline[0][0], feet[0]] as Flat, ...outline, [outline.at(-1)![0], feet[0]] as Flat];
+    });
+    const above = heads.length ? heads : [-wide, wide].map((x): Flat => [x, feet[0]]);
+    return onWall(look, [[-wide, foot + 0.01], ...above, [wide, foot + 0.01]], side.at(side.long / 2, -sunk[0]), side.out);
+  }
 }

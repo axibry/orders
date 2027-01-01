@@ -10,7 +10,9 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/preset.ts` | The tables of settings. Defaults, validation, sliders, random presets and help all read them. |
 | `src/model/core.ts` | Neck, bead, bell, echinus and abacus, and what lies on what. |
 | `src/model/plan.ts` | Outlines, and what they make: spun round the axis, or swept round the plan of a slab. |
-| `src/model/niches.ts` | Tiers of niches, as in the Alhambra: small piers, half arches, and the cells behind them. |
+| `src/model/niches.ts` | Tiers of niches, as in the Alhambra: the grid on which their legs stand, the half arches between them, and the walls behind. |
+| `src/model/arch.ts` | Half an arch, from the middle of its leg to its point. |
+| `src/model/face.ts` | The face of a block: openings, one border that runs round all of them, and foliage above. |
 | `src/model/cube.ts` | The cube that is rounded in below, the tongues under it, and the boughs on its sides. |
 | `src/model/block.ts` | The oblong block with its bolsters, and volutes that stand apart or are joined. |
 | `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
@@ -74,9 +76,9 @@ The [README](README.md) says what this is and how to run it.
 - Only one of a pair is built. `reflected` and `turned` make the others.
 - It all has to be possible in stone. Where the end of a leaf stands free, `check` measures for how long, and warns (`too-thin`) when that is more than 16 times its thickness. The acanthus of the Tower of the Winds comes to ten. What falls from an abacus hangs by one end only, so there is a wall of stone behind it, as in Orissa. Two such walls meet along the diagonal, which makes a corner solid all the way down. When the scrolls there curled out instead of in, each had a gap beside it, and nothing seemed to carry the slab.
 - What falls from an abacus is built last, because it lies on everything below. It is built upside down, and so is a ring of leaves that hangs: its heights count down from the lip of the bell.
-- A preset that follows a picture has to be measured against it, not only looked at. The bell of Bedsa was tuned by eye first and lost its S, though the sliders could have come close to it.
+- A preset that follows a picture has to be measured against it, not only looked at. The bell of Bedsa was tuned by eye first and lost its S, though the sliders could have come close to it. If two drawings disagree, look for a photograph: old ones of the Court of the Fish Pond showed which neck was right, though its capitals are only 60 pixels wide in them.
 - Rings lie on each other square to the bell, not level. When all of a ring moved out by the same distance, petals came loose from the belly of a pot.
-- Niches follow the plans on the plates. Small piers stand on the edge of what is below. Half arches rise from them, each in an upright plane, and meet in points that hang in front. The piers of the next tier stand on those points. So a niche is a cell behind two half arches, and a tall one has a pier of its own at the back. When arches were only cut into a curved wall, the tall ones looked wrong at once, though every check was happy.
+- All tiers of niches stand on one grid, as in the plan on the plate. Half arches rise from each leg to the points round it, and meet those of other legs there. On each of these points stands a leg of the next tier. Where the walls of a niche stand on two arches of the tier below, it is open, and the leg from which those rise runs down through both tiers. A test holds the finished meshes to that. Before, each tier was a polygon of its own, on a ledge. Its height and width had been measured on the plate, and every check was happy, but no leg led down to the arches below. So measure a plan as well, not only heights and widths.
 - `arabesque` puts the largest curls that fit first, and lets stems find their way between them. For that it asks thousands of times how far a point lies inside the field, so this has to be fast.
 - A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
 - In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`, and so have `arches` and `casket`, `an idea later still`.
@@ -107,6 +109,7 @@ What has been agreed for later, with pictures of most of it in [SOURCES.md](SOUR
 
 | What | When, and why not now |
 |---|---|
+| The relief of the Fish Pond capital, and the rosettes under its corners | After its stone. Its foliage does not match the drawings yet |
 | Brackets | With the whole order. They carry a beam from the side of a column, and Chinese columns with brackets have no capitals at all |
 | Serpents as columns | Once there are shafts and bases, because the serpent is all three |
 | Sculpture, such as the elephant of Sankissa and the riders of Bedsa | Later. It belongs to many capitals, but is hard to do right |

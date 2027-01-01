@@ -6,7 +6,7 @@
 import { clamp, mix, randomFor } from './math.ts';
 import type { Raw } from './settings.ts';
 
-const { PI, ceil, floor, log, max, min, round, sqrt, tan } = Math;
+const { PI, ceil, floor, log, max, min, round, sqrt } = Math;
 
 /** Their first capitals are bare, the next show all that is theirs, and the last are the richest, or plain again. */
 export const periods = ['early', 'high', 'late'] as const;
@@ -89,7 +89,7 @@ const petalKinds: Record<'pot' | 'bell', LeafKind> = {
 const archKinds: Record<string, { called: string; look(d: Dice): Raw }> = {
   round: { called: 'round arches', look: (d) => ({ tip: 1, spring: d.between('spring', 0.25, 0.5) }) },
   pointed: { called: 'pointed arches', look: (d) => ({ tip: d.between('tip', 0, 0.3), spring: d.between('spring', 0.2, 0.4) }) },
-  stepped: { called: 'arches with shoulders', look: (d) => ({ tip: d.one('tip', [0.3, 1]), spring: d.between('spring', 0.1, 0.25), foils: d.one('foils', [2, 2, 3]) }) },
+  tall: { called: 'arches on high legs', look: (d) => ({ tip: d.between('tip', 0.4, 0.9), spring: d.between('spring', 0.5, 0.65) }) },
 };
 /** What grows on a casket, for the peoples to whom a capital is one. */
 const growths = { boughs: 'boughs that end in scrolls', tongues: 'tongues that hang over the neck', both: 'boughs that end in scrolls, with tongues below them' } as const;
@@ -526,45 +526,37 @@ function boxed(h: Habits, steps: number): Storey[] {
   ];
 }
 
-/** How far tiers of niches reach out in the end. */
-const spreadOf = ({ niches }: Storey) => (niches as Record<string, number>[]).reduce((sum, { step, out, plate }) => sum + step + out + (plate ? 0.02 : 0), 1);
-
 /**
- * Tiers of niches that open out from the neck to the slab. Each is higher than the one below it by their ratio, or lower. At first they have
- * twice as many sides as the slab, if those are few. There are as many arches all round as they count, or twice or three times as many. The
- * last tier can be an upright wall with foliage above its arches, and niches can be `filled` with that as well.
+ * Tiers of niches that open out from the neck to the slab. Each is higher than the one below it by their ratio, or lower. All round there are
+ * as many arches as they count, or twice or three times as many, and each leg stands on the point of an arch below. Some peoples let their
+ * legs run down through two tiers, and some put small columns under the lowest ones. The last tier can lie behind an upright wall with
+ * foliage above its arches, and niches can be `filled` with that as well.
  */
 function arches(h: Habits, height: number, tiers: number, { wall = false, filled = false } = {}): Storey {
   const d = dice(`lost ${h.seed} arches`);
   const sides = h.sides!;
+  const columns = !h.plain && d.one('columns', [0, 0, 1]) ? part(h, height, 0.3) : 0;
   const growth = min(h.ratio, 1.5) ** d.one('grows', [1, 1, -1]);
-  const all = Array.from({ length: tiers }, (_, i) => growth ** i).reduce((a, b) => a + b);
-  const lean = d.between('lean', 0.3, 0.5);
-  const look = { pier: d.between('pier', 0.2, 0.3), deep: d.between('deep', 0.1, 0.18), fold: d.one('fold', [0, 1]), crown: 0.96, ...h.arch };
-  const rim = h.plain ? 0 : d.one('rim', [0, 0.03, 0.045]);
-  const columns = h.plain ? 0 : d.one('columns', [0, 0, 1]);
-  let spread = 1;
-  const niches = Array.from({ length: tiers }, (_, i): Raw => {
-    const [high, last] = [(height * growth ** i) / all, i === tiers - 1];
-    const upright = wall && last;
-    const here = sides <= 6 && !(tiers > 1 && i >= tiers / 2) ? (sides === 4 ? h.base : 2 * sides) : sides;
-    // As many on each side as make arches a little higher than wide. Those with shoulders are as wide as their curves need for that height.
-    const unit = here === 4 ? h.base / 4 : 1;
-    const long = 2 * spread * tan(PI / here);
-    const { tip, spring, foils = 1 } = h.arch as Record<string, number>;
-    const wide = foils > 1 ? (1.5 * (1 - spring)) / sqrt(1 + 6 * (1 - tip)) : 0.67;
-    const count = unit * clamp(round(long / (wide * high * (upright ? 0.65 : 1) * unit)), 1, floor(6 / unit));
-    const corner = !h.plain && count > 1 && here <= 8 && d.chance('across the corners', 0.5);
-    const tier = {
-      sides: here, count: corner ? count - 1 : count, corner: corner ? 1 : 0, height: tidy(high), plate: tidy(clamp(0.08 * high, 0.03, 0.06)),
-      step: i ? 0.03 : 0, out: upright ? 0 : tidy(clamp(lean * high, 0.08, 0.4)), ...look, rim, columns: upright ? 0 : columns,
-      ...(upright && { crown: d.between('crown', 0.55, 0.7), foliage: foliageOf(h, 0.17 * high) }),
-      ...(filled && { panels: foliageOf(h, 0.12) }),
-    };
-    spread += tier.step + tier.out + 0.02;
-    return tier;
-  });
-  return { bell: null, bead: cordOf(h, part(h, height, 0.12)), niches };
+  // Each tier has its share of the height, and so has the wall above the last arches.
+  const shares = Array.from({ length: tiers }, (_, i) => growth ** i);
+  const wallShare = wall ? shares.at(-1)! * d.between('above', 0.35, 0.5) : 0;
+  const share = (height - columns) / (shares.reduce((a, b) => a + b) + wallShare);
+  const above = share * wallShare;
+  const half = tidy(1 + clamp(d.between('lean', 0.3, 0.5) * (height - columns - above), 0.2, 0.55));
+  // As many on each side as make arches a little higher than wide.
+  const unit = sides === 4 ? h.base / 4 : 1;
+  const count = unit * clamp(round((PI * (1 + half) * tiers) / (0.85 * (height - columns - above) * sides * unit)), ceil(6 / (sides * unit)), floor(24 / (sides * unit)));
+  const deep = d.between('deep', 0.03, 0.06);
+  const look = { ...h.arch, pier: d.between('pier', 0.12, 0.2), head: d.between('head', 0.65, 0.85), rim: h.plain ? 0 : d.one('rim', [0, 0.025, 0.035]), ...(filled && { foliage: foliageOf(h, 0.12) }) };
+  return {
+    bell: null, bead: cordOf(h, part(h, height, 0.12)),
+    niches: {
+      plan: 'rings', half, sides, count, bow: d.between('bow', 0.8, 1.5), open: h.plain ? 0 : d.one('open', [0, 1, 1]), deep,
+      neck: columns ? { height: columns, deep, column: d.between('column', 0.05, 0.08) } : null,
+      tiers: shares.map((times) => ({ ...look, height: tidy(share * times), plate: tidy(clamp(0.06 * share * times, 0.02, 0.05)) })),
+      face: wall ? { height: tidy(above), rim: max(look.rim, 0.035), foliage: foliageOf(h, 0.3 * above) } : null,
+    },
+  };
 }
 
 /** A block that is rounded in below, down to the neck. Boughs grow on its sides, or tongues hang over the neck, and foliage fills what is left. */
@@ -675,7 +667,7 @@ function plainAgain(habits: Habits): Raw {
     }
     case 'arches': { // one tier, with arches as narrow as flutes
       const many = inStep(h, 18, 24);
-      const tier = (height: number): Storey => ({ bell: null, bead: ringed(1), niches: [{ ...h.arch, foils: 1, sides: many, count: 1, height: tidy(height), plate: 0, step: 0, out: d.between('last lean', 0.14, 0.22), pier: 0.24, spring: 0.6, crown: 0.97, deep: 0.08, rim: 0 }], abacus: { ...slab(h, 1.34, thin, { plan: 'round' }) } });
+      const tier = (height: number): Storey => ({ bell: null, bead: ringed(1), niches: { plan: 'rings', half: tidy(1 + d.between('last lean', 0.14, 0.22)), sides: many, count: 1, open: 0, tiers: [{ ...h.arch, height: tidy(height), plate: 0, spring: 0.6, pier: 0.16, head: 0.85 }] }, abacus: slab(h, 1.34, thin, { plan: 'round' }) });
       return keeps === 'nothing' ? tier(0.8 * tall) : stack(keeps === 'leaves' ? dressed({ bell: smooth(0.55 * tall), bead: ringed() }) : plinth(), tier(0.5 * tall));
     }
     case 'casket': { // no more than a bowl
@@ -929,7 +921,7 @@ function build(habits: Habits, age: number): Raw {
       );
     }
     case 'arches': {
-      const on = (storey: Storey) => under(storey, spreadOf(storey) + over);
+      const on = (storey: Storey) => under(storey, (storey.niches as Record<string, number>).half + over);
       return grown(
         () => on(arches(h, 0.85 * tall, 1)),
         () => on(arches(h, tall, 2)),

@@ -1,13 +1,15 @@
 // Capitals as in the Alhambra: tiers of niches, cubes that are rounded in below, ribbons and straps, and foliage that fills a field.
 import { describe, expect, it } from 'vitest';
 import { arabesque, within, type Field } from '../src/model/arabesque.ts';
+import { curved, half as halfArch } from '../src/model/arch.ts';
 import { build, type Capital } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
 import type { Flat, Piece } from '../src/model/flat.ts';
-import { cubeSettings, boughSettings, foliageSettings, nicheSettings, readPreset, tongueSettings } from '../src/model/preset.ts';
+import type { Point } from '../src/model/mesh.ts';
+import { boughSettings, cubeSettings, faceSettings, foliageSettings, neckSettings, nicheSettings, readPreset, tierSettings, tongueSettings } from '../src/model/preset.ts';
 import type { Raw } from '../src/model/settings.ts';
 import { lattice } from '../src/model/straps.ts';
-import { highest, least, lowest, middle, most, named, part, points, preset } from './measure.ts';
+import { least, middle, most, named, part, points, preset } from './measure.ts';
 
 const errors = (raw: Raw) => check(build(raw)).findings.flatMap(({ level, at, code }) => (level === 'error' ? [`${at} ${code}`] : []));
 type Table = Record<string, readonly [number, number, number, ...unknown[]]>;
@@ -20,36 +22,136 @@ const square = ([x, , z]: number[]) => Math.max(Math.abs(x), Math.abs(z));
 const half = (capital: Capital, name: RegExp) => most(capital, name, square);
 const tall = (capital: Capital, name: RegExp) => most(capital, name, ([, y]) => y) - least(capital, name, ([, y]) => y);
 
-describe('niches', () => {
-  const slab = { plan: 'square', half: 1.6 };
-  const fans = { sides: 8, count: 2, panels: {}, foliage: {} };
-  const wall = { sides: 4, count: 3, middle: 0.5, corner: 0.6, rise: 0.7, foils: 2, fold: 1, out: 0, height: 1, panels: {}, foliage: {} };
-  const tier = (niche: object): Raw => ({ bell: null, niches: [niche], abacus: slab });
-
-  it.each([['fans', fans], ['an upright wall', wall]])('break at neither end of any slider: %s', (_, niche) => {
-    expect(broken(nicheSettings, (changed) => tier({ ...niche, ...changed }))).toEqual([]);
-    for (const key of ['panels', 'foliage']) expect(broken(foliageSettings, (changed) => tier({ ...niche, [key]: changed })), key).toEqual([]);
-  });
-
-  it('fit any number of sides and arches', () => {
-    for (const sides of [3, 4, 6, 12]) for (const count of [1, 2, 3, 6]) for (const corner of [0, 1]) for (const out of [0, 0.3]) {
-      expect(errors(tier({ sides, count, corner, out, fold: 1, foils: 1 + (count % 3), columns: sides % 2 })), `${sides} sides, ${count} arches, corner ${corner}, out ${out}`).toEqual([]);
+describe('half an arch', () => {
+  it('is drawn with compasses, and its two halves meet in a point, unless it is round', () => {
+    for (const tip of [0, 0.4, 0.8, 1]) {
+      const arch = halfArch({ pier: 0.2, spring: 0.1, tip }, 1, 0, 5);
+      const radius = 0.8 * (1 + 3 * (1 - tip)); // the further its centre lies beyond the middle, the more pointed it is
+      for (const [v, y] of curved(arch)) expect(Math.hypot(v - 0.2 - radius, y - arch.springs), `tip ${tip}`).toBeCloseTo(radius, 6);
+      for (const [v, y] of curved(arch)) expect(arch.by(y), `tip ${tip}`).toBeCloseTo(v, 6);
+      const slope = (arch.at(1) - arch.at(0.999)) / 0.001;
+      if (tip === 1) expect(slope).toBeLessThan(0.01);
+      else expect(slope).toBeGreaterThan(0.4 * (1 - tip));
     }
   });
 
-  it('lead from a round neck to a square slab, each tier from the edge of the one below', () => {
-    const capital = build({ bell: null, bead: null, niches: [{ ...fans, step: 0.1, out: 0.2, plate: 0 }, { ...wall, step: 0.05, plate: 0 }], abacus: slab });
-    const foot = ([x, y, z]: number[]) => (y < 1e-6 ? round([x, y, z]) : 0);
-    expect(most(capital, /^niches\.0\/(side|column)/, foot) * Math.cos(Math.PI / 8)).toBeCloseTo(1.1, 2);
-    expect(half(capital, /^niches\.0\/side/)).toBeCloseTo(1.3, 2);
-    expect(half(capital, /^niches\.1\/side/)).toBeCloseTo(1.35, 2);
-    expect(lowest(part(capital, 'niches.1/core'))).toBeCloseTo(highest(part(capital, 'niches.0/core')), 5);
+  it('gets lower where there is no room, and a longer leg where there is more than it needs', () => {
+    const [low, high] = [1, 5].map((point) => halfArch({ pier: 0.2, spring: 0.5, tip: 1 }, 1, 0, point));
+    expect(low.springs).toBeCloseTo(0.5, 6);
+    expect(high.springs).toBeCloseTo(4.2, 6);
+  });
+});
+
+describe('niches', () => {
+  const slab = { plan: 'square', half: 1.8 };
+  const on = (niches: Raw): Raw => ({ bell: null, bead: null, niches, abacus: slab });
+  const leafy = { foliage: {} };
+  const grids: [string, { plan: 'square' | 'rings'; open?: number; neck?: Raw; tiers: Raw[]; face?: Raw }][] = [
+    ['the grid of the Alhambra', { plan: 'square', neck: leafy, tiers: [{ rim: 0.03, ...leafy }, {}, leafy, {}], face: leafy }],
+    ['rings whose legs run down', { plan: 'rings', neck: leafy, tiers: [{ rim: 0.03 }, leafy, {}], face: leafy }],
+    ['rings on plates', { plan: 'rings', open: 0, tiers: [{ rim: 0.03, ...leafy }, { rim: 0.03 }] }],
+  ];
+
+  it.each(grids)('break at neither end of any slider: %s', (_, niches) => {
+    const { plan, neck, face, tiers } = niches;
+    expect(broken(nicheSettings[plan], (changed) => on({ ...niches, ...changed }))).toEqual([]);
+    expect(broken(tierSettings, (changed) => on({ ...niches, tiers: tiers.map((tier) => ({ ...tier, ...changed })) })), 'tiers').toEqual([]);
+    const grown = (part: Raw | undefined, foliage: Raw) => (part?.foliage ? { ...part, foliage } : part);
+    expect(broken(foliageSettings, (foliage) => on({ ...niches, neck: grown(neck, foliage), tiers: tiers.map((tier) => grown(tier, foliage)), face: grown(face, foliage) })), 'foliage').toEqual([]);
+    if (neck) expect(broken(neckSettings, (changed) => on({ ...niches, neck: { ...neck, ...changed } })), 'neck').toEqual([]);
+    if (face) expect(broken(faceSettings, (changed) => on({ ...niches, face: { ...face, ...changed } })), 'face').toEqual([]);
   });
 
-  it('may not be where a cube, a block or volutes are', () => {
-    expect(() => readPreset({ niches: [{}], cube: {} })).toThrow(/Leave out one of the two/);
-    expect(() => readPreset({ core: 'oblong', niches: [{}] })).toThrow(/no block or volutes/);
+  it('fit any number of sides, legs and tiers', () => {
+    for (const sides of [3, 4, 7, 12]) for (const count of [1, 2, 5]) for (const open of [0, 1]) for (const tiers of [1, 2, 4]) for (const face of [null, {}]) {
+      const what = `${sides} sides, ${count} legs, ${tiers} tiers, open ${open}, ${face ? 'with' : 'without'} a face`;
+      expect(errors(on({ plan: 'rings', sides, count, open, tiers: Array(tiers).fill({ rim: 0.02 }), face })), what).toEqual([]);
+    }
+  });
+
+  /** At each corner of the grid, two legs stand on the outer corners of a flat square that juts out beyond the arches. On the plate, a rosette is under it. */
+  const onSquare = ([x, , z]: Point) => {
+    const [near, far] = [Math.abs(x), Math.abs(z)].sort((a, b) => a - b);
+    return Math.hypot(near - 1.58 / 1.5, far - (1.58 / 1.5) * (2 - Math.SQRT1_2)) < 1e-4;
+  };
+
+  it.each(grids)('hang together, for every leg stands on the point of an arch, and no arch ends without a leg on it: %s', (_, { plan, open, tiers }) => {
+    const all = tiers.map(() => ({ height: 0.5, plate: 0.05 }));
+    const capital = build(on({ plan, ...(open !== undefined && { open }), tiers: all }));
+    const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+    const same = (a: Point, b: Point) => apart(a, b) < 1e-4;
+    const far = (line: Point[], from: Point) => Math.max(...line.map((corner) => apart(corner, from)));
+    /** The corners of each part of a tier at some height, but not those where the part goes on below. */
+    const ends = (k: number, what: string, y: number) => named(capital, new RegExp(`^niches\\.tiers\\.${k}/${what}`)).map(({ mesh }) => points(mesh)).map((corners) =>
+      corners.filter((corner) => Math.abs(corner[1] - y) < 1e-5 && !corners.some((other) => other[1] < y - 1e-5 && same(other, corner))));
+    for (let k = 1; k < all.length; k++) {
+      const point = 0.5 * k - 0.05;
+      // The front of a leg ends above in a line from one point to the next, so its tips are the two corners there that are furthest apart.
+      const tips = [...ends(k - 1, 'niche', point).flat(), ...ends(k - 1, 'leg', point).flatMap((line) => line.filter((corner) => far(line, corner) > Math.max(...line.map((other) => far(line, other))) - 1e-5))];
+      const legs = ends(k, '(niche|leg)', 0.5 * k);
+      expect(Math.min(tips.length, legs.length), `tier ${k}`).toBeGreaterThan(0);
+      const loose = legs.filter((leg) => !leg.some((corner) => tips.some((tip) => same(tip, corner))));
+      expect(plan === 'square' && k === 1 ? loose.filter((leg) => !leg.some(onSquare)) : loose, `legs of tier ${k}`).toEqual([]);
+      const bare = tips.filter((tip) => !legs.some((leg) => leg.some((corner) => same(tip, corner))));
+      // In the grid, some arches meet their own mirror image, in front or at a corner. No leg stands there.
+      expect(plan === 'square' ? bare.filter(([x, , z]) => Math.min(Math.abs(x), Math.abs(z), Math.abs(Math.abs(x) - Math.abs(z))) > 1e-5) : bare, `points of tier ${k - 1}`).toEqual([]);
+    }
+  });
+
+  it.each(grids)('do not reach into each other where they meet, even if legs are thin and walls lie deep: %s', (_, { plan, open, tiers }) => {
+    const thin = { plan, ...(open !== undefined && { open }), deep: 0.08, tiers: tiers.map(() => ({ height: 0.5, pier: 0.1 })) };
+    for (const sides of plan === 'square' ? [{}] : [{ sides: 3 }, { sides: 4, count: 2 }, { sides: 12, count: 1 }]) {
+      const capital = build(on({ ...thin, ...sides }));
+      tiers.forEach((_, k) => {
+        /** What someone sees who looks up at the feet of each part: triangles, which all run the same way round. */
+        const feet = named(capital, new RegExp(`^niches\\.tiers\\.${k}/(niche|leg)`)).map(({ name, mesh }) => {
+          const corners = points(mesh);
+          const foot = Math.min(...corners.map(([, y]) => y));
+          const triangles = Array.from({ length: mesh.indices.length / 3 }, (_, i) => [0, 1, 2].map((j) => corners[mesh.indices[3 * i + j]]));
+          return { name, triangles: triangles.filter((triangle) => triangle.every(([, y]) => y < foot + 1e-5)) };
+        });
+        const side = (p: number[], a: Point, b: Point) => (b[0] - a[0]) * (p[1] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]);
+        const isIn = (p: number[], [a, b, c]: Point[]) => { const all = [side(p, a, b), side(p, b, c), side(p, c, a)]; return Math.min(...all) > 1e-7 || Math.max(...all) < -1e-7; };
+        const shared = feet.flatMap(({ name, triangles }) => triangles.flatMap((triangle) =>
+          [[1, 1, 1], [8, 1, 1], [1, 8, 1], [1, 1, 8]].flatMap((weights) => {
+            const p = [0, 2].map((q) => triangle.reduce((sum, corner, j) => sum + (weights[j] * corner[q]) / weights.reduce((a, b) => a + b), 0));
+            return feet.filter((other) => other.name !== name && other.triangles.some((triangle) => isIn(p, triangle))).map((other) => `${name} and ${other.name}`);
+          })));
+        expect([...new Set(shared)], `${JSON.stringify(sides)}, tier ${k}`).toEqual([]);
+      });
+    }
+  });
+
+  it('have legs that run down through two tiers, unless each tier stands on a plate', () => {
+    const lowest = (open: number) => [0, 1, 2].map((k) => least(build(on({ plan: 'rings', open, tiers: Array(3).fill({ height: 0.5 }) })), new RegExp(`^niches\\.tiers\\.${k}/niche`), ([, y]) => y));
+    lowest(0).forEach((y, k) => expect(y).toBeCloseTo(0.5 * k, 5));
+    lowest(1).forEach((y, k) => expect(y).toBeCloseTo(0.5 * Math.max(0, k - 1), 5));
+  });
+
+  it('lead from a round neck to the outline of a slab', () => {
+    const capital = build(on({ plan: 'rings', half: 1.5, sides: 4, count: 3, open: 0, deep: 0.05, tiers: [{}, {}], face: { deep: 0.03 } }));
+    // The wall behind the lowest legs has twelve sides, and each of them touches the neck.
+    expect(most(capital, /^niches\.tiers\.0\/wall/, round) * Math.cos(Math.PI / 12)).toBeCloseTo(1, 5);
+    expect(half(capital, /^niches\.face\/side/)).toBeCloseTo(1.5, 5);
+    expect(half(capital, /^niches\.tiers\.1\/niche/)).toBeCloseTo(1.47, 5);
+  });
+
+  it('have foliage on the neck that fills the first niches too, which then have none of their own', () => {
+    for (const sides of [3, 4, 5]) for (const tiers of [1, 2, 3]) for (const face of [null, {}]) {
+      const capital = build(on({ plan: 'rings', sides, neck: { height: 0.5, foliage: { size: 0.1 } }, tiers: Array(tiers).fill({ foliage: {} }), face }));
+      const what = `${sides} sides, ${tiers} tiers, ${face ? 'with' : 'without'} a face`;
+      const tops = most(capital, /^niches\.neck\.foliage/, ([, y]) => y);
+      if (tiers > 1 || !face) expect(tops, what).toBeGreaterThan(0.55);
+      else expect(tops, what).toBeGreaterThan(0.4); // the only tier lies in the face, where no niches are
+      expect(named(capital, /^niches\.tiers\.0\.foliage/), what).toEqual([]);
+    }
+  });
+
+  it('may not be where a cube, a block or volutes are, and the grid of the Alhambra has four tiers', () => {
+    expect(() => readPreset({ niches: {}, cube: {} })).toThrow(/Leave out one of the two/);
+    expect(() => readPreset({ core: 'oblong', niches: 'rings' })).toThrow(/no block or volutes/);
     expect(() => readPreset({ cube: {}, volutes: { attach: 'corner' } })).toThrow(/no block or volutes/);
+    expect(() => readPreset({ niches: { plan: 'square', tiers: [{}, {}] } })).toThrow(/four tiers, not 2/);
   });
 });
 
@@ -136,9 +238,24 @@ describe('measured against the plate of Goury and Jones', () => {
 
   it('the capital of the Court of the Fish Pond, no. 1', () => {
     const niches = build(preset('alhambra-niches'));
-    [0.92, 0.545, 0.534, 1.09].forEach((high, k) => near(tall(niches, new RegExp(`^niches\\.${k}/core`)), high, `height of tier ${k}`));
-    near(half(niches, /^niches\.3\/side/), 1.6, 'half the width of the block');
+    const low = (name: RegExp) => least(niches, name, ([, y]) => y);
+    near(half(niches, /^niches\.neck\/column/), 1.03, 'half the width of the neck');
+    near(half(niches, /^niches\.tiers\.0\/sill/), 1.115, 'half its width where the legs stand on it');
+    near(low(/^niches\.tiers\.0\/leg/), 0.92, 'feet of the first tier');
+    near(low(/^niches\.tiers\.1\/leg/), 1.475, 'feet of the second tier');
+    near(low(/^niches\.face\/side/), 1.99, 'feet of the third tier');
+    near(low(/^niches\.tiers\.3\/niche/), 1.99, 'feet of the legs that run up through the fourth');
+    near(most(niches, /^niches\.face\/side/, ([, y]) => y), 3.09, 'top of the block');
+    near(half(niches, /^niches\.face\/side/), 1.58, 'half the width of the block');
     near(half(niches, /^abacus\/torus/), 1.75, 'half the width of the round');
     near(half(niches, /^abacus\/flat-3/), 1.98, 'half the width at the top');
+    // The face of the block: where its openings are, and up to where.
+    const front = points(part(niches, 'niches.face/side-03')).filter(([, , z]) => z > 1.58);
+    const open = (x: number) => Math.min(...front.filter((point) => Math.abs(point[0] - x) < 0.005).map(([, y]) => y));
+    near(open(0), 2.47, 'point of the arch in the middle');
+    for (const way of [-1, 1]) near(open(0.746 * way), 2.9, 'points of the tall arches');
+    // Two legs hang between any two columns, with a small niche between them. That is from the other drawing, for the plate has a single leg there.
+    expect(named(niches, /^niches\.neck\/column/)).toHaveLength(8);
+    expect(named(niches, /^niches\.tiers\.0\/sill/)).toHaveLength(8);
   });
 });

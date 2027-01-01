@@ -351,7 +351,8 @@ function grown(circles: Circle[], field: Field, turns: number, thick: number): S
   const sprigs: Sprig[] = [];
   const edges: Edge[][] = [];
   const begins = beginsOf(field);
-  for (const { of, foot, across } of paired(circles)) {
+  const waiting = paired(circles);
+  for (const { of, foot, across } of waiting) {
     const radius = min(...of.map(({ radius }) => radius));
     // It can peel off any curl, or come out between the two of a pair.
     const starts = [...begins, ...sprigs.flatMap(({ curls, notch, far }, i): Start[] => [
@@ -405,8 +406,13 @@ function grown(circles: Circle[], field: Field, turns: number, thick: number): S
         offer({ curls: [curled(of[0], tip, on, angle, turning, turns, thick)], far: 0 }, 1e3 - free, () => centre);
       }
     }
-    sprigs.push(best!);
-    edges.push(edgesOf(best!.curls));
+    if (!best) {
+      // Something that does not belong to the field lies between the two, so each grows by itself.
+      waiting.push(...of.map((circle) => ({ of: [circle], foot: circle.centre })));
+      continue;
+    }
+    sprigs.push(best);
+    edges.push(edgesOf(best.curls));
     if (begin && begins.includes(begin)) begins.splice(begins.indexOf(begin), 1);
   }
   return sprigs;

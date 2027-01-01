@@ -1,31 +1,19 @@
 {
   "title": "Moorish, after the Court of the Fish Pond",
-  "note": "Four tiers of small niches lead from a round shaft to a square block. Each stands on the points of the arches below it.",
+  "note": "Four tiers of small niches lead from a round shaft to a square block. Their legs stand on the points of the arches below, and the longest run down through two tiers.",
   "bell": null,
   "bead": { "size": 0.28 },
-  "niches": [
-    {
-      "sides": 8, "count": 1, "height": 0.92, "plate": 0.03, "step": 0, "out": 0, "pier": 0.19, "crown": 1, "spring": 0.95, "deep": 0.11, "rim": 0,
-      "columns": 1,
-      "panels": { "size": 0.13 }
-    },
-    {
-      "sides": 8, "count": 2, "height": 0.545, "step": 0.06, "out": 0.18, "pier": 0.22, "crown": 0.98, "spring": 0.5, "deep": 0.1, "rim": 0.04,
-      "panels": { "size": 0.12 }
-    },
-    {
-      "sides": 4, "count": 3, "middle": 1.62, "corner": 1.1, "height": 0.534, "step": 0.05, "out": 0.2, "pier": 0.2, "crown": 0.97, "spring": 0.4,
-      "deep": 0.24, "fold": 1, "rim": 0,
-      "panels": { "size": 0.13 },
-      "foliage": { "size": 0.12 }
-    },
-    {
-      "sides": 4, "count": 3, "middle": 0.38, "corner": 0.56, "rise": 0.72, "foils": 2, "height": 1.09, "plate": 0.06, "step": 0.03, "out": 0,
-      "pier": 0.27, "crown": 0.9, "spring": 0.22, "deep": 0.21, "fold": 1, "rim": 0.05,
-      "panels": { "size": 0.13 },
-      "foliage": { "size": 0.13, "thick": 1 }
-    }
-  ],
+  "niches": {
+    "plan": "square", "half": 1.5825, "hang": 0.07, "deep": 0.04,
+    "neck": { "height": 0.92, "deep": 0.085, "column": 0.066, "foliage": { "size": 0.13 } },
+    "tiers": [
+      { "height": 0.555, "plate": 0.035, "spring": 0.25, "tip": 0.4, "pier": 0.24, "head": 0.78, "rim": 0.032 },
+      { "height": 0.515, "plate": 0.025, "spring": 0.2, "tip": 0.78, "pier": 0.13, "head": 0.8 },
+      { "height": 0.48, "plate": 0.025, "spring": 0.3, "tip": 0.9, "pier": 0.14, "head": 0.58 },
+      { "height": 0.43, "plate": 0.0, "spring": 0.3, "tip": 0.9, "pier": 0.14, "head": 0.53 }
+    ],
+    "face": { "height": 0.19, "deep": 0.035, "pier": 0.235, "rim": 0.045, "foliage": { "size": 0.13, "thick": 1 } }
+  },
   "abacus": {
     "plan": "square",
     "half": 1.6,

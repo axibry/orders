@@ -293,26 +293,49 @@ export const echinusSettings = {
   eggs: [0, 0, 32, 'eggs carved into it, with darts between them; 0 leaves it plain'],
 } as const satisfies Table;
 
-/** A tier of niches, as in the Alhambra and under the domes of Islam. Its piers stand on the edge of what is below, lean out and meet in arches. */
+/** Tiers of niches, as in the Alhambra and under the domes of Islam, with a table for each way in which their legs can stand. */
 export const nicheSettings = {
+  /** The grid of the Alhambra's largest capitals, from a neck with eight sides to a square block. It has four tiers, and always a face. */
+  square: {
+    half: [1.58, 1.4, 1.9, 'half the width of the block; the grid on which the legs stand is drawn to fit'],
+    hang: [0.075, 0, 0.11, 'half the width of what hangs between two columns: two legs with a niche between them, or a single leg at 0'],
+    deep: [0.04, 0.01, 0.1, 'how far walls lie behind the arches in front of them'],
+  },
+  /** Rings of legs, which begin as a circle and end as the outline of a slab. It can have any number of tiers. */
+  rings: {
+    half: [1.5, 0.6, 3, 'half the width at the top, from the middle of one side to that of the other'],
+    sides: [4, 3, 32, 'number of sides at the top'],
+    count: [3, 1, 8, 'legs on each side; there are at least six all round'],
+    bow: [1, 0.5, 2.5, 'how the tiers share the way out: at 1 all lean out alike, above that the upper ones more'],
+    open: [1, 0, 1, 'at 1, legs run down through two tiers, and the niches between them are open; at 0, every tier stands on a plate'],
+    deep: [0.04, 0.01, 0.1, 'how far walls lie behind the arches in front of them'],
+  },
+} as const satisfies Record<string, Table>;
+
+/** One tier of them, from the feet of its legs to those of the next. */
+export const tierSettings = {
   height: [0.5, 0.15, 2, 'height of the tier'],
-  plate: [0.045, 0, 0.2, 'height of the plate that covers it, which is part of that; 0 leaves it out'],
-  sides: [8, 3, 24, 'number of its sides; the middle of one faces the viewer'],
-  step: [0.05, 0, 0.3, 'how far its foot stands out from what is below'],
-  out: [0.2, 0, 0.6, 'how far its piers open out to the front, like fans, from their feet to where the arches meet; at 0, it is an upright wall'],
-  count: [2, 1, 12, 'arches on each side'],
-  middle: [1, 0.3, 4, 'width of the arch in the middle, if they are an odd number, compared with the others; with a width of its own, its niche has a flat back'],
-  corner: [0, 0, 4, 'width of an arch that lies across each corner, compared with the others; at 0, a pier stands there'],
-  rise: [0, 0, 1, 'at 1, wide arches are higher than narrow ones; at 0, all have the same curves, and wide ones a lintel between them'],
-  pier: [0.25, 0.08, 0.7, 'width of the piers at their feet, as a share of the way from one to the next'],
-  crown: [0.95, 0.3, 1, 'height of the arches, as a share of that of the tier'],
-  spring: [0.3, 0, 0.95, 'how much of that is upright at least; arches curve as compasses draw them, or less if there is no room'],
-  tip: [1, 0, 1, 'outline of the arches, from pointed (0) to round (1)'],
-  foils: [1, 1, 4, 'steps in which wide arches close, with a shoulder between two of them'],
-  deep: [0.1, 0, 0.4, 'how deep the niches are at their feet'],
-  fold: [0, 0, 1, 'at 1, the backs of the niches are folded, so that they meet in a crease; behind an arch with shoulders, a small pier stands there and carries a niche of its own'],
-  rim: [0.03, 0, 0.1, 'width of the border along the arches; 0 leaves it out'],
-  columns: [0, 0, 1, 'at 1, small columns take the place of the piers, up to where the arches spring'],
+  plate: [0.03, 0, 0.15, 'how far the feet of the next tier stand above its arches: on a plate, or on the points if there is none'],
+  spring: [0.3, 0, 0.9, 'how much of an arch is upright at least; it curves as compasses draw it, or less if there is no room'],
+  tip: [0.6, 0, 1, 'outline of the arches, from pointed (0) to round (1)'],
+  pier: [0.15, 0.05, 0.45, 'half the width of a leg, as a share of the way from its middle to the point of an arch'],
+  head: [0.75, 0.3, 1, 'height of the panels at the back of its niches, as a share of that of the arches'],
+  rim: [0, 0, 0.08, 'width of the border along its arches, where legs have a front; 0 leaves it out'],
+} as const satisfies Table;
+
+/** A wall below them, with small columns in front of it. What grows on it fills the first niches as well. */
+export const neckSettings = {
+  height: [0.5, 0.1, 2, 'height of the wall below the first tier'],
+  deep: [0.04, 0.01, 0.12, 'how far it lies behind the legs above it, and so how deep the first niches are'],
+  column: [0.07, 0, 0.2, 'half the width of the small columns under the legs; 0 leaves them out'],
+} as const satisfies Table;
+
+/** An upright face in front of the last niches. */
+export const faceSettings = {
+  height: [0.2, 0.02, 2, 'how high it rises above the last tier'],
+  deep: [0.035, 0.01, 0.1, 'how far it stands out in front of the niches'],
+  pier: [0.235, 0.1, 0.45, 'half the width of a leg, as a share of the way from its middle to the point of an arch'],
+  rim: [0.05, 0, 0.1, 'width of the border along its lower edge, round all the openings; 0 leaves it out'],
 } as const satisfies Table;
 
 /** A cube whose lower part is rounded in, so that it leads from a round neck to a square slab. */
@@ -380,8 +403,10 @@ export type Ring = Values<typeof ringSettings> & { hanging: boolean };
 export type Frieze = OneOf<typeof friezeSettings, 'kind'>;
 export type Echinus = Values<typeof echinusSettings>;
 export type Foliage = Values<typeof foliageSettings>;
-/** A tier of niches can have foliage at their backs, and on the stone above them. */
-export type Niche = Values<typeof nicheSettings> & { panels: Foliage | null; foliage: Foliage | null };
+type Grown = { foliage: Foliage | null };
+type Grid = OneOf<typeof nicheSettings, 'plan'>;
+/** Tiers from the bottom up, on a neck or on whatever is below. */
+export type Niches = Grid & { neck: (Values<typeof neckSettings> & Grown) | null; tiers: (Values<typeof tierSettings> & Grown)[]; face: (Values<typeof faceSettings> & Grown) | null };
 export type Boughs = Values<typeof boughSettings>;
 export type Tongues = Values<typeof tongueSettings>;
 export type Cube = Values<typeof cubeSettings> & { tongues: Tongues | null; boughs: Boughs | null; foliage: Foliage | null };
@@ -412,8 +437,7 @@ export interface Preset {
   rings: Ring[];
   friezes: Frieze[];
   echinus: Echinus | null;
-  /** From the bottom up. */
-  niches: Niche[];
+  niches: Niches | null;
   cube: Cube | null;
   block: Block | null;
   volutes: Volutes | null;
@@ -438,9 +462,13 @@ export const allTables: TableAt[] = [
   { at: 'rings.0.', table: ringSettings },
   ...kinds('friezes.0.', friezeSettings),
   { at: 'echinus.', table: echinusSettings },
-  { at: 'niches.0.', table: nicheSettings },
-  { at: 'niches.0.panels.', table: foliageSettings },
-  { at: 'niches.0.foliage.', table: foliageSettings },
+  ...kinds('niches.', nicheSettings),
+  { at: 'niches.neck.', table: neckSettings },
+  { at: 'niches.neck.foliage.', table: foliageSettings },
+  { at: 'niches.tiers.0.', table: tierSettings },
+  { at: 'niches.tiers.0.foliage.', table: foliageSettings },
+  { at: 'niches.face.', table: faceSettings },
+  { at: 'niches.face.foliage.', table: foliageSettings },
   { at: 'cube.', table: cubeSettings },
   { at: 'cube.tongues.', table: tongueSettings },
   { at: 'cube.boughs.', table: boughSettings },
@@ -466,11 +494,15 @@ export function tablesIn(preset: Preset): (TableAt & { title: string; values: ob
     ...rings.map((ring, i): (typeof all)[number] => [`Ring ${i}`, `rings.${i}.`, ringSettings, ring]),
     ...friezes.map((frieze, i): (typeof all)[number] => [`Frieze ${i}, ${frieze.kind}`, `friezes.${i}.`, friezeSettings[frieze.kind], frieze]),
     ['Echinus', 'echinus.', echinusSettings, echinus],
-    ...niches.flatMap((tier, i): typeof all => [
-      [`Niches ${i}`, `niches.${i}.`, nicheSettings, tier],
-      ['Foliage in them', `niches.${i}.panels.`, foliageSettings, tier.panels],
-      ['Foliage above them', `niches.${i}.foliage.`, foliageSettings, tier.foliage],
+    ['Niches', 'niches.', nicheSettings[niches?.plan ?? 'square'], niches],
+    ['Neck below them', 'niches.neck.', neckSettings, niches?.neck],
+    ['Foliage on it', 'niches.neck.foliage.', foliageSettings, niches?.neck?.foliage],
+    ...(niches?.tiers ?? []).flatMap((tier, i): typeof all => [
+      [`Tier ${i}`, `niches.tiers.${i}.`, tierSettings, tier],
+      ['Foliage in its niches', `niches.tiers.${i}.foliage.`, foliageSettings, tier.foliage],
     ]),
+    ['Face of the block', 'niches.face.', faceSettings, niches?.face],
+    ['Foliage on it', 'niches.face.foliage.', foliageSettings, niches?.face?.foliage],
     ['Cube', 'cube.', cubeSettings, cube],
     ['Tongues below it', 'cube.tongues.', tongueSettings, cube?.tongues],
     ['Boughs on it', 'cube.boughs.', boughSettings, cube?.boughs],
@@ -561,11 +593,21 @@ function read(raw: Raw, under: string, all: string[]): Preset {
   });
 
   const foliage = (at: string, given: unknown) => (given ? numbers(`${at}.`, given, foliageSettings) : null);
-  if (raw.niches !== undefined && !Array.isArray(raw.niches)) problems.push('niches: expected a list of tiers, from the bottom up');
-  const niches = (Array.isArray(raw.niches) ? raw.niches : []).map((tier: unknown, i): Niche => {
-    const grown = isObject(tier) ? tier : {};
-    return { ...numbers(`niches.${i}.`, tier, nicheSettings, ['panels', 'foliage']), panels: foliage(`niches.${i}.panels`, grown.panels), foliage: foliage(`niches.${i}.foliage`, grown.foliage) };
-  });
+  const readNiches = (given: unknown): Niches => {
+    const { all, values } = kindOf<Grid>('niches', given, 'plan', nicheSettings, ['neck', 'tiers', 'face']);
+    const grown = <T extends Table>(at: string, given: unknown, table: T) => ({ ...numbers(`${at}.`, given, table, ['foliage']), foliage: foliage(`${at}.foliage`, isObject(given) && given.foliage) });
+    const isSquare = values.plan === 'square';
+    const tiers = all.tiers ?? Array.from({ length: isSquare ? 4 : 1 }, () => ({}));
+    if (!Array.isArray(tiers) || !tiers.length) problems.push('niches.tiers: expected a list of tiers, from the bottom up');
+    else if (isSquare && tiers.length !== 4) problems.push(`niches.tiers: the grid of the Alhambra has four tiers, not ${tiers.length}. Use "plan": "rings" for any other number`);
+    return {
+      ...values,
+      neck: all.neck ? grown('niches.neck', all.neck, neckSettings) : null,
+      tiers: (Array.isArray(tiers) ? tiers : []).map((tier: unknown, i) => grown(`niches.tiers.${i}`, tier, tierSettings)),
+      face: all.face || isSquare ? grown('niches.face', all.face ?? {}, faceSettings) : null,
+    };
+  };
+  const niches = raw.niches ? readNiches(raw.niches) : null;
   const readCube = (given: Raw): Cube => ({
     ...numbers('cube.', given, cubeSettings, ['tongues', 'boughs', 'foliage']),
     tongues: given.tongues ? numbers('cube.tongues.', given.tongues, tongueSettings) : null,
@@ -574,7 +616,7 @@ function read(raw: Raw, under: string, all: string[]): Preset {
   });
   if (raw.cube && !isObject(raw.cube)) problems.push('cube: expected an object');
   const cube = isObject(raw.cube) ? readCube(raw.cube) : null;
-  const between = [niches.length && 'niches', cube && 'cube'].filter(Boolean);
+  const between = [niches && 'niches', cube && 'cube'].filter(Boolean);
   if (between.length > 1) problems.push('cube: it lies on a bell, where the niches are. Leave out one of the two');
   if (between.length && (core === 'oblong' || volutes)) problems.push(`${between[0]}: this lies between a bell and an abacus, where no block or volutes can be`);
 
@@ -685,14 +727,21 @@ export function randomMoorish(seed: number): Raw {
   const pick = picks(seed);
   const chance = (what: string) => randomFor(`${seed} ${what}`)();
   const maybe = (at: string, table: Table) => (chance(at) < 0.5 ? pick(at, table) : null);
-  const tiers = Array.from({ length: 1 + Math.floor(3 * chance('niches')) }, (_, i) => `niches.${i}.`);
+  const grown = (at: string, table: Table) => ({ ...pick(at, table), foliage: maybe(`${at}foliage.`, foliageSettings) });
+  const plan = chance('plan') < 0.4 ? 'square' : 'rings';
+  const tiers = plan === 'square' ? 4 : 1 + Math.floor(3 * chance('niches'));
   return {
     title: `Random ${seed}, Moorish`,
     seed,
     bell: chance('bell') < 0.5 ? { height: 0.8, neck: 1, taper: 0, flare: 0 } : null,
     ...(chance('cube') < 0.5
       ? { cube: { ...pick('cube.', cubeSettings), tongues: maybe('cube.tongues.', tongueSettings), boughs: maybe('cube.boughs.', boughSettings), foliage: maybe('cube.foliage.', foliageSettings) } }
-      : { niches: tiers.map((at) => ({ ...pick(at, nicheSettings), panels: maybe(`${at}panels.`, foliageSettings), foliage: maybe(`${at}foliage.`, foliageSettings) })) }),
+      : { niches: {
+        plan, ...pick('niches.', nicheSettings[plan]),
+        neck: chance('neck') < 0.5 ? grown('niches.neck.', neckSettings) : null,
+        tiers: Array.from({ length: tiers }, (_, i) => grown(`niches.tiers.${i}.`, tierSettings)),
+        face: plan === 'square' || chance('face') < 0.5 ? grown('niches.face.', faceSettings) : null,
+      } }),
     abacus: { plan: 'square', half: 1.6 },
   };
 }

@@ -155,7 +155,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, ni
     bearing = { half: foot + echinus.out, deep: foot + echinus.out };
     lowest = { half: foot, cornice: [bearing.half, top] };
   }
-  if (niches.length) {
+  if (niches) {
     const tiers = nichesOn(niches, top, bearing.half);
     solids.push(...tiers.solids);
     attached.push(...tiers.attached);
