@@ -94,6 +94,8 @@ The [README](README.md) says what this is and how to run it.
 
 ## Before you finish
 
+Each of these uses all cores, so run one after the other.
+
 1. `npm test` takes about two and a half minutes on four cores.
 2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Eleven are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 13, 75, 114, 143, 150, 153, 188, 215, 273, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
 3. `npm run orders -- fuzz moorish:1..300` takes about 20 seconds, and `npm run orders -- fuzz lost:1..100` about a minute. None may fail.

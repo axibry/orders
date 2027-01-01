@@ -106,6 +106,7 @@ const FINEST = 0.2; // the same for the gaps that get a leaf
 const SHORT = 0.45; // how far a spray begins to spread before the middle of its circle, as a share of the radius
 const SLIGHTEST = 0.02; // radius of the smallest curl that a fern can have
 const NEAR = 0.3; // how far apart two circles may be that make a pair, as a share of the smaller one
+const REACH = 5; // how long a leaf in a gap can be, as a share of the radius of the gap. Gaps that are further from any curl or stem stay empty
 
 const angleOf = ([x, y]: Flat, [u, v]: Flat) => atan2(y - v, x - u);
 const apart = ([x, y]: Flat, [u, v]: Flat) => hypot(x - u, y - v);
@@ -133,7 +134,7 @@ function curls({ size, turns, thick, buds, relief }: Foliage, field: Field, circ
   const back = sprigs.map((sprig, i) => ({ ...sprig, i })).sort((a, b) => b.far - a.far);
   return [
     ...back.flatMap(({ stem, i }) => (stem ? [stemOf(`stem-${i}`, stem, 0.16 * size, 0.6 * relief)] : [])).reverse(),
-    ...(edges.length ? gaps.map((gap, i) => small(`leaf-${i}`, gap, edges, buds, 0.8 * relief)) : []),
+    ...(edges.length ? gaps.flatMap((gap, i) => small(`leaf-${i}`, gap, edges, buds, 0.8 * relief) ?? []) : []),
     ...back.flatMap(({ curls, i }) => curls.flatMap((curl, k) => [band(`curl-${i}-${k}`, curl, turns, relief), eye(`eye-${i}-${k}`, curl, thick, relief)])),
   ];
 }
@@ -185,7 +186,7 @@ function sprays({ size, spray, buds, relief }: Foliage, field: Field, circles: C
     const straight = angleOf(centre, from);
     const tip: Flat = [centre[0] + 0.95 * radius * cos(straight), centre[1] + 0.95 * radius * sin(straight)];
     const long = apart(from, tip);
-    if (long > 5 * radius) continue;
+    if (long > REACH * radius) continue;
     const reach = 0.35 * long;
     const line = lineOf((t) => curve(from, [from[0] + reach * way[0], from[1] + reach * way[1]], [tip[0] - reach * cos(straight), tip[1] - reach * sin(straight)], tip, t), 0, 1);
     pieces.unshift(ivy(`leaf-${i}`, line, clamp(1 - (1.9 * radius) / long, 0.15, 0.75), 0.55 * buds * radius, 0.9 * relief));
@@ -242,7 +243,7 @@ export function ferns({ size, turns, thick, buds, relief }: Foliage, given: Fiel
     if (buds) gaps.push(...gapsIn(field, taken, head.radius).filter(({ centre: [x], radius }) => x && radius > 0.3 * head.radius && radius < 0.7 * head.radius).slice(0, 1));
   }
   const right = [
-    ...gaps.map((gap, i) => small(`leaf-${i}`, gap, edgesOf(curls), buds, 0.8 * relief)),
+    ...gaps.flatMap((gap, i) => small(`leaf-${i}`, gap, edgesOf(curls), buds, 0.8 * relief) ?? []),
     ...curls.flatMap((curl, i) => [band(`curl-${i}`, curl, turns, relief), eye(`eye-${i}`, curl, thick, relief)]),
   ];
   return right.flatMap((piece) => [piece, { ...mirrored(piece), name: `${piece.name}-left` }]).map((piece, lobe) => ({ ...piece, lobe }));
@@ -518,15 +519,17 @@ function ivy(name: string, line: Line, share: number, wide: number, relief: numb
   };
 }
 
-/** A small leaf that peels off the nearest curl and bends into a gap. */
-function small(name: string, { centre, radius }: Circle, edges: Edge[], share: number, relief: number): Piece {
+/** A small leaf that peels off the nearest curl and bends into a gap, if that is near enough. */
+function small(name: string, { centre, radius }: Circle, edges: Edge[], share: number, relief: number): Piece | undefined {
   const { from, way, side } = peeled(edges, centre, 0.7 * radius);
   // Its tip lies at the far side of the gap, and a little further on along the curl.
   const straight = angleOf(centre, from);
   const heading = atan2(way[1], way[0]);
   const bend = side * min(0.7, abs(heading - straight));
   const tip: Flat = [centre[0] + 0.95 * radius * cos(straight - bend), centre[1] + 0.95 * radius * sin(straight - bend)];
-  const reach = 0.45 * apart(from, tip);
+  const long = apart(from, tip);
+  if (long > REACH * radius) return;
+  const reach = 0.45 * long;
   return blade(name, lineOf((t) => curve(from, [from[0] + reach * way[0], from[1] + reach * way[1]], [tip[0] - 0.7 * reach * cos(straight), tip[1] - 0.7 * reach * sin(straight)], tip, t), 0, 1), 0.7 * share * radius, relief);
 }
 

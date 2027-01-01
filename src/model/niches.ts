@@ -520,7 +520,11 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
       attach(around(source(k), 'sill', here.filter(hangs).map(({ legs, point }) => sill(legs.map((leg) => arch(k, leg, point)), legs, rims[k]))));
     }
     // What grows on the neck fills the first niches as well.
-    if (foliage && (k || !neck?.foliage)) attach(around(`${source(k)}.foliage`, 'leaf', here.filter(({ single }) => !single).flatMap((niche) => inNiche(niche, foliage))));
+    if (foliage && (k || !neck?.foliage)) {
+      const leaves = here.filter(({ single }) => !single).map((niche) => inNiche(niche, foliage));
+      // All niches of a ring are of one kind. If one of them is too narrow for foliage, none has any.
+      if (niches.plan === 'square' || leaves.every(({ length }) => length)) attach(around(`${source(k)}.foliage`, 'leaf', leaves.flat()));
+    }
   });
   // Under a niche between two legs that hang, there is stone.
   const shields = plan.niches.filter(hangs).map(({ legs: [a, b] }) => prism([a, b, [0, 0]], feet[0], roofs[0]));

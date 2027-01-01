@@ -147,6 +147,15 @@ describe('niches', () => {
     }
   });
 
+  it('have foliage in all niches of a ring or in none, though those at the corners of a slab are wider', () => {
+    const filled = [3, 4, 5, 6, 7, 8].map((count) => {
+      const capital = build(on({ plan: 'rings', sides: 4, count, half: 1.5, tiers: Array(3).fill({ pier: 0.15, foliage: { size: 0.1 } }), face: {} }));
+      const ahead = named(capital, /^niches\.tiers\.2\.foliage/).map(({ mesh }) => middle(mesh)).filter(([x, , z]) => z > Math.abs(x));
+      return new Set(ahead.map(([x]) => Math.floor((x / 1.5 + 1) * (count / 2)))).size; // each takes up the same share of the front
+    });
+    expect(filled).toEqual([3, 4, 0, 0, 0, 0]);
+  });
+
   it('may not be where a cube, a block or volutes are, and the grid of the Alhambra has four tiers', () => {
     expect(() => readPreset({ niches: {}, cube: {} })).toThrow(/Leave out one of the two/);
     expect(() => readPreset({ core: 'oblong', niches: 'rings' })).toThrow(/no block or volutes/);
@@ -210,6 +219,16 @@ describe('foliage', () => {
     const count = (size: number) => arabesque({ ...look, size }, field).filter(({ name }) => name.startsWith('eye-')).length;
     expect(count(0.08)).toBeGreaterThan(2 * count(0.16));
     expect(arabesque(look, { ...field, inside: () => 0.001 })).toEqual([]);
+  });
+
+  it('sends no long leaves down a pier that has no room for curls', () => {
+    const face: Flat[] = [[-1, 0], [-0.9, 0], [-0.9, 1], [0.9, 1], [0.9, 0], [1, 0], [1, 1.5], [-1, 1.5]];
+    const inside = within([face]);
+    const pieces = arabesque(look, { inside, low: 0, high: 1.5, half: 1, roots: [[0, 1]] });
+    for (const piece of pieces) for (const [x, y] of outline(piece)) {
+      expect(inside(x, y), piece.name).toBeGreaterThan(-0.02);
+      expect(y, piece.name).toBeGreaterThan(0.7);
+    }
   });
 });
 
