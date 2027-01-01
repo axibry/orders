@@ -72,7 +72,7 @@ export const foliageSettings = {
   turns: [1.2, 0.8, 2.5, 'how often each winds round its eye'],
   thick: [0.8, 0.4, 1, 'width of the leaves, as a share of the room between their turns'],
   spray: [0, 0, 7, 'pointed leaves that spread from one point in the place of each curl, like ivy; 0 leaves it a curl'],
-  leaves: [1, 0, 1, 'size of the small leaves in the gaps; 0 leaves them out'],
+  buds: [1, 0, 1, 'size of the small leaves in the gaps; 0 leaves them out'],
   relief: [0.04, 0.02, 0.1, 'how far it stands out'],
 } as const satisfies Table;
 
@@ -638,22 +638,24 @@ function read(raw: Raw, under: string, all: string[]): Preset {
   return preset;
 }
 
+/** Every number of a table picked at random. Each has a random sequence of its own, so a new setting leaves all others as they were. */
+const picks = (seed: number) => (at: string, table: Table): Raw =>
+  Object.fromEntries(
+    Object.entries(table).map(([key, [normal, min, max]]) => {
+      const next = randomFor(`${seed} ${at}${key}`);
+      // What is off unless asked for stays off half of the time, because that is a case of its own.
+      if (normal === min && next() < 0.5) return [key, min];
+      return [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))];
+    }),
+  );
+
 /**
  * A preset with every number picked at random, however odd the result. For finding settings that break something.
  * Half of them are no more than a bell with leaves and an abacus. The others mix whatever parts one capital can have. Friezes, and
  * capitals on top of each other, only make sense if somebody plans them, so those are left to the lost civilizations.
- * Each choice has a random sequence of its own, so a new setting leaves all others as they were.
  */
 export function randomPreset(seed: number): Raw {
-  const pick = (at: string, table: Table): Raw =>
-    Object.fromEntries(
-      Object.entries(table).map(([key, [normal, min, max]]) => {
-        const next = randomFor(`${seed} ${at}${key}`);
-        // What is off unless asked for stays off half of the time, because that is a case of its own.
-        if (normal === min && next() < 0.5) return [key, min];
-        return [key, whole.has(key) ? Math.round(mix(min, max, next())) : Number(mix(min, max, next()).toFixed(3))];
-      }),
-    );
+  const pick = picks(seed);
   const chance = (what: string) => randomFor(`${seed} ${what}`)();
   const oneOf = <T>(what: string, options: T[]) => options[Math.floor(chance(what) * options.length)];
   const rings = 1 + Math.floor(chance('rings') * 3);
@@ -675,5 +677,22 @@ export function randomPreset(seed: number): Raw {
     ...(chance('echinus') < 0.5 && { echinus: pick('echinus.', echinusSettings) }),
     ...(kind ? { creatures: { kind, ...pick('creatures.', creatureSettings[kind]) } } : attach && { volutes: { attach, ...pick('volutes.', voluteSettings[attach]) } }),
     abacus: plan ? { plan, ...pick('abacus.', abacusSettings[plan]), ...(chance('flower') < 0.5 && { flower: pick('abacus.flower.', flowerSettings) }) } : null,
+  };
+}
+
+/** The same for what can take the place of a bell, as in the Alhambra: tiers of niches, or a carved cube. */
+export function randomMoorish(seed: number): Raw {
+  const pick = picks(seed);
+  const chance = (what: string) => randomFor(`${seed} ${what}`)();
+  const maybe = (at: string, table: Table) => (chance(at) < 0.5 ? pick(at, table) : null);
+  const tiers = Array.from({ length: 1 + Math.floor(3 * chance('niches')) }, (_, i) => `niches.${i}.`);
+  return {
+    title: `Random ${seed}, Moorish`,
+    seed,
+    bell: chance('bell') < 0.5 ? { height: 0.8, neck: 1, taper: 0, flare: 0 } : null,
+    ...(chance('cube') < 0.5
+      ? { cube: { ...pick('cube.', cubeSettings), tongues: maybe('cube.tongues.', tongueSettings), boughs: maybe('cube.boughs.', boughSettings), foliage: maybe('cube.foliage.', foliageSettings) } }
+      : { niches: tiers.map((at) => ({ ...pick(at, nicheSettings), panels: maybe(`${at}panels.`, foliageSettings), foliage: maybe(`${at}foliage.`, foliageSettings) })) }),
+    abacus: { plan: 'square', half: 1.6 },
   };
 }

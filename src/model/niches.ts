@@ -346,8 +346,12 @@ function cellOf(opening: Opening, { slope, shell, deepest, pier, high, scale }: 
   // No cell may run into those of the next side.
   const back = min(shell - 0.01, max(deepest, (abs(middle) + wide + 0.01) / slope));
   const deep = shell - back;
-  /** Its stone reaches to that of its neighbours, or to where the next side begins. */
-  const limit = (way: number, z: number): Spot => [way * min(wide + pier + 0.003, slope * z - way * middle), z];
+  const thick = 0.42 * (shoulder?.[0] ?? 0); // half the width of the small pier that stands at the back of some
+  /** Its stone reaches to that of its neighbours, or to where the next side begins. Where that comes too near to its middle, it ends further in front. */
+  const limit = (way: number, z: number): Spot => {
+    const from = max(z, (way * middle + thick + TINY) / slope);
+    return [way * min(wide + pier + 0.003, slope * from - way * middle), from];
+  };
   /** A spot, or an edge, on the other side of its middle. */
   const mirror = ([x, z]: Spot): Spot => [-x, z];
   const mirrored = (edge: Edge): Edge => (y) => mirror(edge(y));
@@ -369,7 +373,6 @@ function cellOf(opening: Opening, { slope, shell, deepest, pier, high, scale }: 
   // Three cells: a low one on each side, and a tall one between them, which stands on a pier at the back. Two half arches rise from that to
   // the shoulders of the opening, and carry the walls of the tall cell.
   const [below, above] = shoulder;
-  const thick = 0.42 * below; // half the width of the pier
   const point = min(0.9 * thick, 0.45 * deep); // how far it stands out
   const low = (y: number) => clamp((wide - half(y)) / (wide - below));
   const tall = (y: number) => clamp(1 - half(y) / above);

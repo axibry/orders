@@ -51,9 +51,13 @@ export function within(outlines: Flat[][]) {
   };
 }
 
+/** The size of the cells in which a field is searched: so many across its shorter side, or fewer if the other is very long. */
+const cellOf = ({ low, high, half }: Field, across: number) => max(min(half, high - low), max(half, high - low) / 30) / across;
+
 /** The same field, but how far inside a point lies is read from a table, because it will be asked for many times. */
-function tabled({ inside, low, high, half, roots }: Field): Field {
-  const cell = min(half, high - low) / 40;
+function tabled(field: Field): Field {
+  const { inside, low, high, half, roots } = field;
+  const cell = cellOf(field, 40);
   const [across, up] = [ceil(half / cell) + 1, ceil((high - low) / cell) + 1];
   const table = Float64Array.from({ length: (across + 1) * (up + 1) }, (_, k) => inside((k % (across + 1)) * cell, low + floor(k / (across + 1)) * cell));
   return {
@@ -100,6 +104,7 @@ const HUB = 0.12; // radius of its middle line at the eye, as a share of that at
 const LEAST = 0.4; // radius of the smallest curls, as a share of that of the largest
 const FINEST = 0.2; // the same for the gaps that get a leaf
 const SHORT = 0.45; // how far a spray begins to spread before the middle of its circle, as a share of the radius
+const SLIGHTEST = 0.02; // radius of the smallest curl that a fern can have
 const NEAR = 0.3; // how far apart two circles may be that make a pair, as a share of the smaller one
 
 const angleOf = ([x, y]: Flat, [u, v]: Flat) => atan2(y - v, x - u);
@@ -108,10 +113,11 @@ const wayOf = ({ right }: Line, t: number): Flat => { const [u, v] = right(t); r
 
 /** What fills a field: pieces from back to front, in lobes that read as one thing each. */
 export function arabesque(look: Foliage, given: Field): (Piece & { lobe: number })[] {
-  const { size, leaves } = look;
+  const { size, buds } = look;
+  if (min(given.half, (given.high - given.low) / 2) < FINEST * size) return []; // no room for anything
   const field = tabled(given);
   const circles = packed(field, size);
-  const gaps = leaves ? gapsIn(field, circles, size) : [];
+  const gaps = buds ? gapsIn(field, circles, size) : [];
   const right = (look.spray ? sprays : curls)(look, field, circles, gaps.filter(({ centre }) => centre[0]));
   const middle = gaps.filter(({ centre }) => !centre[0]).map((gap, i) => bud(`bud-${i}`, gap, field, circles, look));
   // A stem that runs up the middle is its own mirror image.
@@ -120,20 +126,20 @@ export function arabesque(look: Foliage, given: Field): (Piece & { lobe: number 
 }
 
 /** Leaves that wind into curls, one in each circle, and small ones in the gaps. */
-function curls({ size, turns, thick, leaves, relief }: Foliage, field: Field, circles: Circle[], gaps: Circle[]): Piece[] {
+function curls({ size, turns, thick, buds, relief }: Foliage, field: Field, circles: Circle[], gaps: Circle[]): Piece[] {
   const sprigs = grown(circles, field, turns, thick);
   const edges = edgesOf(sprigs.flatMap(({ curls }) => curls));
   // What springs from something lies behind it.
   const back = sprigs.map((sprig, i) => ({ ...sprig, i })).sort((a, b) => b.far - a.far);
   return [
     ...back.flatMap(({ stem, i }) => (stem ? [stemOf(`stem-${i}`, stem, 0.16 * size, 0.6 * relief)] : [])).reverse(),
-    ...(edges.length ? gaps.map((gap, i) => small(`leaf-${i}`, gap, edges, leaves, 0.8 * relief)) : []),
+    ...(edges.length ? gaps.map((gap, i) => small(`leaf-${i}`, gap, edges, buds, 0.8 * relief)) : []),
     ...back.flatMap(({ curls, i }) => curls.flatMap((curl, k) => [band(`curl-${i}-${k}`, curl, turns, relief), eye(`eye-${i}-${k}`, curl, thick, relief)])),
   ];
 }
 
 /** Sprays of pointed leaves on stalks, like ivy, one in each circle. Their stems branch off each other. */
-function sprays({ size, spray, leaves, relief }: Foliage, field: Field, circles: Circle[], gaps: Circle[]): Piece[] {
+function sprays({ size, spray, buds, relief }: Foliage, field: Field, circles: Circle[], gaps: Circle[]): Piece[] {
   const stems: Line[] = [];
   const branches = new Set<Line>(); // of other stems
   const begins = beginsOf(field);
@@ -182,7 +188,7 @@ function sprays({ size, spray, leaves, relief }: Foliage, field: Field, circles:
     if (long > 5 * radius) continue;
     const reach = 0.35 * long;
     const line = lineOf((t) => curve(from, [from[0] + reach * way[0], from[1] + reach * way[1]], [tip[0] - reach * cos(straight), tip[1] - reach * sin(straight)], tip, t), 0, 1);
-    pieces.unshift(ivy(`leaf-${i}`, line, clamp(1 - (1.9 * radius) / long, 0.15, 0.75), 0.55 * leaves * radius, 0.9 * relief));
+    pieces.unshift(ivy(`leaf-${i}`, line, clamp(1 - (1.9 * radius) / long, 0.15, 0.75), 0.55 * buds * radius, 0.9 * relief));
   }
   // What branches off something lies behind it.
   return [...stems.map((line, i) => stemOf(`stem-${i}`, line, 0.16 * size, 0.6 * relief, branches.has(line) ? 0.7 : 1)).reverse(), ...pieces];
@@ -193,10 +199,11 @@ function sprays({ size, spray, leaves, relief }: Foliage, field: Field, circles:
  * young ferns. Where there is room below as well, each also winds out at its foot, so that it makes an S, like the feathers in the niches of
  * the Alhambra.
  */
-export function ferns({ size, turns, thick, leaves, relief }: Foliage, given: Field): (Piece & { lobe: number })[] {
+export function ferns({ size, turns, thick, buds, relief }: Foliage, given: Field): (Piece & { lobe: number })[] {
+  if (min(given.half, given.high - given.low) < SLIGHTEST) return [];
   const field = tabled(given);
   const { inside, low, high, half, roots: [[, foot]] } = field;
-  const cell = min(half, high - low) / 40;
+  const cell = cellOf(field, 40);
   /** The largest circle with its middle between two heights. Where several places have as much room, the one nearest to the height `to` is best. */
   const largest = (from: number, until: number, most: number, to: number) => {
     let best: Circle = { centre: [0, 0], radius: 0 };
@@ -207,7 +214,7 @@ export function ferns({ size, turns, thick, leaves, relief }: Foliage, given: Fi
     return best;
   };
   const head = largest(low, high, size, high);
-  if (head.radius < 0.02) return [];
+  if (head.radius < SLIGHTEST) return [];
   const heel = largest(low, head.centre[1] - 2.3 * head.radius, 0.85 * head.radius, low);
   const curls: Curl[] = [];
   const gaps: Circle[] = [];
@@ -232,18 +239,19 @@ export function ferns({ size, turns, thick, leaves, relief }: Foliage, given: Fi
     const { curl } = ways.reduce((a, b) => (b.worth > a.worth ? b : a));
     curls.push(curl);
     const taken = [head, ...evenly(12).map((t): Circle => ({ centre: curl.line.at(t * ENTERS), radius: curl.half(t * ENTERS) }))];
-    if (leaves) gaps.push(...gapsIn(field, taken, head.radius).filter(({ centre: [x], radius }) => x && radius > 0.3 * head.radius && radius < 0.7 * head.radius).slice(0, 1));
+    if (buds) gaps.push(...gapsIn(field, taken, head.radius).filter(({ centre: [x], radius }) => x && radius > 0.3 * head.radius && radius < 0.7 * head.radius).slice(0, 1));
   }
   const right = [
-    ...gaps.map((gap, i) => small(`leaf-${i}`, gap, edgesOf(curls), leaves, 0.8 * relief)),
+    ...gaps.map((gap, i) => small(`leaf-${i}`, gap, edgesOf(curls), buds, 0.8 * relief)),
     ...curls.flatMap((curl, i) => [band(`curl-${i}`, curl, turns, relief), eye(`eye-${i}`, curl, thick, relief)]),
   ];
   return right.flatMap((piece) => [piece, { ...mirrored(piece), name: `${piece.name}-left` }]).map((piece, lobe) => ({ ...piece, lobe }));
 }
 
 /** Circles that fill the right half of a field, from the largest down, each as near to a root as it can be. */
-function packed({ inside, low, high, half, roots }: Field, size: number) {
-  const cell = min(half, high - low) / 40;
+function packed(field: Field, size: number) {
+  const { inside, low, high, half, roots } = field;
+  const cell = cellOf(field, 40);
   const spots: { at: Flat; free: number }[] = [];
   for (let x = cell; x < half; x += cell) for (let y = low + cell; y < high; y += cell) {
     const free = min(inside(x, y), x);
@@ -254,8 +262,9 @@ function packed({ inside, low, high, half, roots }: Field, size: number) {
 }
 
 /** What is left between the circles: the largest spots first, some of them in the middle. */
-function gapsIn({ inside, low, high, half }: Field, circles: Circle[], size: number) {
-  const cell = min(half, high - low) / 60;
+function gapsIn(field: Field, circles: Circle[], size: number) {
+  const { inside, low, high, half } = field;
+  const cell = cellOf(field, 60);
   const spots: { at: Flat; free: number }[] = [];
   for (let x = 0; x < half; x += cell) for (let y = low + cell / 2; y < high; y += cell) {
     let free = inside(x, y);
@@ -516,10 +525,10 @@ function small(name: string, { centre, radius }: Circle, edges: Edge[], share: n
 }
 
 /** A bud in the middle, which points to where there is most room. */
-function bud(name: string, { centre: [x, y], radius }: Circle, field: Field, circles: Circle[], { leaves, spray, relief }: Foliage): Piece {
+function bud(name: string, { centre: [x, y], radius }: Circle, field: Field, circles: Circle[], { buds, spray, relief }: Foliage): Piece {
   const free = (y: number) => min(field.inside(x, y), ...circles.map(({ centre, radius }) => apart([x, y], centre) - radius));
   const way = free(y + 1.3 * radius) >= free(y - 1.3 * radius) - 1e-6 ? 1 : -1;
-  const wide = 0.8 * leaves * radius;
+  const wide = 0.8 * buds * radius;
   if (spray) return ivy(name, lineOf((t) => [0, y + way * radius * mix(-0.95, 1.2, t)], 0, 1), 0, wide, relief);
   return {
     name,

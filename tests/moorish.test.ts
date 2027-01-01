@@ -63,6 +63,7 @@ describe('a cube', () => {
     for (const [key, table] of Object.entries({ tongues: tongueSettings, boughs: boughSettings, foliage: foliageSettings })) {
       expect(broken(table, (changed) => on({ ...ornate, [key]: changed })), key).toEqual([]);
       expect(errors(on({ [key]: {} })), `${key} alone`).toEqual([]);
+      expect(errors({ ...on({ [key]: {} }), bell: null }), `${key} right above the bead`).toEqual([]);
     }
   });
 
@@ -83,7 +84,7 @@ describe('a cube', () => {
 });
 
 describe('foliage', () => {
-  const look = { size: 0.16, turns: 1.2, thick: 0.8, spray: 0, leaves: 1, relief: 0.04 };
+  const look = { size: 0.16, turns: 1.2, thick: 0.8, spray: 0, buds: 1, relief: 0.04 };
   const arch: Flat[] = [[-0.6, 0], [0.6, 0], [0.6, 0.5], ...Array.from({ length: 20 }, (_, i): Flat => [0.6 * Math.cos((Math.PI * (i + 1)) / 21), 0.5 + 0.6 * Math.sin((Math.PI * (i + 1)) / 21)]), [-0.6, 0.5]];
   const field: Field = { inside: within([arch]), low: 0, high: 1.1, half: 0.6, roots: [[0, 0]] };
   const outline = ({ at, rows }: Piece): Flat[] => rows.flatMap((t) => [-1, 0, 1].map((a) => at(a, t)));

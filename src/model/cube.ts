@@ -83,12 +83,13 @@ export function cubeOn(cube: Cube, foot: number, below: (down: number) => number
     return on(cut, grows, y, x, off).point;
   };
 
+  const deep = min(DEEP, (0.6 * level ** 2) / max(0.01, half - start)); // no deeper than the bowl is round, where it curves most
   const root = start * sin(eighth / 2); // half way between two tongues
   const sheet = ornament(cube, { high: height, width: (y) => reach(cuts(y).cut), root, level });
   // What is joined reads as one thing, without a line where its pieces meet.
   const joined = new Map<string, Grown[]>();
   for (const piece of sheet) joined.set(piece.part, [...(joined.get(piece.part) ?? []), piece]);
-  const meshes = [...joined].map(([name, pieces]) => ({ name, source: pieces[0].of, lobe: pieces[0].lobe, mesh: merge(pieces.map((piece) => solidOf(piece, place, DEEP, 4, 'upright'))) }));
+  const meshes = [...joined].map(([name, pieces]) => ({ name, source: pieces[0].of, lobe: pieces[0].lobe, mesh: merge(pieces.map((piece) => solidOf(piece, place, deep, 4, 'upright'))) }));
   const two = (k: number) => String(k).padStart(2, '0');
   const grown = Array.from({ length: sides }, (_, k) => meshes.map(({ name, source, lobe, mesh }): Solid => ({ name: `cube/${two(k)}/${name}`, source, lobe: 1024 * k + lobe, mesh: turned(mesh, k * 2 * eighth) })));
   const tongue = cube.tongues && tongueOf(cube.tongues, start, 0.8 * root);
@@ -110,12 +111,13 @@ export function cubeOn(cube: Cube, foot: number, below: (down: number) => number
     const profile = evenly(along).map((t) => {
       const angle = mix(PI / 2, -under, t);
       const r = neck - inside + ((out + inside) * cos(angle)) / cos(under);
-      return { r, y: (rise * (sin(angle) + sin(under))) / (1 + sin(under)), arch: hollow * sin(PI * clamp((r - neck) / out)), half: mix(wide, keel, smooth(0, 0.9, t)) };
+      const high = t < 1 ? { y: (rise * (sin(angle) + sin(under))) / (1 + sin(under)), arch: hollow * sin(PI * clamp((r - neck) / out)) } : { y: 0, arch: 0 }; // rounded off, those would leave a gap
+      return { r, ...high, half: mix(wide, keel, smooth(0, 0.9, t)) };
     });
     const at = (i: number, j: number, height: 'face' | 'hollow' | 'keel'): Point => {
       const { r, y, arch, half } = profile[j];
       const x = i < beside ? mix(-half, -keel, i / beside) : i > beside + middle ? mix(keel, half, (i - beside - middle) / beside) : mix(-keel, keel, (i - beside) / middle);
-      const round = height === 'face' ? sqrt(max(0, 1 - abs(x / half) ** 2.5)) : 0;
+      const round = height === 'face' && i % across ? sqrt(max(0, 1 - abs(x / half) ** 2.5)) : 0; // 0 at its edges, without a rounding error
       const far = mix(min(r, until), r, round);
       const turn = x / far;
       return [far * sin(turn), foot + (height === 'keel' ? 0 : arch + round * max(0, y - arch)), far * cos(turn)];
@@ -221,10 +223,11 @@ function scrollOf([x, y]: Flat, size: number, start: number, way: number, turns:
 interface Part { name: string; pieces: Piece[]; middle?: boolean }
 
 /** The right half of the boughs: their parts from back to front, the outlines that foliage has to keep clear of, and where that can spring from. */
-function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, relief }: Boughs, { high, width, root, level }: Sheet): { parts: Part[]; outlines: Flat[][]; roots: Flat[] } {
+function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, ...look }: Boughs, { high, width, root, level }: Sheet): { parts: Part[]; outlines: Flat[][]; roots: Flat[] } {
   // The outer scroll lies at the corner, a little above where the side begins to stand upright.
   const wide = width(min(level + size, high));
   const r1 = min(size, 0.3 * wide, 0.2 * high);
+  const relief = min(look.relief, 0.5 * r1);
   const around = r1 * (1.05 + leaf);
   const y1 = clamp(rise * level + r1, 1.7 * r1, high - max(1.2 * r1, around) - 0.02);
   const eye1: Flat = [width(y1) - 1.25 * r1, y1];
@@ -306,7 +309,7 @@ function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, relief 
   for (const [name, [x, y], { eye: radius }] of [['eye-outer', eye1, outer] as const, ...(helix ? [['eye-inner', eye2, helix] as const] : [])]) {
     parts.push({ name, pieces: [{ name, rows: evenly(10).map((t) => (1 - cos(PI * t)) / 2), at: (a, t) => { const up = 2 * t - 1; return [x + a * radius * dome(up), y + radius * up]; }, relief: (a, t) => { const up = 2 * t - 1; return relief * (0.7 + 0.7 * sqrt(max(0, 1 - up * up - (a * dome(up)) ** 2))); } }] });
   }
-  if (collar) {
+  if (collar > 0.05) {
     const { line, half, tied } = bough;
     const speed = hypot(...([0, 1].map((q) => line.at(tied + 0.01)[q] - line.at(tied - 0.01)[q]) as Flat)) / 0.02;
     const long = (0.8 * collar * half(tied)) / speed;

@@ -9,10 +9,12 @@ const upTo = (last: number) => Array.from({ length: last }, (_, i) => i + 1);
 /** A preset, and all that it stands on, from the top down. */
 const storeys = (preset: Preset | null): Preset[] => (preset ? [preset, ...storeys(preset.on)] : []);
 const endsWithTowers = (seed: number) => peopleOf(seed).habits.endsWith('they built towers.');
+/** What it counts in. */
+const numberOf = (seed: number) => 4 + ['fours', 'fives', 'sixes', 'sevens', 'eights', 'nines', 'tens', 'elevens', 'twelves', 'thirteens'].findIndex((word) => peopleOf(seed).habits.includes(`counted in ${word},`));
 const endsPlainly = (seed: number) => peopleOf(seed).habits.includes('they gave up');
 
-// Together they have had every idea of what a capital is, every leaf, every ornament, and everything that falls from a slab. `npm run orders -- fuzz lost:1..100` tries more.
-it.each([16, 29, 30, 32, 54, 96, 98, 139, 225, 263, 275, 324, 396, 530, 1449])('starts low, builds towers only if that is its habit, and nothing that breaks or looks wrong: people %i', (seed) => {
+// Together they have had every idea of what a capital is, every leaf, arch and ornament, and everything that falls from a slab or grows on a casket. `npm run orders -- fuzz lost:1..100` tries more.
+it.each([16, 22, 24, 26, 29, 30, 31, 32, 54, 96, 98, 114, 125, 225, 263, 275, 324, 396, 530, 1449])('starts low, builds towers only if that is its habit, and nothing that breaks or looks wrong: people %i', (seed) => {
   const built = periods.map((period) => build(lostCapital(seed, period)));
   const wrong = built.flatMap((capital, i) => check(capital).findings.flatMap(({ level, at, code }) => (level === 'note' ? [] : [`${periods[i]} ${at} ${code}`])));
   expect(wrong).toEqual([]);
@@ -24,7 +26,7 @@ it.each([16, 29, 30, 32, 54, 96, 98, 139, 225, 263, 275, 324, 396, 530, 1449])('
 });
 
 // One for each idea of what a capital is, and for each thing that may be left of their carving: narrow leaves, their ornament, or nothing.
-it.each([4, 18, 28, 35, 42, 48, 50, 88, 102, 106, 107, 110, 111, 142, 151, 174, 185, 193, 195, 202, 212, 249, 271, 274, 355, 357, 390, 429, 456, 466, 473, 502, 526, 682, 773, 862, 866, 925, 3112])('ends lower and plainer than it was at its height, if it gave up ornament: people %i', (seed) => {
+it.each([4, 18, 28, 35, 42, 48, 50, 88, 95, 102, 106, 107, 110, 111, 142, 151, 174, 185, 193, 195, 202, 212, 249, 271, 274, 328, 355, 357, 390, 429, 456, 466, 473, 484, 502, 526, 682, 715, 773, 862, 866, 925, 1478, 3057, 3112])('ends lower and plainer than it was at its height, if it gave up ornament: people %i', (seed) => {
   const [high, late] = (['high', 'late'] as const).map((period) => build(lostCapital(seed, period)));
   expect(check(late).findings.filter(({ level }) => level !== 'note')).toEqual([]);
   expect(late.bearing.y - late.neck.y).toBeLessThan(high.bearing.y - high.neck.y);
@@ -32,8 +34,8 @@ it.each([4, 18, 28, 35, 42, 48, 50, 88, 102, 106, 107, 110, 111, 142, 151, 174, 
   const left = storeys(readPreset(lostCapital(seed, 'late')));
   expect(left.flatMap(({ rings, bead, echinus, abacus }) => [bead?.cuts, echinus?.eggs, abacus?.flower, abacus?.frieze, ...rings.flatMap(({ lobes, rib, rim }) => [lobes, rib, rim])]).filter(Boolean)).toEqual([]);
   expect(left.flatMap(({ friezes }) => friezes).length).toBe(/but their/.test(peopleOf(seed).habits) ? 1 : 0);
-  const number = 4 + ['fours', 'fives', 'sixes', 'sevens', 'eights', 'nines', 'tens', 'elevens', 'twelves', 'thirteens'].findIndex((word) => peopleOf(seed).habits.includes(`counted in ${word},`));
-  expect(left.flatMap(({ rings }) => rings).filter(({ count }) => count % number)).toEqual([]);
+  expect(left.flatMap(({ niches, cube }) => [cube?.tongues, cube?.boughs, cube?.foliage, ...niches.flatMap(({ panels, foliage, rim }) => [panels, foliage, rim])]).filter(Boolean)).toEqual([]);
+  expect(left.flatMap(({ rings }) => rings).filter(({ count }) => count % numberOf(seed))).toEqual([]);
 });
 
 describe('a people', () => {
@@ -49,10 +51,18 @@ describe('a people', () => {
     }
   });
 
+  it('has as many arches all round as it counts, or some times as many', () => {
+    const builders = upTo(400).filter((seed) => peopleOf(seed).habits.includes('arch upon arch'));
+    expect(builders.length).toBeGreaterThan(20);
+    for (const seed of builders) for (const period of periods) for (const { niches } of storeys(readPreset(lostCapital(seed, period)))) {
+      expect(niches.filter(({ sides, count, corner }) => (sides * (count + corner)) % numberOf(seed)), `${seed} ${period}`).toEqual([]);
+    }
+  });
+
   it('begins with the bare idea, and carves more as time goes on', () => {
     const carved = periods.map((period) => upTo(200).map((seed) =>
-      storeys(readPreset(lostCapital(seed, period))).reduce((sum, { rings, friezes, bead, echinus, volutes, creatures, abacus }) =>
-        sum + rings.length + friezes.length + [bead?.cuts, echinus?.eggs, volutes, creatures, abacus?.flower, abacus?.frieze].filter(Boolean).length, 0)));
+      storeys(readPreset(lostCapital(seed, period))).reduce((sum, { rings, friezes, bead, echinus, niches, cube, volutes, creatures, abacus }) =>
+        sum + rings.length + friezes.length + [bead?.cuts, echinus?.eggs, volutes, creatures, abacus?.flower, abacus?.frieze, cube?.tongues, cube?.boughs, cube?.foliage, ...niches.flatMap(({ panels, foliage }) => [panels, foliage])].filter(Boolean).length, 0)));
     expect(Math.max(...carved[0])).toBe(1);
     const [early, high, late] = carved.map((all) => all.reduce((sum, n) => sum + n) / all.length);
     expect(high).toBeGreaterThan(early + 1.5);

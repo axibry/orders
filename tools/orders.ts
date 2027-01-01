@@ -16,7 +16,7 @@ import { inkSettings, readInk, readView, shows, SMALL, viewSettings } from '../s
 import { build } from '../src/model/assemble.ts';
 import { check, type Report } from '../src/model/check.ts';
 import { found, findsOf, peopleOf } from '../src/model/invent.ts';
-import { allTables, randomPreset, readPreset, tablesIn } from '../src/model/preset.ts';
+import { allTables, randomMoorish, randomPreset, readPreset, tablesIn } from '../src/model/preset.ts';
 import { Mistake, whole } from '../src/model/settings.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -215,7 +215,7 @@ const commands: Record<string, Command> = {
 
   fuzz: {
     use: '[count or presets] [first seed]',
-    help: 'build random presets and look for broken ones; then use random:<seed> as a preset name. Or say which, such as lost:1..100',
+    help: 'build random presets and look for broken ones; then use random:<seed> as a preset name. Or say which, such as moorish:1..300',
     async run([what = '100', first = '1']) {
       const names = /^\d+$/.test(what) ? Array.from({ length: number(what) }, (_, i) => `random:${number(first) + i}`) : expanded(what);
       const jobs = Math.min(availableParallelism(), 8);
@@ -231,25 +231,35 @@ const commands: Record<string, Command> = {
 
 const presetNames = () => readdirSync(`${root}presets`).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
 
-/** The preset of a name that is not a file: random:<seed>, or a capital of a lost civilization. */
-const made = (name: string) => (/^random:\d+$/.test(name) ? randomPreset(number(name.slice(7))) : found(name));
+/** Makes a random preset from a number: any, or one with niches or a carved cube. */
+const randoms: Record<string, typeof randomPreset> = { random: randomPreset, moorish: randomMoorish };
 
-/** Numbers of peoples: one, or from one to another. */
+/** The preset of a name that is not a file: random:<seed>, moorish:<seed>, or a capital of a lost civilization. */
+function made(name: string) {
+  const [, kind, seed] = /^(random|moorish):(\d+)$/.exec(name) ?? [];
+  return kind ? randoms[kind](number(seed)) : found(name);
+}
+
+/** Numbers: one, or from one to another. */
 function seedsIn(range: string) {
   const [, from, to = from] = /^(\d+)(?:\.\.(\d+))?$/.exec(range) ?? fail(`Expected a number or a range such as 1..12, not ${range}`);
   return Array.from({ length: Math.max(0, number(to) - number(from) + 1) }, (_, i) => number(from) + i);
 }
 
-/** The names of single capitals that a name stands for: three for a people, such as lost:17, and more for a range of them. */
-const expanded = (name: string) => (/^lost:[\d.]+$/.test(name) ? seedsIn(name.slice(5)).flatMap((seed) => findsOf(seed).map(({ name }) => name)) : [name]);
+/** The names of single capitals that a name stands for: three for a people, such as lost:17, and more for a range of them, or of random ones. */
+function expanded(name: string) {
+  const [, kind, range] = /^(lost|random|moorish):([\d.]+)$/.exec(name) ?? [];
+  if (!kind) return [name];
+  return seedsIn(range).flatMap((seed) => (kind === 'lost' ? findsOf(seed).map(({ name }) => name) : [`${kind}:${seed}`]));
+}
 
-/** A name in presets/, a path to a JSON file, a picture saved by these tools, random:<seed>, or a capital of a people, such as lost:17-late. Options are laid on top. */
+/** A name in presets/, a path to a JSON file, a picture saved by these tools, random:<seed>, moorish:<seed>, or a capital of a people, such as lost:17-late. Options are laid on top. */
 function load(name: string | undefined, changed = true): Recipe {
   if (!name) fail(`Which preset? There are ${presetNames().join(', ')}`);
   let recipe: Recipe;
   if (name.endsWith('.png')) {
     recipe = recipeIn(readFileSync(name)) ?? fail(`${name} has no recipe in it, so it was not made by \`shot\``);
-  } else if (/^(random|lost):/.test(name)) recipe = { preset: made(name) ?? fail(`${name} is no single capital. Write random:<seed>, or a people and a period, such as ${findsOf(17).map(({ name }) => name).join(', ')}`) };
+  } else if (/^(random|moorish|lost):/.test(name)) recipe = { preset: made(name) ?? fail(`${name} is no single capital. Write random:<seed>, or a people and a period, such as ${findsOf(17).map(({ name }) => name).join(', ')}`) };
   else {
     const file = name.endsWith('.json') ? name : presetNames().includes(name) ? `${root}presets/${name}.json` : fail(`There is no preset called ${name}. There are ${presetNames().join(', ')}`);
     try {
@@ -453,7 +463,8 @@ else {
     if (name) console.log(`There is no command called ${name}.\n`);
     console.log(`npm run orders -- <command> [options]\n
 ${Object.entries(commands).map(([name, { use, help }]) => `  ${`${name} ${use}`.padEnd(46)}${help}`).join('\n')}\n
-A preset is a name in presets/, a JSON file, a picture made by \`shot\`, random:<seed>, or lost:<number>-early, -high or -late.\n
+A preset is a name in presets/, a JSON file, a picture made by \`shot\`, random:<seed>, moorish:<seed> (with niches or a
+carved cube), or lost:<number>-early, -high or -late.\n
   --set path=value   change a setting, as often as you like; \`settings\` lists the paths
   --show view        ${shows.join(', ')}
                      (why: outlines black, edges blue, folds red, lobes purple, seams green, creases orange;

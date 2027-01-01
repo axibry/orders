@@ -53,6 +53,7 @@ The [README](README.md) says what this is and how to run it.
 | Where does it break? | `extremes ionic volutes` draws every slider at both ends. Look at the picture too: it has shown flaws that no check saw. |
 | What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
 | Does the leaf still fit everywhere? | `fuzz 300`, then use `random:<seed>` as a preset |
+| Do niches and cubes still close, whatever their settings? | `fuzz moorish:1..300`, then use `moorish:<seed>` as a preset |
 | What do lost civilizations build, and does it stand? | `peoples 1..20`, `sheet lost:1..4`, `fuzz lost:1..100`, then use `lost:17-late` as a preset |
 
 - Every command takes `--set path=value`, and `--json` for output that is easy to read by program. It exits with 1 if something is broken.
@@ -78,7 +79,7 @@ The [README](README.md) says what this is and how to run it.
 - Niches follow the plans on the plates. Small piers stand on the edge of what is below. Half arches rise from them, each in an upright plane, and meet in points that hang in front. The piers of the next tier stand on those points. So a niche is a cell behind two half arches, and a tall one has a pier of its own at the back. When arches were only cut into a curved wall, the tall ones looked wrong at once, though every check was happy.
 - `arabesque` puts the largest curls that fit first, and lets stems find their way between them. For that it asks thousands of times how far a point lies inside the field, so this has to be fast.
 - A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
-- In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`.
+- In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`, and so have `arches` and `casket`, `an idea later still`.
 - Every people has a history. Early capitals are bare (`atFirst`), high ones show all its habits, and late ones join what was apart and are only a little taller. One people in ten ends with towers instead, and one in ten grows plain again (`plainAgain`). When the early ones were already rich and half of the late ones towered, nothing was left to marvel at. A plain ending has to be thin and fine where the beginning was heavy, or it looks as if they had learned nothing in between.
 - The checks only say that an invented capital stands. Whether it is any good, you have to see. Look at whole peoples side by side, a dozen at a time, with `sheet lost:1..4`. What helped most was weight: slabs thick enough for what they lie on, bands as high as their ornament needs, and nothing repeated without a change in size.
 - Whatever is drawn after a picture or a text goes into `SOURCES.md` in the same commit: plate or figure, a link, and what was taken from it. If nothing was followed, it says so. List only what you have really looked at.
@@ -93,7 +94,7 @@ The [README](README.md) says what this is and how to run it.
 
 1. `npm test` takes about two and a half minutes on four cores.
 2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Eleven are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 13, 75, 114, 143, 150, 153, 188, 215, 273, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
-3. `npm run orders -- fuzz lost:1..100` takes about a minute. None may fail.
+3. `npm run orders -- fuzz moorish:1..300` takes about 20 seconds, and `npm run orders -- fuzz lost:1..100` about a minute. None may fail.
 4. Look at `npm run orders -- sheet` and `npm run orders -- sheet lost:1..4`.
 
 Playwright is pinned to the version whose browser comes with Claude Code's cloud sessions. Elsewhere, run `npx playwright install chromium` once.

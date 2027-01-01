@@ -89,6 +89,8 @@ The three also have a history, much like real ones. The early capital is the bar
 
 Some histories end in another way. One people in ten builds towers. They were rare in the real world as well: Persepolis had them, and some late temples in Egypt. And one in ten grows plain again, like Doric capitals, or English ones at the end of the Middle Ages. Its last capital is low, with thin slabs and fine rings, and has one kind of carving at most: leaves as narrow as flutes, or a small band of its ornament. No. 28, Peronis, is one of those.
 
+About one people in eight builds as in the Alhambra. To some of them a capital is arch upon arch, like no. 24, Ashurma. To others it is a casket, with foliage all over it, like no. 36, Rasera.
+
 The page shows four peoples at a time, at `#lost`. On the command line, `lost:17` stands for all that people no. 17 built, and `lost:17-late` for one capital. What comes out is a preset like any other, so you can change it with sliders. To keep one, copy the preset from the page, or write it to a file:
 
 ```sh
