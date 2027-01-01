@@ -2,123 +2,18 @@
 // in its place, then an abacus. A capital can do without any of them but the neck.
 import { oblong } from './block.ts';
 import { doubleBull } from './bull.ts';
+import { cubeOn } from './cube.ts';
 import { carved, cushionOf, eggsOn } from './eggs.ts';
 import type { Piece } from './flat.ts';
 import { flowers } from './flower.ts';
-import { friezeOn, friezeOnFaces, pearls, uncut } from './frieze.ts';
+import { friezeOn, friezeOnFaces, friezeOnMolding, pearls, uncut } from './frieze.ts';
 import { clamp, mix, type RZ } from './math.ts';
-import { merge, patch, type Mesh, type Part, type Point } from './mesh.ts';
+import type { Mesh, Part } from './mesh.ts';
+import { nichesOn } from './niches.ts';
+import { alongRun, curve, lathe, planOf, sweep, type Run } from './plan.ts';
 import type { Abacus, Bell, Frieze, Molding, Preset } from './preset.ts';
 import type { Volute } from './spiral.ts';
 import { stalks } from './stalks.ts';
-
-/** One smooth stretch of an outline, from the bottom up. Two stretches meet in a hard edge. */
-type Run = RZ[];
-
-const AROUND = 192;
-const { PI, SQRT2, abs, asin, atan, ceil, cos, hypot, max, min, sign, sin, tan } = Math;
-
-const curve = (steps: number, f: (t: number) => RZ): Run => Array.from({ length: steps + 1 }, (_, k) => f(k / steps));
-
-/** Close an outline with flat lids, so that it becomes a solid. */
-const solid = (runs: Run[]): Run[] => {
-  const [first, last] = [runs[0][0], runs.at(-1)!.at(-1)!];
-  return [[[0, first[1]], first], ...runs, [last, [0, last[1]]]];
-};
-
-// Engravers rule flat bands with upright lines and curved ones with level lines, which tells them apart at a glance.
-const isCurved = (run: Run) => run.length > 2;
-const isLid = (run: Run) => !isCurved(run) && run[0][1] === run[1][1];
-const level = { rule: ([, y]: Point): [number, number] => [y, 0] };
-const lid = { lay: 'flat', rule: ([x, , z]: Point): [number, number] => [x, z] } as const;
-
-/** Spin an outline round the axis. */
-export const lathe = (runs: Run[]): Mesh =>
-  merge(
-    solid(runs).map((run) =>
-      patch(AROUND, run.length - 1, (i, j) => {
-        const angle = (((i % AROUND) / AROUND) * 2 - 1) * PI;
-        return [run[j][0] * sin(angle), run[j][1], run[j][0] * cos(angle)];
-      }, { wrap: true, ...(isCurved(run) ? level : isLid(run) ? lid : { lay: 'upright' }) }),
-    ),
-  );
-
-/** The outline of an abacus as seen from above: its sides, each from left to right as you face it, where a molding stands out by `out`. */
-type Plan = (out: number) => [x: number, z: number][][];
-
-const rectangle = (half: number, deep: number): ReturnType<Plan> => [[[-half, deep], [half, deep]], [[half, deep], [half, -deep]], [[half, -deep], [-half, -deep]], [[-half, -deep], [-half, deep]]];
-
-/** Four arcs that curve in between the corners, which are pointed, or cut off square to the diagonals. */
-function concave({ half, curve, moldings, ...asked }: Extract<Abacus, { plan: 'concave' }>): Plan {
-  const radius = (half * half + curve * curve) / (2 * curve);
-  const centre = half - curve + radius; // of the front arc, on the way to the viewer
-  // Where moldings stand out, sides that curve in very far would not meet in a point. Then the corners are cut all the same.
-  const furthest = max(...moldings.flatMap(({ from, to }) => [from, to]));
-  const cut = asked.cut || (centre < SQRT2 * (radius - furthest) ? 0 : 0.05);
-  const eighth = PI / 4;
-  /** The angle from the middle of an arc to where it is so far from the diagonal. */
-  const until = (r: number, apart: number) => asin(min(1, (centre - apart * SQRT2) / (SQRT2 * r))) - eighth;
-  const end = until(radius, cut / 2);
-  const along = radius * (sin(end) - cos(end)) + centre; // x + z, which is the same all over the cut
-  return (out) => {
-    const r = radius - out;
-    const last = min(until(r, 0), cut ? eighth + asin(clamp((along + SQRT2 * out - centre) / (SQRT2 * r), -1, 1)) : Infinity);
-    const arc = Array.from({ length: 25 }, (_, i): [number, number] => { const angle = mix(-last, last, i / 24); return [r * sin(angle), centre - r * cos(angle)]; });
-    const [x, z] = arc[24];
-    const corner: [number, number][] = [[x, z], [z, x]];
-    return [0, 1, 2, 3].flatMap((side) => (cut ? [arc, corner] : [arc]).map((line) => line.map(([x, z]) => quarterTurns(x, z, side))));
-  };
-}
-
-/** The sides of a many-sided slab. Each is straight, or an arc that bows out like a petal, or in. */
-function many({ half, sides, bow }: Extract<Abacus, { plan: 'many' }>): Plan {
-  const step = (2 * PI) / sides;
-  const slope = tan(step / 2);
-  const out = min(bow, (0.95 * half * slope) / (1 + 0.95 * slope)); // at most a half circle
-  const corner = (half - out) * slope; // how far each is from the middle of its side
-  const cells = bow ? max(6, 2 * ceil(48 / sides)) : 1;
-  const side = Array.from({ length: cells + 1 }, (_, i): [number, number] => {
-    const a = (2 * i) / cells - 1;
-    if (!bow) return [a * corner, half];
-    const radius = (corner * corner + out * out) / (2 * abs(out));
-    const angle = a * 2 * atan(abs(out) / corner);
-    return [radius * sin(angle), half - sign(out) * radius * (1 - cos(angle))];
-  });
-  const all = Array.from({ length: sides }, (_, k) => side.map(([x, z]): [number, number] => [x * cos(k * step) + z * sin(k * step), z * cos(k * step) - x * sin(k * step)]));
-  all.forEach((side, k) => (side[0] = all.at(k - 1)!.at(-1)!)); // the same number for number, or there would be a gap
-  return (by) => all.map((side) => side.map(([x, z]) => [x * (1 + by / half), z * (1 + by / half)]));
-}
-
-const quarterTurns = (x: number, z: number, turns: number): [number, number] => [[x, z], [z, -x], [-x, -z], [-z, x]][turns] as [number, number];
-
-/** What an abacus looks like from above, and how far the middle of its nearest side is from the axis. */
-const planOf = (abacus: Abacus): { plan: Plan; near: number; deep: number; half: number } => {
-  if (abacus.plan === 'concave') return { plan: concave(abacus), near: abacus.half - abacus.curve, half: abacus.half - abacus.curve, deep: abacus.half - abacus.curve };
-  const { half } = abacus;
-  if (abacus.plan === 'many') return { plan: many(abacus), near: half, half, deep: half };
-  const deep = abacus.plan === 'oblong' ? abacus.deep : half;
-  return { plan: (out) => rectangle(half + out, deep + out), near: min(half, deep), half, deep };
-};
-
-/** Sweep the outline of a molding round a plan, with mitred corners. It counts from the plan outward. */
-function sweep(plan: Plan, run: Run): Mesh {
-  const [first, last] = [run[0], run.at(-1)!];
-  const walls = run.map(([out]) => plan(out));
-  const straight = walls[0][0].length === 2;
-  /** The way from the left end of a side to its right one. */
-  const along = walls[0].map(([[x0, z0], [x1, z1]], k) => (walls[0].length === 4 ? [1 - (k % 2), k % 2] : [(x1 - x0) / hypot(x1 - x0, z1 - z0), (z1 - z0) / hypot(x1 - x0, z1 - z0)]));
-  const lids = [first, last].map(([out, y], top) =>
-    plan(out).map((side) => patch(side.length - 1, 1, (i, j) => (j === top ? [0, y, 0] : [side[i][0], y, side[i][1]]), lid)),
-  );
-  return merge([
-    ...lids[0],
-    ...walls[0].map((side, k) =>
-      patch(side.length - 1, run.length - 1, (i, j) => [walls[j][k][i][0], run[j][1], walls[j][k][i][1]],
-        straight && !isCurved(run) ? { lay: 'flat', rule: ([x, y, z]) => [x * along[k][0] + z * along[k][1], y] } : level),
-    ),
-    ...lids[1],
-  ]);
-}
 
 export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'leaf' | 'ground'> {
   /** Which lobe of a leaf it belongs to, if the leaf has any. */
@@ -128,6 +23,7 @@ export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'leaf' | 
 const NECK = 1;
 export const OPEN = 0.15; // how far tips may reach out over the lip of a bell with nothing on it
 const SHAFT = 0.35; // a stretch of plain shaft below the neck, so that a drawing shows what the capital stands on
+const { PI, cos, max, min, sin } = Math;
 
 export interface Core {
   solids: Solid[];
@@ -137,8 +33,8 @@ export interface Core {
   volute?: Volute;
   /** The creature at the right, as it is laid out flat, seen from the side. The other is its mirror image. */
   creature?: Piece[];
-  /** One step of each frieze, laid out flat. That of the abacus comes last. */
-  friezes: Piece[][];
+  /** What is laid out flat of friezes and foliage: one step or one side of each, and the path to its settings. */
+  sheets: { at: string; pieces: (Piece & { lobe: number })[] }[];
   /** Radius of the bell at a height. */
   bell: (y: number) => number;
   /** Its lowest level, where it stands on something, and how far it reaches there. */
@@ -171,7 +67,7 @@ function outlineOf({ neck, taper, flare, power, bulge, belly, waist }: Bell, t: 
 }
 
 /** Build it upright, with a neck of radius 1 at height 0. Whatever stands on something, or hangs, is put in its place later. */
-export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, block, volutes, creatures, abacus }: Preset): Core {
+export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, niches, cube, block, volutes, creatures, abacus }: Preset): Core {
   const solids: Solid[] = [];
   const attached: Solid[][] = [];
   const add = (name: string, source: string, mesh: Mesh, ground = false) => solids.push({ name, source, mesh, ground });
@@ -227,7 +123,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     add('bell', 'bell', lathe([curve(64, (t) => [radius(mix(from, height, t)), mix(from, height, t)])]), true);
   }
 
-  const sheets = friezes.map((frieze, i) => {
+  const sheets: Core['sheets'] = friezes.map((frieze, i) => {
     const source = `friezes.${i}`;
     const { from, to, border, relief, lift } = frieze;
     const ground = lift ? (y: number) => radius(y) + lift : radius;
@@ -238,7 +134,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
       add(`${source}/${name}-border`, source, lathe([curve(10, (t) => { const y = foot + border * t; return [ground(y) + out * sin(t * PI), y]; })]));
     }
     attached.push(solids);
-    return sheet;
+    return { at: source, pieces: sheet };
   });
 
   const corner = abacus ? min(abacus.half, abacus.plan === 'oblong' ? abacus.deep : Infinity) + abacus.moldings[0].from : 1.3 * radius(height); // how far out it is
@@ -258,6 +154,24 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     top += echinus.height;
     bearing = { half: foot + echinus.out, deep: foot + echinus.out };
     lowest = { half: foot, cornice: [bearing.half, top] };
+  }
+  if (niches.length) {
+    const tiers = nichesOn(niches, top, bearing.half);
+    solids.push(...tiers.solids);
+    attached.push(...tiers.attached);
+    lowest ??= { half: bearing.half, cornice: [tiers.top.half, tiers.top.y] };
+    top = tiers.top.y;
+    bearing = { half: tiers.top.half, deep: tiers.top.half };
+  }
+  if (cube) {
+    const bare = bearing.half;
+    const { solids: made, attached: carved, sheet, top: upper } = cubeOn(cube, top, echinus ? () => bare : (down) => radius(height - down));
+    solids.push(...made);
+    attached.push(...carved);
+    if (sheet.length) sheets.push({ at: 'cube', pieces: sheet });
+    lowest ??= { half: bare, cornice: [cube.half, top + cube.round * cube.height] };
+    top = upper.y;
+    bearing = { half: upper.half, deep: upper.half };
   }
   const leaves = max(-Infinity, ...rings.map(({ rise }) => rise * height)); // up to where they rise
   const body = block && !creatures ? oblong(block, volutes, top, max(bearing.half, collar[0]), leaves) : undefined;
@@ -284,7 +198,8 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     lowest ??= { half: near + abacus.moldings[0].from, cornice: edge };
     abacus.moldings.forEach((molding, i) => {
       const run = moldingRun(molding, top);
-      add(`abacus/${molding.type}-${i + 1}`, `abacus.moldings.${i}`, abacus.plan === 'round' ? lathe([run.map(([out, y]) => [half + out, y])]) : sweep(plan, run), i === behind);
+      add(`abacus/${molding.type}-${i + 1}`, `abacus.moldings.${i}`, abacus.plan === 'round' ? lathe([run.map(([out, y]) => [half + out, y])]) : sweep(plan, run), i === behind || !!molding.frieze);
+      if (molding.frieze) { const at = `abacus.moldings.${i}.frieze`; sheets.push({ at, pieces: onMolding(molding.frieze, run, at) }); }
       for (const [out, y] of run) if (near + out > edge[0]) edge = [near + out, y];
       top += molding.h;
     });
@@ -292,7 +207,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     const { from: out } = abacus.moldings[0];
     const outline = abacus.plan === 'round' ? [] : plan(out).flat();
     hem = { y: foot, edge: (azimuth) => (outline.length ? edgeOf(outline, azimuth) : half + out) };
-    if (abacus.frieze) sheets.push(onSlab(abacus.frieze));
+    if (abacus.frieze) sheets.push({ at: 'abacus.frieze', pieces: onSlab(abacus.frieze) });
     if (abacus.flower) {
       const outs = abacus.moldings.flatMap(({ from, to }) => [from, to]);
       const size = min(abacus.flower.size, (top - foot) / 1.3); // or it would hang below the abacus
@@ -300,6 +215,33 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
     }
     const { to } = abacus.moldings.at(-1)!;
     bearing = { half: half + to, deep: deep + to };
+  }
+  /** The sides of the abacus that have to be built. Each stands for as many as there are turns that lead from it to one like it. */
+  function sidesOf({ plan }: Abacus, all: number) {
+    // Those of a concave slab lie between its corners.
+    const every = plan === 'concave' ? all / 4 : 1;
+    const kinds = plan === 'oblong' ? 2 : 1;
+    const long = Array.from({ length: all / every }, (_, i) => i);
+    return long.slice(0, kinds).map((k) => ({ side: k * every, turns: long.filter((i) => i % kinds === k).map((i) => ((i - k) * 2 * PI) / long.length) }));
+  }
+  /** A frieze that belongs to a molding, whatever the shape of that. */
+  function onMolding(frieze: Frieze, run: Run, source: string) {
+    const { plan, half } = planOf(abacus!);
+    const round = abacus!.plan === 'round';
+    const outline = alongRun(run);
+    const [low, high] = [frieze.from * outline.long, frieze.to * outline.long];
+    /** A band of its own, so far off the face of the molding. */
+    const band = (name: string, from: number, to: number, off: (t: number) => number, ground = false) => {
+      const own = curve(to - from > 0.1 ? 16 : 10, (t) => outline.at(mix(from, to, t), off(t)));
+      add(`${source}/${name}`, source, round ? lathe([own.map(([out, y]) => [half + out, y])]) : sweep(plan, own), ground);
+    };
+    const { border, relief, lift } = frieze;
+    if (lift) band('ground', low, high, () => lift, true);
+    for (const [name, s] of border ? [['lower', low], ['upper', high - border]] as const : []) band(`${name}-border`, s, s + border, (t) => lift + min(border / 2, relief) * sin(t * PI));
+    const lifted = lift ? curve(24, (t) => outline.at(t * outline.long, lift)) : run;
+    const { solids, sheet } = friezeOnMolding(frieze, lifted, round ? half : { plan, sides: sidesOf(abacus!, plan(0).length) }, source);
+    attached.push(solids);
+    return sheet;
   }
   /** A frieze on the tallest flat molding of the abacus. */
   function onSlab(frieze: Frieze) {
@@ -320,18 +262,14 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, bl
       add(`${source}/${name}-border`, source, plan === 'round' ? lathe([run.map(([by, y]) => [abacus!.half + by, y])]) : sweep(planOf(abacus!).plan, run));
     }
     const sides = plan === 'round' ? [] : planOf(abacus!).plan(out);
-    // Sides that are alike are turned copies. Those of a concave slab lie between its corners.
-    const every = plan === 'concave' ? sides.length / 4 : 1;
-    const kinds = plan === 'oblong' ? 2 : 1;
-    const long = sides.filter((_, i) => i % every === 0);
-    const faces = Array.from({ length: kinds }, (_, k) => ({ line: long[k], turns: long.flatMap((_, i) => (i % kinds === k ? [((i - k) * 2 * PI) / long.length] : [])) }));
+    const faces = plan === 'round' ? [] : sidesOf(abacus!, sides.length).map(({ side, turns }) => ({ line: sides[side], turns }));
     const { solids, sheet } = plan === 'round' ? friezeOn(frieze, () => abacus!.half + out, low, high, source) : friezeOnFaces(frieze, faces, low, high, source);
     attached.push(solids);
     return sheet;
   }
   const { cornice, half } = lowest ?? { cornice: [bearing.half + OPEN, top], half: bearing.half };
   foot.half ||= half;
-  return { solids, attached, volute: (grown ?? body)?.volute, creature: herd?.sheet, friezes: sheets, bell: radius, foot, neck, bearing: { y: top, ...bearing }, collar, cornice, soffit: { y: height, half }, hem };
+  return { solids, attached, volute: (grown ?? body)?.volute, creature: herd?.sheet, sheets, bell: radius, foot, neck, bearing: { y: top, ...bearing }, collar, cornice, soffit: { y: height, half }, hem };
 }
 
 /** How far from the axis an outline lies in some direction. */
@@ -351,10 +289,11 @@ function edgeOf(outline: [x: number, z: number][], azimuth: number) {
 /** The flat molding with room for a frieze. */
 const tallestFlat = (moldings: Molding[]) => moldings.reduce((best, { type, h }, i) => (type === 'flat' && !(h <= moldings[best]?.h) ? i : best), -1);
 
-/** The outline of one molding: straight, bulging out (ovolo) or hollowed in (cavetto). Its first number says how far it stands out. */
+/** The outline of one molding: straight, bulging out (ovolo), hollowed in (cavetto) or a half round (torus). Its first number says how far it stands out. */
 function moldingRun({ type, h, from, to }: Molding, y: number): Run {
   const quarter = PI / 2;
   if (type === 'ovolo') return curve(16, (t) => [mix(from, to, sin(t * quarter)), y + h * (1 - cos(t * quarter))]);
+  if (type === 'torus') return curve(24, (t) => [mix(from, to, sin(t * PI)), y + (h * (1 - cos(t * PI))) / 2]);
   if (type === 'cavetto') return curve(16, (t) => [mix(to, from, cos(t * quarter)), y + h * sin(t * quarter)]);
   return [[from, y], [to, y + h]];
 }

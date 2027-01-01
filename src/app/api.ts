@@ -86,12 +86,12 @@ export const inspect = (preset: Raw): Report => check(capitalFrom(preset).capita
  */
 export function flat(preset: Raw) {
   type Shown = Piece & { lobe: number; sunk?: boolean };
-  const sheets = storeysOf(capitalFrom(preset).capital).reverse().flatMap(({ at, capital: { preset, rings, falls, core } }) => {
+  const sheets = storeysOf(capitalFrom(preset).capital).reverse().flatMap(({ at, capital: { rings, falls, core } }) => {
     const flattened = (title: string, { shape }: Fit) => ({ title: at + title, pieces: layout(shape).sort((a, b) => Number(b.sunk ?? 0) - Number(a.sunk ?? 0)) }); // the floors of the eyes lie below everything
     const own: { title: string; pieces: Shown[] }[] = rings.filter(({ ring }) => ring.lobes).map(({ index, fit }) => flattened(`rings.${index}`, fit));
     if (falls?.leaf?.fit.shape.look.lobes) own.push(flattened('abacus.falls', falls.leaf.fit));
     for (const [title, volute] of [['volutes', core.volute], ['abacus.falls', falls?.volute]] as const) if (volute) own.push({ title: at + title, pieces: [volute.channel, ...volute.edges.flat(), ...(volute.leaves ?? [])].map((piece, lobe) => ({ ...piece, lobe })) });
-    core.friezes.forEach((sheet, i) => own.push({ title: `${at}${i < preset.friezes.length ? `friezes.${i}` : 'abacus.frieze'}`, pieces: sheet as Shown[] }));
+    for (const sheet of core.sheets) own.push({ title: at + sheet.at, pieces: sheet.pieces });
     if (core.creature) own.push({ title: `${at}creatures`, pieces: core.creature.map((piece, lobe) => ({ ...piece, lobe })) });
     return own;
   });

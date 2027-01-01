@@ -18,8 +18,15 @@ What the drawings follow, and what was taken from it. Where no picture was follo
 | `bedsa` | [Fergusson 1891], fig. 50 | The whole capital but for its animals and their riders: a bell whose outline is an S, a ribbed cushion between the posts of an open box, and four slabs that step out. The outline of the bell was measured in the figure |
 | `orissa` | [Fergusson 1891], fig. 180 | A pot with three rows of petals, tongues that reach down to them, and foliage that springs from its neck and comes down at the corners of a thin slab, with small round lobes along its inner edges. There the feet of the leaves are carved more richly |
 | | The same, pp. 316 to 318 | What the foliage is for: it "appears to grow out of the vase", strengthens its weak neck, and leads from its circle to the square of the slab. So it is thick, and solid at the corners |
+| `alhambra-niches` | Goury and Jones, [Capitals](https://library.si.edu/image-gallery/74590), no. 1 (Court of the Fish Pond), front and plan | Everything but the single leaves: four tiers of niches, the round, the hollow and the band above them, with their heights and widths. The foliage is of the same kind, but the program lays it out anew |
+| | [Calvert 1907], pl. XXV, the plan of an arch | How one tier of niches stands on another |
+| `alhambra-lions` | Goury and Jones, the same plate, no. 10 (Court of the Lions), which shows one half of it | Heights and widths, tongues that hang over the neck, boughs that fork into scrolls, and where these lie |
+| | The same, no. 5 | Straps on the ribbon and on the band, and foliage in the hollow |
+| | [Calvert 1907], p. 241, a photograph | That the cube is rounded in below like a bowl, and upright above that |
 
 `aeolic-leaves` and `persian-leaves` mix parts of these. The program made up the ones that begin with `lost-`. Two ideas in `invent.ts`, `bell` and `pot`, follow the three Indian capitals.
+
+Capitals of the Alhambra often have a line of Arabic, as on no. 5. It is left out. These are real texts, and made-up letters would only look like one.
 
 The bulls were compared with other pictures of Persepolis and Susa: [Fenn 1920], no. 16; [Britannica], fig. 4; [Fergusson 1893], figs. 92, 95, 96 and 98; [Smith and Slater 1882], figs. 35b and 36; [Hamlin 1909], fig. 21.
 
@@ -28,9 +35,9 @@ The bulls were compared with other pictures of Persepolis and Susa: [Fenn 1920],
 These rest on common knowledge, so they are the first to check against real ones:
 
 - `crocket`, `water-leaf`, `lotus`, `palm`, `flutes`, `reeds`, `two-tiers` and `three-tiers`. Their first shapes come from the prototype, which names no sources.
-- Ropes, plain pearls, the coiled horns of the rams, and all patterns in `frieze.ts` but two.
+- Ropes, plain pearls, the coiled horns of the rams, and all patterns in `frieze.ts` but five.
 
-The two are `frets`, whose steps and hook follow [Spinden 1928], fig. 54 (Mitla), and `pearls`, which follow [Fergusson 1891], figs. 5 and 180: alone, with reels between them, or leaning like the strokes on the slab of Orissa.
+Two of the five are `frets`, whose steps and hook follow [Spinden 1928], fig. 54 (Mitla), and `pearls`, which follow [Fergusson 1891], figs. 5 and 180: alone, with reels between them, or leaning like the strokes on the slab of Orissa. The others are `ribbon`, `straps` and `foliage`, after the plate of Goury and Jones. Only the plainest of its straps are there so far: they all cross at one angle, where real ones make stars and knots.
 
 ## Ink and sliders
 
@@ -66,9 +73,11 @@ These come from texts. No pictures were followed.
 | Hooks that stand out from a wall | [Stephens 1848, vol. 1], engravings 10 and 11 (Uxmal) |
 | A square block with a figure on it | [Charnay 1887], p. 344 (Chichen Itza) |
 | A serpent as a column, with its head on the ground | Maudslay, [pl. 33](https://library.si.edu/image-gallery/70430) (Chichen Itza) |
-| Tiers of small niches, from the front and in plan | Goury and Jones, [Capitals](https://library.si.edu/image-gallery/74590) (Alhambra) |
-| Twenty capitals side by side: some still Corinthian, others a carved block above a band that runs up and down round the neck, two with tiers of niches | [Calvert 1907], p. li (Alhambra) |
-| Twin capitals, photographed with a measure beside them | [Calvert 1907], p. 241 (Alhambra, Court of the Lions) |
+| Ten more capitals of the Alhambra. Some have a ribbon that waves or crosses itself, rosettes in the scrolls, a shell in the arch, or knots. One is a bell of openwork with tall leaves that droop | Goury and Jones, [Capitals](https://library.si.edu/image-gallery/74590), nos. 2 to 9, 11 and 12 |
+| Capitals in colour | Goury and Jones, [a second plate](https://ids.si.edu/ids/deliveryService?id=SIL-39088006284855_0241) (Halls of the Ambassadors and of the Two Sisters) |
+| Twenty capitals side by side. Some are still Corinthian | [Calvert 1907], p. lii (Alhambra) |
+| Two capitals under one slab | [Calvert 1907], p. 241 (Court of the Lions); [Calvert 1907, *Granada*], pl. 186 |
+| Older Moorish capitals: two carved like lace but still much like Corinthian ones, and one with lace all round its neck | [Calvert 1907, *Toledo*], pl. 431 and 443 |
 | Acanthus and volutes of other Greek and Roman capitals | Stuart and Revett, ch. IV, [pl. VI](https://library.si.edu/image-gallery/75392) and [pl. VII](https://library.si.edu/image-gallery/75391) (Monument of Lysicrates); [Britannica], figs. 6 and 7 (Epidaurus, Mars Ultor); [Fenn 1920], nos. 159 to 164 |
 
 Chinese columns "have no capitals", says Chambers on p. 11: beams go through their upper ends, and small consoles help to support them. So brackets belong to a whole order, not to capitals alone. There is no good drawing of Japanese ones yet.
@@ -81,6 +90,8 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 - **Maudslay**: Alfred P. Maudslay, *Biologia Centrali-Americana: Archaeology*, vol. III, London. In the same gallery, whose records date the work from 1889.
 - [Britannica]: *Encyclopædia Britannica*, 11th edition, vol. V, "Capital".
 - [Calvert 1907]: Albert F. Calvert, *The Alhambra*, 2nd edition, London.
+- [Calvert 1907, *Granada*]: Albert F. Calvert, *Granada and the Alhambra*, London.
+- [Calvert 1907, *Toledo*]: Albert F. Calvert, *Toledo*, London.
 - [Charnay 1887]: Désiré Charnay, *The Ancient Cities of the New World*, London.
 - [Dieulafoy 1888]: Jane Dieulafoy, *A Suse: Journal des fouilles, 1884–1886*, Paris.
 - [Fenn 1920]: Amor Fenn, *Design and Tradition*, London.
@@ -101,6 +112,8 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 
 [Britannica]: https://www.gutenberg.org/ebooks/33127
 [Calvert 1907]: https://www.gutenberg.org/ebooks/64822
+[Calvert 1907, *Granada*]: https://www.gutenberg.org/ebooks/64620
+[Calvert 1907, *Toledo*]: https://www.gutenberg.org/ebooks/64900
 [Charnay 1887]: https://www.gutenberg.org/ebooks/45656
 [Dieulafoy 1888]: https://www.gutenberg.org/ebooks/70821
 [Fenn 1920]: https://www.gutenberg.org/ebooks/53850

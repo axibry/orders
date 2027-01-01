@@ -4,7 +4,7 @@ Column capitals, built from a few numbers and drawn in ink.
 
 A capital starts as a preset: a short JSON file that says which parts there are and gives the numbers that stretch them. The program builds it in 3D and draws it in the browser like an engraved plate.
 
-So far there are capitals: leaves, plain or acanthus, volutes, Aeolic, Ionic or Corinthian, the Persian double bull, and the bells and pots of India. A preset can mix them as it likes, and can set one capital on top of another. Every leaf that grows on a bell comes from one function, and every volute from another.
+So far there are capitals: leaves, plain or acanthus, volutes, Aeolic, Ionic or Corinthian, the Persian double bull, the bells and pots of India, and the niches and carved cubes of the Alhambra. A preset can mix them as it likes, and can set one capital on top of another. Every leaf that grows on a bell comes from one function, and every volute from another.
 
 There are also [capitals of lost civilizations](#lost-civilizations), which the program makes up.
 
@@ -64,16 +64,18 @@ Which parts there are is a choice. Every part has settings of its own, and one w
 | `bell` | there, unless it is `null`. It can swell like a pot (`bulge`) and draw in again above that (`waist`), and its leaves can wind round it (`wind`) |
 | `bead` | there, unless it is `null`. It can be cut into pearls or a rope (`cuts`, `twist`), with small disks between the pearls (`reels`) |
 | `rings` | rings of leaves on the bell, as many as you like. With `hanging`, a ring reaches down from the lip |
-| `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, `lozenges`, `pearls` that make a rope if they lean (`twist`), or stepped `frets` |
+| `friezes` | patterns that run round the bell: `fans` (rosettes, palmettes, lotus flowers), `scrolls`, a `plait`, `scales`, `lozenges`, `pearls` that make a rope if they lean (`twist`), stepped `frets`, `foliage` that winds into curls, `straps` that go over and under each other, or a `ribbon` that runs down and up again in loops |
 | `echinus` | a cushion on the bell, with `eggs` carved into it if you want |
+| `niches` | tiers of small niches, one on another, from a round neck to a square slab. Each can have foliage in its niches (`panels`) and above them (`foliage`) |
+| `cube` | a cube whose lower part is rounded in, like a cushion. `tongues` can hang over the neck below it, and `boughs` with scrolls or `foliage` can grow on its sides |
 | `core` | `lathed`, or `oblong` with a `block` on top |
 | `volutes` | `apart` with a palmette between them (Aeolic), `joined` across the top (Ionic), or on `stalks` among the leaves (Corinthian) |
 | `creatures` | `bull`: the front halves of two bulls, back to back, with the beam in the saddle between their heads (Persian). With `coil`, their horns wind round, and they are rams |
-| `abacus` | `square`, `oblong`, `concave`, `round`, with `many` sides, or `null`. It can have a `flower` on each side, or a `frieze`. With `falls`, `leaves` hang from it over what is below, or `scrolls` of foliage spring from the neck, fall along its corners and curl in, or it stands on `posts` |
+| `abacus` | `square`, `oblong`, `concave`, `round`, with `many` sides, or `null`. It can have a `flower` on each side, or a `frieze`, and so can each of its `moldings`. With `falls`, `leaves` hang from it over what is below, or `scrolls` of foliage spring from the neck, fall along its corners and curl in, or it stands on `posts` |
 | `hanging` | `true` turns the capital upside down, so that its leaves hang |
 | `on` | another capital, which this one stands on. `size` says how large it is, compared to that |
 
-Volutes that are `apart` or `joined` lie on a block. Those on `stalks` need a bell. Creatures stand in for the block and its volutes, so the settings of `block` say how large they are, how far apart and how thick. `presets/aeolic-leaves.json` and `presets/persian-leaves.json` set the upper part of one capital above the leaves of another, with no code of their own.
+Volutes that are `apart` or `joined` lie on a block. Those on `stalks` need a bell. Creatures stand in for the block and its volutes, so the settings of `block` say how large they are, how far apart and how thick. Niches or a cube lie between a bell, or a bare neck, and the abacus. `presets/aeolic-leaves.json` and `presets/persian-leaves.json` set the upper part of one capital above the leaves of another, with no code of their own.
 
 Give a ring `lobes`, and its leaves become acanthus leaves, as in `presets/tower-of-the-winds.json`. With `blunt`, `splay` and `rim`, plain leaves end in thick square tips, side by side, with a border round each, as in `presets/pergamene.json`. With `ogee` they are drawn out to a point, and with `round` they end in thick lips. If the settings ask for something impossible, such as a tip that would hit the abacus or a volute too large for its place, the leaf turns later and the volute shrinks until it fits, and the program says so. `npm run orders -- inspect <preset>` lists what was changed and what is wrong. It also says when something stands so far from the stone behind it, and is so thin, that nobody could carve it.
 

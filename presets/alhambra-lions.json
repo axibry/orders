@@ -1,0 +1,23 @@
+{
+  "title": "Moorish, after the Court of the Lions",
+  "note": "A ribbon runs down and up again round the neck. Above it hang leaves like tongues. Between them boughs rise, and fork into scrolls on a block that is rounded in below.",
+  "bell": { "height": 1.69, "neck": 1, "taper": 0, "flare": 0 },
+  "bead": { "size": 0.28 },
+  "friezes": [{ "kind": "ribbon", "count": 8, "rows": 2, "from": 0, "to": 1 }],
+  "cube": {
+    "height": 1.65, "half": 1.47, "round": 0.38,
+    "tongues": { "out": 0.4, "rise": 0.25 },
+    "boughs": { "size": 0.21, "leaf": 1, "arch": 0.23 },
+    "foliage": { "size": 0.24, "spray": 3 }
+  },
+  "abacus": {
+    "plan": "square",
+    "half": 1.47,
+    "moldings": [
+      { "type": "flat", "h": 0.12 },
+      { "type": "torus", "h": 0.295, "from": 0.05, "to": 0.26 },
+      { "type": "cavetto", "h": 0.5, "from": 0.05, "to": 0.46, "frieze": { "kind": "foliage", "count": 20, "size": 0.15, "from": 0.03, "to": 0.97, "border": 0 } },
+      { "type": "flat", "h": 0.31, "from": 0.48, "frieze": { "kind": "straps", "count": 180, "rows": 2, "from": 0.1, "to": 0.9, "border": 0.01, "relief": 0.025 } }
+    ]
+  }
+}

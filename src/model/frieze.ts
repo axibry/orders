@@ -1,12 +1,16 @@
 // Friezes: patterns that run round the bell. One step of the pattern is laid out flat, in a box as wide as that step and as high
 // as the frieze. Then it is put on the bell, and repeated all the way round.
+import { arabesque } from './arabesque.ts';
 import type { Solid } from './core.ts';
 import { beside, cord, dome, evenly, lineOf, mirrored, solidOf, type Flat, type Piece, type Place } from './flat.ts';
 import { curl } from './hair.ts';
 import { clamp, mix, smooth } from './math.ts';
 import { turned, type Lay } from './mesh.ts';
+import { alongRun, type Plan, type Run } from './plan.ts';
 import type { Bead, Frieze } from './preset.ts';
+import { ribbon } from './ribbon.ts';
 import { narrowing } from './shape.ts';
+import { lattice } from './straps.ts';
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, sin, sqrt, tan } = Math;
 const degrees = PI / 180;
@@ -29,7 +33,8 @@ export function friezeOn(frieze: Frieze, bell: (y: number) => number, low: numbe
   };
   const sheet = patternOf(frieze, wide, high - low);
   const solids = solidsOf(sheet, place);
-  return { solids: Array.from({ length: count }, (_, i) => named(solids, `${source}/${String(i).padStart(2, '0')}`, source, i, (i * 2 * PI) / count)).flat(), sheet };
+  const first = frieze.kind === 'ribbon' ? 0.5 : 0; // the middle of the front lies between two loops, like that of a cube between two stems
+  return { solids: Array.from({ length: count }, (_, i) => named(solids, `${source}/${String(i).padStart(2, '0')}`, source, i, ((i + first) * 2 * PI) / count)).flat(), sheet };
 }
 
 /**
@@ -45,9 +50,7 @@ export function friezeOnFaces(frieze: Frieze, faces: { line: Flat[]; turns: numb
   const round = measured.reduce((sum, { long, turns }) => sum + long * turns.length, 0);
   let [sheet, first]: [Carved[], number] = [[], 0];
   const solids = measured.flatMap(({ line, turns, far, long }) => {
-    const steps = max(1, Math.round((frieze.count * long) / round));
-    const wide = long / (steps + (frieze.kind === 'pearls' ? abs(frieze.twist) : 0)); // the last one may not lean out over the corner
-    const own = patternOf(frieze, wide, high - low);
+    const { steps, wide, sheet: own } = onSide(frieze, long, high - low, round);
     if (!sheet.length) sheet = own;
     const all = Array.from({ length: steps }, (_, i) => {
       const place: Place = (x, y, out) => {
@@ -64,10 +67,70 @@ export function friezeOnFaces(frieze: Frieze, faces: { line: Flat[]; turns: numb
   return { solids, sheet };
 }
 
+/** How a side that is so long is filled, if all sides together measure `round`: with steps, or with one pattern from end to end. */
+function onSide(frieze: Frieze, long: number, high: number, round: number) {
+  const steps = max(1, Math.round((frieze.count * long) / round));
+  if (frieze.kind === 'straps') return { steps: 1, wide: long, sheet: patternOf(frieze, long, high, steps) };
+  const wide = long / (steps + (frieze.kind === 'pearls' ? abs(frieze.twist) : 0)); // the last one may not lean out over the corner
+  return { steps, wide, sheet: patternOf(frieze, wide, high) };
+}
+
+/**
+ * A frieze on a molding of any shape. It is laid out along the outline of that, and gets wider and narrower with its sides. So at the
+ * corners of a slab it ends where they meet. `slab` is its plan, and which of its sides have to be built, each with the turns that
+ * give the others; or the radius of a round one.
+ */
+export function friezeOnMolding(frieze: Frieze, run: Run, slab: { plan: Plan; sides: { side: number; turns: number[] }[] } | number, source: string): { solids: Solid[]; sheet: Carved[] } {
+  const outline = alongRun(run);
+  const { count, from, to, border } = frieze;
+  const [low, high] = [from * outline.long + border, to * outline.long - border];
+  const numbered = (i: number) => `${source}/${String(i).padStart(2, '0')}`;
+  if (typeof slab === 'number') {
+    const wide = (2 * PI * (slab + outline.at((low + high) / 2)[0])) / count;
+    const sheet = patternOf(frieze, wide, high - low);
+    const solids = solidsOf(sheet, (x, y, height) => {
+      const [[out, up], angle] = [outline.at(low + y, height), ((x / wide) * 2 * PI) / count];
+      return [(slab + out) * sin(angle), up, (slab + out) * cos(angle)];
+    });
+    return { solids: Array.from({ length: count }, (_, i) => named(solids, numbered(i), source, i, (i * 2 * PI) / count)).flat(), sheet };
+  }
+  // The sides at some distances from the plan. What lies between two of them is read from both.
+  const LEVELS = 16;
+  const outs = run.map(([out]) => out);
+  const [least, most] = [min(...outs) - 2 * DEEP, max(...outs) + 0.15];
+  const plans = evenly(LEVELS).map((t) => slab.plan(mix(least, most, t)));
+  const middle = slab.plan(outline.at((low + high) / 2)[0]);
+  const measured = slab.sides.map(({ side, turns }) => ({ side, turns, long: middle[side].slice(1).reduce((sum, [x, z], i) => sum + hypot(x - middle[side][i][0], z - middle[side][i][1]), 0) }));
+  const round = measured.reduce((sum, { long, turns }) => sum + long * turns.length, 0);
+  let [sheet, first]: [Carved[], number] = [[], 0];
+  const solids = measured.flatMap(({ side, turns, long }) => {
+    const { steps, wide, sheet: own } = onSide(frieze, max(0.8 * long, long - 2 * max(border, 0.015 * long)), high - low, round);
+    if (!sheet.length) sheet = own;
+    /** A point of the side, a share of the way along it from left to right, where a molding stands out that far. */
+    const across = (out: number, share: number) => {
+      const level = clamp((out - least) / (most - least)) * LEVELS;
+      const j = min(LEVELS - 1, floor(level));
+      const [lower, upper] = [plans[j][side], plans[j + 1][side]];
+      const i = clamp(floor(share * (lower.length - 1)), 0, lower.length - 2);
+      const [s, t] = [share * (lower.length - 1) - i, level - j];
+      const on = (q: 0 | 1) => mix(mix(lower[i][q], lower[i + 1][q], s), mix(upper[i][q], upper[i + 1][q], s), t);
+      return [on(0), on(1)];
+    };
+    const all = Array.from({ length: steps }, (_, i) =>
+      solidsOf(i < steps - 1 ? own : own.filter(({ between }) => !between), (x, y, height) => {
+        const [out, up] = outline.at(low + y, height);
+        const [u, v] = across(out, 0.5 + ((i - (steps - 1) / 2) * wide + x) / long);
+        return [u, up, v];
+      }));
+    return turns.flatMap((turn) => all.flatMap((step) => named(step, numbered(first), source, first++, turn)));
+  });
+  return { solids, sheet };
+}
+
 const solidsOf = (sheet: Carved[], place: Place) => sheet.map((piece) => ({ piece, mesh: solidOf(piece, place, DEEP, piece.rows.length > 30 ? 6 : 4, piece.lay) }));
 
 const named = (solids: ReturnType<typeof solidsOf>, name: string, source: string, step: number, turn: number) =>
-  solids.map(({ piece, mesh }): Solid => ({ name: `${name}/${piece.name}`, source, lobe: 64 * step + piece.lobe, mesh: turned(mesh, turn) }));
+  solids.map(({ piece, mesh }): Solid => ({ name: `${name}/${piece.name}`, source, lobe: (solids.length > 64 ? 4096 : 64) * step + piece.lobe, mesh: turned(mesh, turn) }));
 
 const CORE = 0.6; // radius of what is left between the pearls, as a share of that of the bead
 /** How thick a bead still is once it is cut. */
@@ -101,13 +164,16 @@ export function pearls({ cuts, twist, reels }: Bead, out: number, y: number, hal
   });
 }
 
-function patternOf(frieze: Frieze, wide: number, high: number): Carved[] {
+/** One step of a frieze. Straps fill a side from end to end, if they are told how many columns go there. */
+function patternOf(frieze: Frieze, wide: number, high: number, columns?: number): Carved[] {
+  if (frieze.kind === 'straps') return lattice({ ...frieze, wide, high, columns: columns ?? 1, endless: !columns }).map((piece) => ({ ...piece, lay: 'upright' }));
+  if (frieze.kind === 'ribbon') return ribbon(frieze, wide, high).map((piece) => ({ ...piece, ...(/edge|stem/.test(piece.name) ? {} : { lay: 'upright' }) }));
   if (frieze.kind === 'scales') return scales(frieze, wide, high);
   if (frieze.kind === 'lozenges') return lozenges(frieze, wide, high);
   if (frieze.kind === 'frets') return frets(frieze, wide, high);
   // The others fill one row, and are moved by half a step in every second one.
   const row = high / frieze.rows;
-  const one = frieze.kind === 'fans' ? fans(frieze, wide, 0.96 * row) : frieze.kind === 'scrolls' ? scrolls(frieze, wide, 0.96 * row) : frieze.kind === 'plait' ? plait(frieze, wide, 0.96 * row) : string(frieze, wide, 0.96 * row);
+  const one = frieze.kind === 'foliage' ? foliage(frieze, wide, 0.96 * row) : frieze.kind === 'fans' ? fans(frieze, wide, 0.96 * row) : frieze.kind === 'scrolls' ? scrolls(frieze, wide, 0.96 * row) : frieze.kind === 'plait' ? plait(frieze, wide, 0.96 * row) : string(frieze, wide, 0.96 * row);
   const lobes = max(...one.map(({ lobe }) => lobe)) + 1;
   return Array.from({ length: frieze.rows }, (_, k) => one.map((piece) => ({ ...moved(piece, (k % 2) * (wide / 2), (k + 0.02) * row), name: frieze.rows > 1 ? `row-${k}/${piece.name}` : piece.name, lobe: k * lobes + piece.lobe, between: piece.between || k % 2 > 0 }))).flat();
 }
@@ -124,6 +190,14 @@ const knob = (name: string, [x, y]: Flat, radius: number, high: number): Piece =
   at: (a, t) => { const up = 2 * t - 1; return [x + a * radius * dome(up), y + radius * up]; },
   relief: (a, t) => { const up = 2 * t - 1; return high * (0.4 + 0.6 * sqrt(max(0, 1 - up * up - (a * dome(up)) ** 2))); },
 });
+
+/** Foliage that springs from the lower edge, as wide as its step. Every second one can hang from the upper edge instead. */
+function foliage({ pendant, ...look }: Of<'foliage'>, wide: number, high: number): Carved[] {
+  const [half, middle] = [(pendant ? wide / 2 : wide) / 2, pendant ? wide / 4 : 0];
+  const one = arabesque(look, { inside: (x, y) => min(half - abs(x), y, high - y), low: 0, high, half, roots: [[0, 0]] }).map((piece): Carved => ({ ...piece, lay: 'upright' }));
+  if (!pendant) return one;
+  return [...one.map((piece) => moved(piece, -middle, 0)), ...one.map((piece) => ({ ...moved(hung(piece, high), middle, 0), name: `pendant/${piece.name}`, lobe: one.length + piece.lobe }))];
+}
 
 /** Fans of rays round a heart. With the right numbers they are rosettes, palmettes or lotus flowers. */
 function fans({ rays, spread, crown, tip, heart, curls, pendant, links, relief }: Of<'fans'>, wide: number, high: number): Carved[] {

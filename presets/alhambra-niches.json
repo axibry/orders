@@ -1,0 +1,38 @@
+{
+  "title": "Moorish, after the Court of the Fish Pond",
+  "note": "Four tiers of small niches lead from a round shaft to a square block. Each stands on the points of the arches below it.",
+  "bell": null,
+  "bead": { "size": 0.28 },
+  "niches": [
+    {
+      "sides": 8, "count": 1, "height": 0.92, "plate": 0.03, "step": 0, "out": 0, "pier": 0.19, "crown": 1, "spring": 0.95, "deep": 0.11, "rim": 0,
+      "columns": 1,
+      "panels": { "size": 0.13 }
+    },
+    {
+      "sides": 8, "count": 2, "height": 0.545, "step": 0.06, "out": 0.18, "pier": 0.22, "crown": 0.98, "spring": 0.5, "deep": 0.1, "rim": 0.04,
+      "panels": { "size": 0.12 }
+    },
+    {
+      "sides": 4, "count": 3, "middle": 1.62, "corner": 1.1, "height": 0.534, "step": 0.05, "out": 0.2, "pier": 0.2, "crown": 0.97, "spring": 0.4,
+      "deep": 0.24, "fold": 1, "rim": 0,
+      "panels": { "size": 0.13 },
+      "foliage": { "size": 0.12 }
+    },
+    {
+      "sides": 4, "count": 3, "middle": 0.38, "corner": 0.56, "rise": 0.72, "foils": 2, "height": 1.09, "plate": 0.06, "step": 0.03, "out": 0,
+      "pier": 0.27, "crown": 0.9, "spring": 0.22, "deep": 0.21, "fold": 1, "rim": 0.05,
+      "panels": { "size": 0.13 },
+      "foliage": { "size": 0.13, "thick": 1 }
+    }
+  ],
+  "abacus": {
+    "plan": "square",
+    "half": 1.6,
+    "moldings": [
+      { "type": "torus", "h": 0.3, "from": 0, "to": 0.15 },
+      { "type": "cavetto", "h": 0.48, "from": 0, "to": 0.37, "frieze": { "kind": "foliage", "count": 20, "size": 0.15, "from": 0.03, "to": 0.97, "border": 0 } },
+      { "type": "flat", "h": 0.29, "from": 0.38, "frieze": { "kind": "straps", "count": 208, "rows": 2, "from": 0.1, "to": 0.9, "border": 0.01, "relief": 0.025 } }
+    ]
+  }
+}

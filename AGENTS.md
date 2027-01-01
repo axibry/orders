@@ -9,6 +9,9 @@ The [README](README.md) says what this is and how to run it.
 | `presets/` | The capitals on the contact sheet. A file's name is the preset's name. |
 | `src/model/preset.ts` | The tables of settings. Defaults, validation, sliders, random presets and help all read them. |
 | `src/model/core.ts` | Neck, bead, bell, echinus and abacus, and what lies on what. |
+| `src/model/plan.ts` | Outlines, and what they make: spun round the axis, or swept round the plan of a slab. |
+| `src/model/niches.ts` | Tiers of niches, as in the Alhambra: small piers, half arches, and the cells behind them. |
+| `src/model/cube.ts` | The cube that is rounded in below, the tongues under it, and the boughs on its sides. |
 | `src/model/block.ts` | The oblong block with its bolsters, and volutes that stand apart or are joined. |
 | `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
 | `src/model/spiral.ts` | The one volute function. It lays out a band that winds into an eye. |
@@ -16,6 +19,8 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/fronds.ts` | Foliage that springs from a neck, spreads under an abacus and falls along its corners, as in Orissa. |
 | `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. |
 | `src/model/frieze.ts` | Patterns that run round a bell or a slab, and beads cut into pearls or a rope. |
+| `src/model/arabesque.ts` | Foliage that fills a field of any shape: leaves that wind into curls, sprays like ivy, and ferns where there is little room. |
+| `src/model/ribbon.ts`, `straps.ts` | A ribbon that runs down and up again round a neck, and straps that cross over and under each other. |
 | `src/model/bull.ts` | The Persian double bull. Tables of sections give the shape of its trunk, head, legs and horns. |
 | `src/model/body.ts` | The one function for bodies in the round. It also puts other things on their skin. |
 | `src/model/hair.ts` | Locks of hair that end in curls, and curls alone. |
@@ -40,7 +45,7 @@ The [README](README.md) says what this is and how to run it.
 | What did the solver change, and what is wrong? | `inspect pergamene` (numbers only, no browser) |
 | What does it look like, close up? | `shot pergamene --at rings.1/leaf-00`, or `--crop -1.1,0.9,0,1.9` |
 | What is this mark, and which setting made it? | `probe out/pergamene-ink.png 300,200` |
-| How is an acanthus leaf or a volute laid out before it is put in its place? | `flat corinthian` |
+| How is an acanthus leaf, a volute or foliage laid out before it is put in its place? | `flat corinthian`, `flat alhambra-lions` |
 | What are the parts of the bull called, and where on its sheet are they? | `flat persian` |
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
 | How do the shading lines run, whatever the light? | `shot crocket --show rulings` |
@@ -70,6 +75,8 @@ The [README](README.md) says what this is and how to run it.
 - What falls from an abacus is built last, because it lies on everything below. It is built upside down, and so is a ring of leaves that hangs: its heights count down from the lip of the bell.
 - A preset that follows a picture has to be measured against it, not only looked at. The bell of Bedsa was tuned by eye first and lost its S, though the sliders could have come close to it.
 - Rings lie on each other square to the bell, not level. When all of a ring moved out by the same distance, petals came loose from the belly of a pot.
+- Niches follow the plans on the plates. Small piers stand on the edge of what is below. Half arches rise from them, each in an upright plane, and meet in points that hang in front. The piers of the next tier stand on those points. So a niche is a cell behind two half arches, and a tall one has a pier of its own at the back. When arches were only cut into a curved wall, the tall ones looked wrong at once, though every check was happy.
+- `arabesque` puts the largest curls that fit first, and lets stems find their way between them. For that it asks thousands of times how far a point lies inside the field, so this has to be fast.
 - A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
 - In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`.
 - Every people has a history. Early capitals are bare (`atFirst`), high ones show all its habits, and late ones join what was apart and are only a little taller. One people in ten ends with towers instead, and one in ten grows plain again (`plainAgain`). When the early ones were already rich and half of the late ones towered, nothing was left to marvel at. A plain ending has to be thin and fine where the beginning was heavy, or it looks as if they had learned nothing in between.
@@ -93,13 +100,12 @@ Playwright is pinned to the version whose browser comes with Claude Code's cloud
 
 ## Scope
 
-Capitals are done: leaves, volutes, and one creature, the Persian double bull. The program also makes up capitals of its own, those of lost civilizations. The shafts, bases and entablatures of phase 2 wait until that has been approved. Don't build ahead for later milestones.
+Capitals are done: leaves, volutes, the niches and carved cubes of the Alhambra, and one creature, the Persian double bull. The program also makes up capitals of its own, those of lost civilizations. The shafts, bases and entablatures of phase 2 wait until that has been approved. Don't build ahead for later milestones.
 
 What has been agreed for later, with pictures of most of it in [SOURCES.md](SOURCES.md):
 
 | What | When, and why not now |
 |---|---|
-| Moorish and Islamic capitals | The next region to look at. The tiers of small niches in the Alhambra are the most work |
 | Brackets | With the whole order. They carry a beam from the side of a column, and Chinese columns with brackets have no capitals at all |
 | Serpents as columns | Once there are shafts and bases, because the serpent is all three |
 | Sculpture, such as the elephant of Sankissa and the riders of Bedsa | Later. It belongs to many capitals, but is hard to do right |

@@ -118,7 +118,7 @@ describe('a frieze', () => {
     // No check would see that a closed solid crosses itself, so this counts how many pieces lie on each point of the sheet.
     const cross = ([ax, ay]: number[], [bx, by]: number[], [x, y]: number[]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
     for (const stairs of [0, 1, 5, 8]) for (const legs of [2, 4, 7]) for (const thick of [0.3, 0.75]) {
-      const [sheet] = build({ bell: { height: 1 }, friezes: [{ kind: 'frets', stairs, legs, thick }] }).core.friezes;
+      const [{ pieces: sheet }] = build({ bell: { height: 1 }, friezes: [{ kind: 'frets', stairs, legs, thick }] }).core.sheets;
       const cells = sheet.flatMap(({ at, rows }) => rows.slice(1).map((t, k) => [at(-1, rows[k]), at(1, rows[k]), at(1, t), at(-1, t)]));
       const [xs, ys] = [0, 1].map((q) => cells.flat().map((point) => point[q]));
       const along = (all: number[], t: number) => Math.min(...all) + t * (Math.max(...all) - Math.min(...all));

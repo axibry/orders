@@ -66,6 +66,37 @@ export const ringSettings = {
   pipes: [0.03, 0, 0.06, 'height of the pipes, the ridges that run down from the eyes between the lobes; 0 leaves them out'],
 } as const satisfies Table;
 
+/** Foliage that fills a field: leaves that wind into curls, and small ones in the gaps. */
+export const foliageSettings = {
+  size: [0.12, 0.05, 0.5, 'radius of the largest curls; smaller ones fill what is left'],
+  turns: [1.2, 0.8, 2.5, 'how often each winds round its eye'],
+  thick: [0.8, 0.4, 1, 'width of the leaves, as a share of the room between their turns'],
+  spray: [0, 0, 7, 'pointed leaves that spread from one point in the place of each curl, like ivy; 0 leaves it a curl'],
+  leaves: [1, 0, 1, 'size of the small leaves in the gaps; 0 leaves them out'],
+  relief: [0.04, 0.02, 0.1, 'how far it stands out'],
+} as const satisfies Table;
+
+/** Boughs on the sides of a cube. Each rises from the neck and forks: into a scroll at a lower corner, and a smaller one in the middle. */
+export const boughSettings = {
+  size: [0.2, 0.08, 0.4, 'radius of the scrolls at the lower corners'],
+  inner: [0.95, 0, 1.2, 'size of those in the middle, next to them; 0 leaves them out'],
+  rise: [0.65, 0.2, 1.4, 'how high the scrolls lie, compared with where the sides begin to stand upright'],
+  turns: [1.25, 0.8, 2.5, 'how often each winds round its eye'],
+  thick: [0.94, 0.5, 1, 'width of the boughs, as a share of the room between their turns'],
+  leaf: [0.9, 0, 1.5, 'width of the leaf round each outer scroll, as a share of its radius; 0 leaves it out'],
+  arch: [0.2, 0, 0.4, 'width of the broad leaves that rise from there and meet at the top; 0 leaves them out'],
+  collar: [0.8, 0, 2, 'width of the collar on each bough; 0 leaves it out'],
+  relief: [0.07, 0.03, 0.15, 'how far they stand out'],
+} as const satisfies Table;
+
+/** Leaves like tongues, which spring from the neck below a cube and hang over, one on each side of every bough. */
+export const tongueSettings = {
+  out: [0.35, 0.1, 0.6, 'how far they reach out from the neck'],
+  rise: [0.24, 0.08, 0.5, 'how high they rise above it on their way'],
+  tip: [0.45, 0.1, 1, 'width of their tips, compared with that at the neck'],
+  hollow: [0.07, 0, 0.2, 'how far the stone below them is hollowed out'],
+} as const satisfies Table;
+
 /** What all friezes have. */
 const bandSettings = (count: number, rows: number) =>
   ({
@@ -133,6 +164,33 @@ export const friezeSettings = {
     legs: [4, 2, 7, 'legs of the hook, each at a right angle to the last; fewer if there is no room'],
     thick: [0.55, 0.3, 0.8, 'width of its legs, as a share of the way from one to the next'],
   },
+  /** Foliage as in the Alhambra: broad leaves that wind into curls. */
+  foliage: {
+    ...foliageSettings,
+    ...bandSettings(16, 1),
+    relief: foliageSettings.relief,
+    pendant: [0, 0, 1, 'at 1, every second one hangs from the upper edge'],
+  },
+  /** Straight straps that cross on a slant, go over and under each other, and turn back at the edges. */
+  straps: {
+    ...bandSettings(64, 2),
+    count: [64, 4, 240, 'how often they cross on their way round'],
+    thick: [0.6, 0.3, 0.9, 'width of the straps, as a share of the room for them'],
+    eyes: [0.6, 0, 1, 'size of the squares in the gaps, as a share of the room there; 0 leaves them out'],
+  },
+  /** A ribbon that runs down and up again in loops like the letter U, with straps on it, and a stem in each loop. */
+  ribbon: {
+    ...bandSettings(8, 2),
+    count: [8, 3, 24, 'loops of the ribbon round the bell; the middle of the front lies between two of them'],
+    rows: [2, 0, 4, 'how often the straps on it cross from one of its edges to the other; 0 leaves it plain'],
+    border: [0, 0, 0.1, 'width of the plain rounds that run along both edges of the frieze; 0 leaves them out'],
+    wide: [0.64, 0.3, 0.9, 'width of the ribbon, as a share of the room for it'],
+    slot: [0.45, 0.1, 0.9, 'how much of what it leaves free lies inside the loops, and not between them'],
+    edge: [0.14, 0, 0.3, 'width of the rounds along its edges, as a share of its own; 0 leaves them out'],
+    thick: [0.6, 0.3, 0.9, 'width of the straps, as a share of the room for them'],
+    eyes: [0, 0, 1, 'size of the squares in their gaps, as a share of the room there; 0 leaves them out'],
+    stem: [0.6, 0, 0.9, 'width of the stem in each loop, as a share of the room there; 0 leaves it out'],
+  },
 } as const satisfies Record<string, Table>;
 
 export const moldingSettings = {
@@ -141,7 +199,7 @@ export const moldingSettings = {
   to: [0, -0.4, 0.6, 'overhang at the top edge; same as `from` if left out'],
 } as const satisfies Table;
 
-export const moldingTypes = ['flat', 'ovolo', 'cavetto'] as const;
+export const moldingTypes = ['flat', 'ovolo', 'cavetto', 'torus'] as const;
 
 /** One table for each plan. */
 export const abacusSettings = {
@@ -235,6 +293,37 @@ export const echinusSettings = {
   eggs: [0, 0, 32, 'eggs carved into it, with darts between them; 0 leaves it plain'],
 } as const satisfies Table;
 
+/** A tier of niches, as in the Alhambra and under the domes of Islam. Its piers stand on the edge of what is below, lean out and meet in arches. */
+export const nicheSettings = {
+  height: [0.5, 0.15, 2, 'height of the tier'],
+  plate: [0.045, 0, 0.2, 'height of the plate that covers it, which is part of that; 0 leaves it out'],
+  sides: [8, 3, 24, 'number of its sides; the middle of one faces the viewer'],
+  step: [0.05, 0, 0.3, 'how far its foot stands out from what is below'],
+  out: [0.2, 0, 0.6, 'how far its piers open out to the front, like fans, from their feet to where the arches meet; at 0, it is an upright wall'],
+  count: [2, 1, 12, 'arches on each side'],
+  middle: [1, 0.3, 4, 'width of the arch in the middle, if they are an odd number, compared with the others; with a width of its own, its niche has a flat back'],
+  corner: [0, 0, 4, 'width of an arch that lies across each corner, compared with the others; at 0, a pier stands there'],
+  rise: [0, 0, 1, 'at 1, wide arches are higher than narrow ones; at 0, all have the same curves, and wide ones a lintel between them'],
+  pier: [0.25, 0.08, 0.7, 'width of the piers at their feet, as a share of the way from one to the next'],
+  crown: [0.95, 0.3, 1, 'height of the arches, as a share of that of the tier'],
+  spring: [0.3, 0, 0.95, 'how much of that is upright at least; arches curve as compasses draw them, or less if there is no room'],
+  tip: [1, 0, 1, 'outline of the arches, from pointed (0) to round (1)'],
+  foils: [1, 1, 4, 'steps in which wide arches close, with a shoulder between two of them'],
+  deep: [0.1, 0, 0.4, 'how deep the niches are at their feet'],
+  fold: [0, 0, 1, 'at 1, the backs of the niches are folded, so that they meet in a crease; behind an arch with shoulders, a small pier stands there and carries a niche of its own'],
+  rim: [0.03, 0, 0.1, 'width of the border along the arches; 0 leaves it out'],
+  columns: [0, 0, 1, 'at 1, small columns take the place of the piers, up to where the arches spring'],
+} as const satisfies Table;
+
+/** A cube whose lower part is rounded in, so that it leads from a round neck to a square slab. */
+export const cubeSettings = {
+  height: [1.5, 0.3, 3, 'height of the cube'],
+  half: [1.5, 0.8, 2.5, 'half its width'],
+  sides: [4, 3, 12, 'number of its sides; the middle of one faces the viewer'],
+  round: [0.4, 0.05, 1, 'how much of its height is rounded in, down to the neck'],
+  corner: [0, 0, 0.6, 'radius of its upright edges; 0 makes them sharp'],
+} as const satisfies Table;
+
 export const blockSettings = {
   height: [0.6, 0.2, 4, 'height of the block'],
   half: [1.15, 0.5, 2.5, 'half its width from side to side; joined volutes have their eyes under its ends, and those that stand apart have their foot between them'],
@@ -290,11 +379,17 @@ export type Bead = Values<typeof beadSettings>;
 export type Ring = Values<typeof ringSettings> & { hanging: boolean };
 export type Frieze = OneOf<typeof friezeSettings, 'kind'>;
 export type Echinus = Values<typeof echinusSettings>;
+export type Foliage = Values<typeof foliageSettings>;
+/** A tier of niches can have foliage at their backs, and on the stone above them. */
+export type Niche = Values<typeof nicheSettings> & { panels: Foliage | null; foliage: Foliage | null };
+export type Boughs = Values<typeof boughSettings>;
+export type Tongues = Values<typeof tongueSettings>;
+export type Cube = Values<typeof cubeSettings> & { tongues: Tongues | null; boughs: Boughs | null; foliage: Foliage | null };
 export type Block = Values<typeof blockSettings>;
 export type Spiral = Values<ReturnType<typeof spiralSettings>>;
 export type Volutes = OneOf<typeof voluteSettings, 'attach'>;
 export type Creatures = OneOf<typeof creatureSettings, 'kind'>;
-export type Molding = Values<typeof moldingSettings> & { type: (typeof moldingTypes)[number] };
+export type Molding = Values<typeof moldingSettings> & { type: (typeof moldingTypes)[number]; frieze: Frieze | null };
 export type Flower = Values<typeof flowerSettings>;
 export type Falls = OneOf<typeof fallSettings, 'kind'>;
 type Planned = OneOf<typeof abacusSettings, 'plan'>;
@@ -317,6 +412,9 @@ export interface Preset {
   rings: Ring[];
   friezes: Frieze[];
   echinus: Echinus | null;
+  /** From the bottom up. */
+  niches: Niche[];
+  cube: Cube | null;
   block: Block | null;
   volutes: Volutes | null;
   creatures: Creatures | null;
@@ -340,6 +438,13 @@ export const allTables: TableAt[] = [
   { at: 'rings.0.', table: ringSettings },
   ...kinds('friezes.0.', friezeSettings),
   { at: 'echinus.', table: echinusSettings },
+  { at: 'niches.0.', table: nicheSettings },
+  { at: 'niches.0.panels.', table: foliageSettings },
+  { at: 'niches.0.foliage.', table: foliageSettings },
+  { at: 'cube.', table: cubeSettings },
+  { at: 'cube.tongues.', table: tongueSettings },
+  { at: 'cube.boughs.', table: boughSettings },
+  { at: 'cube.foliage.', table: foliageSettings },
   { at: 'block.', table: blockSettings },
   ...kinds('volutes.', voluteSettings),
   ...kinds('creatures.', creatureSettings),
@@ -348,11 +453,12 @@ export const allTables: TableAt[] = [
   ...kinds('abacus.frieze.', friezeSettings),
   ...kinds('abacus.falls.', fallSettings),
   { at: 'abacus.moldings.0.', table: moldingSettings },
+  ...kinds('abacus.moldings.0.frieze.', friezeSettings),
 ];
 
 /** The tables that a preset uses, each with a title and the values it has there: first its own, then those of what it stands on. */
 export function tablesIn(preset: Preset): (TableAt & { title: string; values: object })[] {
-  const { on, bell, bead, rings, friezes, echinus, block, volutes, creatures, abacus } = preset;
+  const { on, bell, bead, rings, friezes, echinus, niches, cube, block, volutes, creatures, abacus } = preset;
   const all: [title: string, at: string, table: Table, values: object | null | undefined][] = [
     ['Standing', '', standingSettings, on && preset],
     ['Bell', 'bell.', bellSettings, bell],
@@ -360,6 +466,15 @@ export function tablesIn(preset: Preset): (TableAt & { title: string; values: ob
     ...rings.map((ring, i): (typeof all)[number] => [`Ring ${i}`, `rings.${i}.`, ringSettings, ring]),
     ...friezes.map((frieze, i): (typeof all)[number] => [`Frieze ${i}, ${frieze.kind}`, `friezes.${i}.`, friezeSettings[frieze.kind], frieze]),
     ['Echinus', 'echinus.', echinusSettings, echinus],
+    ...niches.flatMap((tier, i): typeof all => [
+      [`Niches ${i}`, `niches.${i}.`, nicheSettings, tier],
+      ['Foliage in them', `niches.${i}.panels.`, foliageSettings, tier.panels],
+      ['Foliage above them', `niches.${i}.foliage.`, foliageSettings, tier.foliage],
+    ]),
+    ['Cube', 'cube.', cubeSettings, cube],
+    ['Tongues below it', 'cube.tongues.', tongueSettings, cube?.tongues],
+    ['Boughs on it', 'cube.boughs.', boughSettings, cube?.boughs],
+    ['Foliage on it', 'cube.foliage.', foliageSettings, cube?.foliage],
     ['Block', 'block.', blockSettings, block],
     [`Volutes, ${volutes?.attach}`, 'volutes.', voluteSettings[volutes?.attach ?? 'apart'], volutes],
     [`Creatures, ${creatures?.kind}`, 'creatures.', creatureSettings[creatures?.kind ?? 'bull'], creatures],
@@ -367,7 +482,10 @@ export function tablesIn(preset: Preset): (TableAt & { title: string; values: ob
     ['Flower', 'abacus.flower.', flowerSettings, abacus?.flower],
     [`Frieze on the abacus, ${abacus?.frieze?.kind}`, 'abacus.frieze.', friezeSettings[abacus?.frieze?.kind ?? 'fans'], abacus?.frieze],
     [`Falling ${abacus?.falls?.kind}`, 'abacus.falls.', fallSettings[abacus?.falls?.kind ?? 'leaves'], abacus?.falls],
-    ...(abacus?.moldings ?? []).map((molding, i): (typeof all)[number] => [`Molding ${i}, ${molding.type}`, `abacus.moldings.${i}.`, moldingSettings, molding]),
+    ...(abacus?.moldings ?? []).flatMap((molding, i): typeof all => [
+      [`Molding ${i}, ${molding.type}`, `abacus.moldings.${i}.`, moldingSettings, molding],
+      [`Frieze on molding ${i}, ${molding.frieze?.kind}`, `abacus.moldings.${i}.frieze.`, friezeSettings[molding.frieze?.kind ?? 'fans'], molding.frieze],
+    ]),
   ];
   const own = all.flatMap(([title, at, table, values]) => (values ? [{ title, at, table, values }] : []));
   return on ? [...own, ...tablesIn(on).map((below) => ({ ...below, at: `on.${below.at}` }))] : own;
@@ -409,7 +527,7 @@ function read(raw: Raw, under: string, all: string[]): Preset {
     return { all, values: { [key]: kind, ...numbers(`${at}.`, all, tables[kind], [key, ...others]) } as T };
   };
 
-  unknownKeys('', raw, ['title', 'note', 'seed', 'on', 'size', 'hanging', 'core', 'bell', 'bead', 'rings', 'friezes', 'echinus', 'block', 'volutes', 'creatures', 'abacus'], problems);
+  unknownKeys('', raw, ['title', 'note', 'seed', 'on', 'size', 'hanging', 'core', 'bell', 'bead', 'rings', 'friezes', 'echinus', 'niches', 'cube', 'block', 'volutes', 'creatures', 'abacus'], problems);
 
   if (raw.on && !isObject(raw.on)) problems.push('on: expected the capital that this one stands on');
   const standing = numbers('', raw.size === undefined ? undefined : { size: raw.size }, standingSettings);
@@ -417,7 +535,7 @@ function read(raw: Raw, under: string, all: string[]): Preset {
   if (raw.hanging !== undefined && typeof raw.hanging !== 'boolean') problems.push('hanging: expected true or false');
   const hanging = raw.hanging === true;
   if (hanging && raw.bell === null) problems.push('hanging: only a bell can hang');
-  const onTop = hanging ? ['echinus', 'block', 'volutes', 'creatures', 'abacus'].filter((key) => raw[key]) : [];
+  const onTop = hanging ? ['echinus', 'niches', 'cube', 'block', 'volutes', 'creatures', 'abacus'].filter((key) => (Array.isArray(raw[key]) ? raw[key].length : raw[key])) : [];
   if (onTop.length) problems.push(`${onTop.join(', ')}: a bell that hangs has nothing on it. Put this in a capital that stands "on" it`);
 
   const volutes = raw.volutes ? kindOf<Volutes>('volutes', raw.volutes, 'attach', voluteSettings).values : null;
@@ -442,6 +560,24 @@ function read(raw: Raw, under: string, all: string[]): Preset {
     if ((to - from) * height - 2 * border < 0.05) problems.push(`friezes.${i}.to: its edges are too close together. Raise this, or lower friezes.${i}.from`);
   });
 
+  const foliage = (at: string, given: unknown) => (given ? numbers(`${at}.`, given, foliageSettings) : null);
+  if (raw.niches !== undefined && !Array.isArray(raw.niches)) problems.push('niches: expected a list of tiers, from the bottom up');
+  const niches = (Array.isArray(raw.niches) ? raw.niches : []).map((tier: unknown, i): Niche => {
+    const grown = isObject(tier) ? tier : {};
+    return { ...numbers(`niches.${i}.`, tier, nicheSettings, ['panels', 'foliage']), panels: foliage(`niches.${i}.panels`, grown.panels), foliage: foliage(`niches.${i}.foliage`, grown.foliage) };
+  });
+  const readCube = (given: Raw): Cube => ({
+    ...numbers('cube.', given, cubeSettings, ['tongues', 'boughs', 'foliage']),
+    tongues: given.tongues ? numbers('cube.tongues.', given.tongues, tongueSettings) : null,
+    boughs: given.boughs ? numbers('cube.boughs.', given.boughs, boughSettings) : null,
+    foliage: foliage('cube.foliage', given.foliage),
+  });
+  if (raw.cube && !isObject(raw.cube)) problems.push('cube: expected an object');
+  const cube = isObject(raw.cube) ? readCube(raw.cube) : null;
+  const between = [niches.length && 'niches', cube && 'cube'].filter(Boolean);
+  if (between.length > 1) problems.push('cube: it lies on a bell, where the niches are. Leave out one of the two');
+  if (between.length && (core === 'oblong' || volutes)) problems.push(`${between[0]}: this lies between a bell and an abacus, where no block or volutes can be`);
+
   const readAbacus = (given: unknown): Abacus => {
     const { all, values } = kindOf<Planned>('abacus', isObject(given) ? { plan: 'square', ...given } : given, 'plan', abacusSettings, ['moldings', 'flower', 'frieze', 'falls']);
     const moldings = all.moldings === undefined ? defaultMoldings : Array.isArray(all.moldings) ? all.moldings : [];
@@ -450,8 +586,11 @@ function read(raw: Raw, under: string, all: string[]): Preset {
     const falls = all.falls ? kindOf<Falls>('abacus.falls', all.falls, 'kind', fallSettings).values : null;
     if (falls && falls.kind !== 'leaves' && values.plan !== 'square') problems.push(`abacus.falls.kind: ${falls.kind} need the corners of a square abacus`);
     const face = Math.max(0, ...moldings.flatMap((molding: unknown) => (isObject(molding) && molding.type === 'flat' ? [typeof molding.h === 'number' ? molding.h : moldingSettings.h[0]] : [])));
-    if (frieze && values.plan !== 'round' && (frieze.kind === 'plait' || frieze.kind === 'scales')) problems.push(`abacus.frieze.kind: ${frieze.kind} run on without end, so they need a round abacus`);
-    if (frieze && (frieze.to - frieze.from) * face - 2 * frieze.border < 0.05) problems.push('abacus.frieze: it lies on the tallest flat molding, and none is tall enough for it');
+    const fits = (at: string, frieze: Frieze, high: number, otherwise: string) => {
+      if (values.plan !== 'round' && (frieze.kind === 'plait' || frieze.kind === 'scales')) problems.push(`${at}.kind: ${frieze.kind} run on without end, so they need a round abacus`);
+      if ((frieze.to - frieze.from) * high - 2 * frieze.border < 0.05) problems.push(`${at}: ${otherwise}`);
+    };
+    if (frieze) fits('abacus.frieze', frieze, face, 'it lies on the tallest flat molding, and none is tall enough for it');
     return {
       ...values,
       frieze,
@@ -461,9 +600,11 @@ function read(raw: Raw, under: string, all: string[]): Preset {
         const at = `abacus.moldings.${i}.`;
         const type = isObject(given) ? given.type : undefined;
         if (!moldingTypes.includes(type as Molding['type'])) problems.push(`${at}type: expected one of ${moldingTypes.join(', ')}`);
-        const values = numbers(at, given, moldingSettings, ['type']);
-        if (!isObject(given) || given.to === undefined) values.to = values.from;
-        return { ...values, type: type as Molding['type'] };
+        const shape = numbers(at, given, moldingSettings, ['type', 'frieze']);
+        if (!isObject(given) || given.to === undefined) shape.to = shape.from;
+        const frieze = isObject(given) && given.frieze ? kindOf<Frieze>(`${at}frieze`, given.frieze, 'kind', friezeSettings).values : null;
+        if (frieze) fits(`${at}frieze`, frieze, shape.h, `molding ${i} is not tall enough for it`);
+        return { ...shape, type: type as Molding['type'], frieze };
       }),
     };
   };
@@ -485,6 +626,8 @@ function read(raw: Raw, under: string, all: string[]): Preset {
     }),
     friezes,
     echinus: raw.echinus ? numbers('echinus.', raw.echinus, echinusSettings) : null,
+    niches,
+    cube,
     block: core === 'oblong' ? numbers('block.', raw.block ?? undefined, blockSettings) : null,
     volutes,
     creatures,

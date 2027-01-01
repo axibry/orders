@@ -87,15 +87,15 @@ export function check(capital: Capital): Report {
     const upper = storeys[i];
     const [above, under] = [upper, lower].map(({ at, capital }) => capital.parts.filter(({ name }) => !name.startsWith(`${at}on.`) && !name.startsWith(`${at}falls/`)));
     // What is carved or hangs on either of them, against all of the other.
-    const isLoose = ({ source }: Part) => /^(on\.)*(rings|friezes|volutes|creatures|abacus\.(flower|frieze))/.test(source);
+    const isLoose = ({ source }: Part) => /^(on\.)*(rings|friezes|volutes|creatures|niches\.\d+\.|cube\.|abacus\.(flower|frieze|moldings\.\d+\.))/.test(source);
     const loose = (parts: Part[]) => parts.filter(isLoose);
     const whole = (parts: Part[]) => merge(parts.map(({ mesh }) => mesh));
     const joint = lower.capital.bearing.y;
     const points = [[above, under], [under, above]].flatMap(([one, other]) => (meet(whole(loose(one)), whole(other)) ? cuts(whole(loose(one)), whole(other)) : [])).filter(([, y]) => Math.abs(y - joint) > JOINT);
     if (points.length) find('error', 'storeys-collide', `${upper.at}size`, `what stands there runs into what it stands on ${where(points)}`);
     // A hanging bell is wide at the bottom, and a slab without one may lie on something narrower, like any abacus.
-    const { hanging, bell, echinus, block } = upper.capital.preset;
-    if (hanging || !(bell || echinus || block)) return;
+    const { hanging, bell, echinus, niches, cube, block } = upper.capital.preset;
+    if (hanging || !(bell || echinus || niches.length || cube || block)) return;
     const [foot, room] = [reachAt(whole(above.filter((part) => !isLoose(part))), joint - JOINT, joint), reachAt(whole(under), joint, joint + JOINT)]; // the end of a bell may lie hidden in the bead above it
     if (foot > room + 0.1) find('warning', 'overhang', `${upper.at}size`, `its foot reaches out ${f(foot)}, but what it stands on only ${f(room)}`);
   });
