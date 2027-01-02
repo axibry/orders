@@ -165,6 +165,8 @@ function habitsOf(seed: number) {
     /** Thin discs between their pearls. */
     reels: d.chance('reels', 0.35) ? d.one('so many reels', [1, 2]) : 0,
     ornament: walled ? d.one('grown or woven', ['foliage', 'foliage', 'ivy', 'ivy', 'straps', 'straps', 'ribbon'] as const) : d.chance('frets', 0.1) ? 'frets' as const : d.one('ornament', ['rosettes', 'palmettes', 'lotus', 'scrolls', 'scrolls', 'plait', 'lozenges', 'stairs'] as const),
+    /** Is their curling foliage so broad that only grooves are left between its scrolls? */
+    broad: d.chance('broad scrolls', 0.5),
     shape: d.one('shape', ['trumpet', 'trumpet', 'cone', 'drum', 'pot', 'pot'] as const),
     plan: walled ? (sides === 4 ? 'square' as const : 'many' as const) : d.one('plan', ['square', 'square', 'round', 'round', 'many', 'concave'] as const),
     slab: d.one('slab', ['plain', 'steps', 'hollow', 'swell', 'lip'] as const),
@@ -201,9 +203,10 @@ export function peopleOf(seed: number): People {
     + d.one('end', ['ba', 'da', 'dis', 'ga', 'ket', 'la', 'lis', 'ma', 'mon', 'na', 'nis', 'ra', 'ret', 'sa', 'tha', 'tis', 'tum', 'va', 'ya']);
   const way = h.wind > 0 ? 'right' : 'left';
   const winding = !h.wind ? '' : h.idea === 'tower' ? ` Their leaves wind to the ${way}, and those of the next cup back again.` : ` All their leaves wind to the ${way}.`;
-  const givenUp = { leaves: 'everything but narrow leaves', ornament: `everything but their ${ornaments[h.ornament]}`, nothing: 'all ornament' };
+  const loved = h.ornament === 'foliage' && h.broad ? 'broad scrolls' : ornaments[h.ornament];
+  const givenUp = { leaves: 'everything but narrow leaves', ornament: `everything but their ${loved}`, nothing: 'all ornament' };
   const end = h.towers ? 'built towers' : h.keeps ? `gave up ${givenUp[h.keeps]}${h.idea === 'beasts' ? ', and made two scrolls of the beasts' : ''}` : '';
-  return { seed, name, habits: `To them a capital was ${ideas[h.idea]}. They counted in ${numbers[h.base]}, divided heights by ${h.ratioCalled}, carved ${h.called}${h.partner ? ` with ${h.partner.called} between them` : ''}, and loved ${ornaments[h.ornament]}.${winding}${end && ` Late in their history they ${end}.`}` };
+  return { seed, name, habits: `To them a capital was ${ideas[h.idea]}. They counted in ${numbers[h.base]}, divided heights by ${h.ratioCalled}, carved ${h.called}${h.partner ? ` with ${h.partner.called} between them` : ''}, and loved ${loved}.${winding}${end && ` Late in their history they ${end}.`}` };
 }
 
 // ---- Parts of a capital ------------------------------------------------------------------------------------------------------
@@ -341,7 +344,8 @@ function ornament(h: Habits, high: number, around: number, endless = true): Raw 
     const mirror = d.one('mirror', [0, 0, 1]);
     return { kind, turns: tidy(clamp(h.curl.turns / 2, 0.9, 1.5)), thick: d.between('thick', 0.6, 0.95), eye: h.curl.eye, mirror, count: count(mirror ? 2.2 : 1.35) };
   }
-  if (kind === 'foliage' || kind === 'ivy') return { kind: 'foliage', ...foliageOf(h, high * d.between('curls', 0.33, 0.43)), pendant: d.one('pendant', [0, 0, 1]), count: count(1.5) };
+  // Broad scrolls need a field of their own, wide enough for two side by side.
+  if (kind === 'foliage' || kind === 'ivy') return { kind: 'foliage', ...foliageOf(h, high * d.between('curls', 0.33, 0.43)), pendant: kind === 'foliage' && h.broad ? 0 : d.one('pendant', [0, 0, 1]), count: count(1.5) };
   if (kind === 'ribbon' && endless && high > 0.3) return { kind, rows: d.one('crossings', [0, 2, 2, 3]), wide: d.between('wide', 0.55, 0.75), edge: d.between('edge', 0.12, 0.2), stem: d.one('stem', [0, 0.6]), count: count(0.9) };
   if (kind === 'straps' || kind === 'ribbon') {
     const rows = high > 0.3 ? 3 : 2;
@@ -357,7 +361,11 @@ function ornament(h: Habits, high: number, around: number, endless = true): Raw 
 /** Foliage that fills a wall, with curls or sprays as large as this. */
 function foliageOf(h: Habits, size: number): Raw {
   const d = dice(`lost ${h.seed} foliage`);
-  return { size: tidy(clamp(size, 0.05, 0.5)), turns: tidy(clamp(h.curl.turns / 2, 0.9, 1.5)), thick: d.between('thick', 0.75, 1), spray: h.ornament === 'ivy' ? d.one('leaves of a spray', [3, 3, 5, 7]) : 0 };
+  return {
+    size: tidy(clamp(size, 0.05, 0.5)), turns: tidy(clamp(h.curl.turns / 2, 0.9, 1.5)), thick: d.between('thick', 0.75, 1),
+    spray: h.ornament === 'ivy' ? d.one('leaves of a spray', [3, 3, 5, 7]) : 0,
+    ...(h.ornament === 'foliage' && h.broad && { groove: d.between('groove', 0.008, 0.016) }),
+  };
 }
 
 /** A low drum with their ornament round it. Ribbons need a higher one, and come down from behind what lies on it. */
@@ -554,7 +562,7 @@ function arches(h: Habits, height: number, tiers: number, { wall = false, filled
       plan: 'rings', half, sides, count, bow: d.between('bow', 0.8, 1.5), open: h.plain ? 0 : d.one('open', [0, 1, 1]), deep,
       neck: columns ? { height: columns, deep, column: d.between('column', 0.05, 0.08) } : null,
       tiers: shares.map((times) => ({ ...look, height: tidy(share * times), plate: tidy(clamp(0.06 * share * times, 0.02, 0.05)) })),
-      face: wall ? { height: tidy(above), rim: max(look.rim, 0.035), foliage: foliageOf(h, 0.3 * above) } : null,
+      face: wall ? { height: tidy(above), rim: max(look.rim, 0.035), foliage: foliageOf(h, 0.3 * above), ...(d.one('loops', [0, 1]) && { loops: 1 }) } : null,
     },
   };
 }
