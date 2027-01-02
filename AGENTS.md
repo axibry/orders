@@ -12,16 +12,18 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/plan.ts` | Outlines, and what they make: spun round the axis, or swept round the plan of a slab. |
 | `src/model/niches.ts` | Tiers of niches, as in the Alhambra: the grid on which their legs stand, the half arches between them, and the walls behind. |
 | `src/model/arch.ts` | Half an arch, from the middle of its leg to its point. |
-| `src/model/face.ts` | The face of a block: openings, one border that runs round all of them, and foliage above. |
+| `src/model/face.ts` | The face of a block: openings, one border that runs round all of them and can tie loops above, and foliage in what is left. |
 | `src/model/cube.ts` | The cube that is rounded in below, the tongues under it, and the boughs on its sides. |
 | `src/model/block.ts` | The oblong block with its bolsters, and volutes that stand apart or are joined. |
 | `src/model/stalks.ts` | Corinthian volutes, with the stalks and leaves from which they spring. |
 | `src/model/spiral.ts` | The one volute function. It lays out a band that winds into an eye. |
 | `src/model/falls.ts` | What falls from an abacus over whatever is below: leaves that hang from it, and posts. |
 | `src/model/fronds.ts` | Foliage that springs from a neck, spreads under an abacus and falls along its corners, as in Orissa. |
-| `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. |
+| `src/model/palmette.ts`, `eggs.ts`, `flower.ts` | The smaller ornament. `rosette` cuts a flower into a face. |
 | `src/model/frieze.ts` | Patterns that run round a bell or a slab, and beads cut into pearls or a rope. |
 | `src/model/arabesque.ts` | Foliage that fills a field of any shape: leaves that wind into curls, sprays like ivy, and ferns where there is little room. |
+| `src/model/scrolls.ts` | The same with a `groove`: broad scrolls that share a field among them, as on the blocks of the Fish Pond. |
+| `src/model/field.ts` | What a field is to both: how far a point lies inside, and where stems are rooted. |
 | `src/model/ribbon.ts`, `straps.ts` | A ribbon that runs down and up again round a neck, and straps that cross over and under each other. |
 | `src/model/bull.ts` | The Persian double bull. Tables of sections give the shape of its trunk, head, legs and horns. |
 | `src/model/body.ts` | The one function for bodies in the round. It also puts other things on their skin. |
@@ -47,7 +49,7 @@ The [README](README.md) says what this is and how to run it.
 | What did the solver change, and what is wrong? | `inspect pergamene` (numbers only, no browser) |
 | What does it look like, close up? | `shot pergamene --at rings.1/leaf-00`, or `--crop -1.1,0.9,0,1.9` |
 | What is this mark, and which setting made it? | `probe out/pergamene-ink.png 300,200` |
-| How is an acanthus leaf, a volute or foliage laid out before it is put in its place? | `flat corinthian`, `flat alhambra-lions` |
+| How is an acanthus leaf, a volute or foliage laid out before it is put in its place? | `flat corinthian`, `flat alhambra-lions`, `flat alhambra-niches` |
 | What are the parts of the bull called, and where on its sheet are they? | `flat persian` |
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
 | How do the shading lines run, whatever the light? | `shot crocket --show rulings` |
@@ -80,6 +82,9 @@ The [README](README.md) says what this is and how to run it.
 - Rings lie on each other square to the bell, not level. When all of a ring moved out by the same distance, petals came loose from the belly of a pot.
 - All tiers of niches stand on one grid, as in the plan on the plate. Half arches rise from each leg to the points round it, and meet those of other legs there. On each of these points stands a leg of the next tier. Where the walls of a niche stand on two arches of the tier below, it is open, and the leg from which those rise runs down through both tiers. A test holds the finished meshes to that. Before, each tier was a polygon of its own, on a ledge. Its height and width had been measured on the plate, and every check was happy, but no leg led down to the arches below. So measure a plan as well, not only heights and widths.
 - `arabesque` puts the largest curls that fit first, and lets stems find their way between them. For that it asks thousands of times how far a point lies inside the field, so this has to be fast.
+- Broad scrolls lie side by side like pebbles, the largest first, each as near to a root as it can be. What stands in the middle comes before all others, because they are ranged about it. Most come in twos that share a body like a 3. When each had a tail of its own, they looked like tadpoles. Two small ones side by side in the middle looked at you like an owl, so only large ones may stand there. And each runs into its eye, because an eye inside an open ring looked like a real one.
+- Low relief keeps a carved field light. Grooves beside high relief fill with shadow, and the field turns dark, which it is on no plate.
+- What is carved into the underside of a slab is cut in. When the rosettes under the Fish Pond capital stood out, they showed below its ledge from the front, where neither plate has them.
 - A capital that stands on another is built on a bench of its own: upright, with a neck of radius 1 at height 0. Then it is moved, and turned over or wound if need be. `bench` holds its parts as they were built, `parts` where they ended up, with those of everything below. What is below has names and paths that begin with `on.`.
 - In `invent.ts`, dice are thrown for a people, never for a single capital, or what they built no longer looks like finds from one place. Each choice has a name and random numbers of its own, so a new choice leaves all others as they were. A new option for an old choice does not: some peoples will turn into others. So `pot` and `bell` are not among the older ideas, but have dice of their own, `a later idea`, and so have `arches` and `casket`, `an idea later still`.
 - Every people has a history. Early capitals are bare (`atFirst`), high ones show all its habits, and late ones join what was apart and are only a little taller. One people in ten ends with towers instead, and one in ten grows plain again (`plainAgain`). When the early ones were already rich and half of the late ones towered, nothing was left to marvel at. A plain ending has to be thin and fine where the beginning was heavy, or it looks as if they had learned nothing in between.
@@ -111,7 +116,6 @@ What has been agreed for later, with pictures of most of it in [SOURCES.md](SOUR
 
 | What | When, and why not now |
 |---|---|
-| The relief of the Fish Pond capital, and the rosettes under its corners | After its stone. Its foliage does not match the drawings yet |
 | Brackets | With the whole order. They carry a beam from the side of a column, and Chinese columns with brackets have no capitals at all |
 | Serpents as columns | Once there are shafts and bases, because the serpent is all three |
 | Sculpture, such as the elephant of Sankissa and the riders of Bedsa | Later. It belongs to many capitals, but is hard to do right |

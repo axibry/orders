@@ -3,8 +3,9 @@
 // leaf round it, and a smaller one in the middle. From behind the outer ones, broad leaves rise and meet at the top like an arch.
 //
 // The ornament of one side is laid out as it looks from the front: x runs from the middle of the side, y from the foot of the cube.
-import { arabesque, band, ENTERS, within } from './arabesque.ts';
+import { arabesque, band, ENTERS } from './arabesque.ts';
 import type { Solid } from './core.ts';
+import { within } from './field.ts';
 import { beside, curve as bezier, dome, evenly, lineOf, mirrored, solidOf, through, type Flat, type Line, type Piece, type Place } from './flat.ts';
 import { clamp, mix, smooth } from './math.ts';
 import { merge, patch, turned, type Mesh, type Point } from './mesh.ts';

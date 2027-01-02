@@ -4,11 +4,13 @@
 //
 // Between two legs lies a niche. It is closed if an upright wall joins them. It is open if its walls stand on two arches of the tier below.
 // Those rise from one leg, which then runs down through both tiers, and the walls meet in a hollow corner above it.
-import { arabesque, ferns, within, type Field } from './arabesque.ts';
+import { arabesque, ferns } from './arabesque.ts';
 import { curved, half, type Half } from './arch.ts';
 import type { Solid } from './core.ts';
 import { facing, opening } from './face.ts';
-import { evenly, slab, solidOf, type Flat, type Place } from './flat.ts';
+import { within, type Field } from './field.ts';
+import { evenly, slab, solidOf, type Flat, type Piece, type Place } from './flat.ts';
+import { HOLLOW, rosette } from './flower.ts';
 import { clamp, mix, type RZ } from './math.ts';
 import { merge, patch, turned, type Mesh, type Point } from './mesh.ts';
 import { curve, lathe } from './plan.ts';
@@ -19,9 +21,10 @@ const TINY = 1e-3;
 const CUT = 0.03; // how far ornament reaches into the stone
 const RAISED = 0.01; // how far borders stand out
 const NARROW = 0.36; // at most so much of a front is border, on each side
+const PETALS = 8; // of a rosette
 const ABOVE = 1.6; // the room for a border above a point, for each 1 of its breadth
 const FEWEST = 6; // legs all round
-const { PI, SQRT2, ceil, cos, floor, hypot, max, min, sin, tan } = Math;
+const { PI, SQRT2, abs, ceil, cos, floor, hypot, max, min, sin, tan } = Math;
 
 // ---- Plans ----------------------------------------------------------------------------------------------------------------
 
@@ -57,6 +60,8 @@ interface Plan {
   lid?: Spot[];
   /** Stone behind flat panels of the face. */
   fills: Spot[][];
+  /** The middle of a flat corner of the first plate, a square that stands on its corner, and how far its sides are from that. */
+  flat?: { middle: Spot; room: number };
   /** The tier whose legs stand in the face, and the openings there: where the middle of each lies, and how far from that each of its arches begins and ends. */
   face?: { tier: number; back: number; slope: number; openings: { middle: number; arches: { tier: number; from: number; to: number }[] }[] };
 }
@@ -75,7 +80,7 @@ const at = ([x, z]: Spot, y: number): Point => [x, y, z];
  * The grid of the largest capitals in the Alhambra, from an octagon to a square with half as much again between its sides. All half arches
  * run square to the block or at 45 degrees to it, and all are equally long. Its four tiers are not alike. The first two have walls of their
  * own. Above the legs D and F at the edge of the second one open niches lie, and above the leg G, which stands between those, another one.
- * Only the legs F stand on no arch, but at the outer corners of a flat square. The plan on the plate shows a rosette on its underside.
+ * Only the legs F stand on no arch, but at the outer corners of a flat square, with a rosette on its underside.
  */
 function square({ half, hang }: { half: number; hang: number }, thick: number): Plan {
   const h = half / 1.5; // of the octagon
@@ -126,6 +131,7 @@ function square({ half, hang }: { half: number; hang: number }, thick: number): 
     outlines: [ring([P]), ring([N, D, C, F])],
     wall: { from: left(P), to: P, niches: both(above) },
     fills: [[beyond, J4, left(J4)], [I, over(J1), K, J1]],
+    flat: { middle: [h, h], room: q },
     face: {
       tier: 2, back, slope: 1,
       openings: [-half, -L[0], 0, L[0], half].map((middle) => ({
@@ -201,12 +207,12 @@ const lid = (corners: Point[], over: boolean, flip: boolean, hub = corners[0]) =
   patch(corners.length, 1, (i, k) => (k === (over ? 1 : 0) ? hub : corners[i % corners.length]), { flip, lay: 'flat', rule: ([x, , z]) => [x, z] });
 const isClockwise = (outline: Spot[]) => outline.reduce((sum, spot, i) => sum + turn(spot, outline[(i + 1) % outline.length]), 0) > 0;
 
-/** Something upright. Its outline goes round the axis, or is one without hollow corners. */
-function prism(outline: Spot[], from: number, to: number, hub?: Spot): Mesh {
+/** Something upright. Its outline goes round the axis, or is one without hollow corners. What closes it below is flat unless given. */
+function prism(outline: Spot[], from: number, to: number, hub?: Spot, sole?: Mesh): Mesh {
   const flip = isClockwise(outline);
   const end = (y: number, over: boolean) => lid(outline.map((spot) => at(spot, y)), over, flip, hub && at(hub, y));
   return merge([
-    end(from, false),
+    sole ?? end(from, false),
     ...outline.map((spot, i) => { const next = outline[(i + 1) % outline.length]; return patch(1, 1, (k, j) => at(k ? next : spot, j ? to : from), { flip, ...upright(at(spot, 0), at(next, 0)) }); }),
     end(to, true),
   ]);
@@ -446,6 +452,7 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
 
   const solids: Solid[] = [];
   const attached: Solid[][] = [];
+  const sheets: { at: string; pieces: (Piece & { lobe: number })[] }[] = [];
   const turns = evenly(plan.turns).slice(1).map((t) => t * 2 * PI);
   /** Everything of one sort, repeated round the axis. */
   const around = (source: string, name: string, meshes: Mesh[], angles = turns) =>
@@ -501,7 +508,12 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
     solids.push({ name: inNeck ? 'niches.neck/wall' : `${source(k)}/wall`, source: inNeck ? 'niches.neck' : source(k), mesh, ground: !!(tiers[k].foliage || (inNeck && neck.foliage)) });
   });
   [...outlines.slice(1), cover].forEach((outline, k) => {
-    if (outline && plates[k] >= TINY) solids.push({ name: `${source(k)}/plate`, source: source(k), mesh: prism(grown(outline, LEDGE), feet[k + 1] - plates[k], feet[k + 1], [0, 0]) });
+    if (!outline || plates[k] < TINY) return;
+    const [low, high] = [feet[k + 1] - plates[k], feet[k + 1]];
+    const edge = grown(outline, LEDGE);
+    const cut = !k && niches.plan === 'square' && niches.rosettes > 0;
+    solids.push({ name: `${source(k)}/plate`, source: source(k), mesh: prism(cut ? edge.filter(([x, z]) => abs(x) + abs(z) < 2 * plan.flat!.middle[0]) : edge, low, high, [0, 0]) });
+    if (cut) solids.push(...around('niches', 'rosette', [corner(niches.rosettes, low, high)]));
   });
 
   tiers.forEach(({ foliage }, k) => {
@@ -546,21 +558,37 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
     const low = k ? points[k - 1] : feet[0];
     const made = facing(openings.map(({ middle, arches }) => opening(middle, low, arches.map(({ tier, from, to }, i) => ({
       from, to, half: half({ ...tiers[tier], pier: i ? mix(tiers[tier].pier, face.pier, 0.5) : face.pier }, from - to, feet[tier], points[tier]),
-    })))), { half: back + face.deep, back, slope, foot: low, top, rim: face.rim, foliage: face.foliage });
+    })))), { half: back + face.deep, back, slope, foot: low, top, rim: face.rim, loops: face.loops, foliage: face.foliage });
     solids.push(...around('niches.face', 'side', [made.stone]));
     attach(around('niches.face', 'border', made.border));
     attach(around('niches.face.foliage', 'leaf', made.foliage));
+    if (made.sheet.length) sheets.push({ at: 'niches.face.foliage', pieces: made.sheet });
   }
-  return { solids, attached, top: { y: top, half: plan.face ? plan.face.back + face!.deep : max(...cover!.map(([, z]) => z)) } };
+  return { solids, attached, sheets, top: { y: top, half: plan.face ? plan.face.back + face!.deep : max(...cover!.map(([, z]) => z)) } };
+
+  /** A flat corner of the first plate, as a tile of its own, with a rosette cut into it from below. It reaches a little way into the rest. */
+  function corner(size: number, low: number, high: number): Mesh {
+    const { middle: [x, z], room } = plan.flat!;
+    const edge = evenly(PETALS * HOLLOW).slice(1).map((_, i): Flat => {
+      const angle = ((2 * i - HOLLOW) * PI) / (PETALS * HOLLOW);
+      const far = (SQRT2 * (room + LEDGE)) / (abs(sin(angle)) + abs(cos(angle)));
+      return [far * sin(angle), far * cos(angle)];
+    });
+    // Half way up the plate the wall above it begins, so the hollows end below that.
+    const sole = rosette(size * room, PETALS, min(0.16 * size * room, 0.45 * (high - low)), edge, (across, up, height) => [x + across, low - height, z + up]);
+    return prism(edge.map(([across, up]): Spot => [x + across, z + up]), low, high, [x, z], sole);
+  }
 
   /** Foliage on a wall. Places on it count from a spot at its foot, to the right as seen from outside. */
-  function onWall(look: Foliage, outline: Flat[], from: Spot, out: Spot): Mesh[] {
+  function onWall(look: Foliage, outline: Flat[], from: Spot, out: Spot, source: string): Mesh[] {
     const inside = within([outline]);
     const [wide, heights] = [max(...outline.map(([x]) => x)), outline.map(([, y]) => y)];
     const low = min(...heights);
     const field: Field = { inside: (x, y) => inside(x, y) - 0.012, low, high: max(...heights), half: wide, roots: [[0, low]] };
     const place: Place = (x, y, height) => at(plus(plus(from, [out[1], -out[0]], x), out, height), y);
-    return (wide < 1.7 * look.size ? ferns : arabesque)(look, field).map((piece) => solidOf(piece, place, CUT, 4, 'upright'));
+    const sheet = (wide < 1.7 * look.size ? ferns : arabesque)(look, field);
+    if (sheet.length && !sheets.some((sheet) => sheet.at === source)) sheets.push({ at: source, pieces: sheet });
+    return sheet.map((piece) => solidOf(piece, place, CUT, 4, 'upright'));
   }
 
   /** Where the panel of a closed niche ends, from its left foot up and down to its right one. Places count from the left leg. */
@@ -579,11 +607,11 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
       const outline = headed(niche);
       const [low, high] = [outline[0], outline.at(-1)!];
       const middle = (low[0] + high[0]) / 2;
-      return onWall(look, [[low[0], feet[k]], ...outline, [high[0], feet[k]]].map(([x, y]): Flat => [x - middle, y]), wall.at(middle, -sunk[k]), wall.out);
+      return onWall(look, [[low[0], feet[k]], ...outline, [high[0], feet[k]]].map(([x, y]): Flat => [x - middle, y]), wall.at(middle, -sunk[k]), wall.out, `${source(k)}.foliage`);
     }
     return opened(niche, corner).flatMap(({ wall, middle, wide, panel }) => {
       const edge = curved(panel).map(([v, y]): Flat => [wide * (1 - v), y]);
-      return onWall(look, [[-wide, feet[k]], ...edge.map(([x, y]): Flat => [-x, y]), ...edge.slice().reverse(), [wide, feet[k]]], wall.at(middle), wall.out);
+      return onWall(look, [[-wide, feet[k]], ...edge.map(([x, y]): Flat => [-x, y]), ...edge.slice().reverse(), [wide, feet[k]]], wall.at(middle), wall.out, `${source(k)}.foliage`);
     });
   }
 
@@ -597,6 +625,6 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
       return [[outline[0][0], feet[0]] as Flat, ...outline, [outline.at(-1)![0], feet[0]] as Flat];
     });
     const above = heads.length ? heads : [-wide, wide].map((x): Flat => [x, feet[0]]);
-    return onWall(look, [[-wide, foot + 0.01], ...above, [wide, foot + 0.01]], side.at(side.long / 2, -sunk[0]), side.out);
+    return onWall(look, [[-wide, foot + 0.01], ...above, [wide, foot + 0.01]], side.at(side.long / 2, -sunk[0]), side.out, 'niches.neck.foliage');
   }
 }

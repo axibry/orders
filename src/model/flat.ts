@@ -227,6 +227,9 @@ export function between(name: string, left: Flat[], right: Flat[], relief: Piece
 /** How high something round is, from one edge (-1) to the other (1), as a share of its height in the middle. */
 export const dome = (a: number) => sqrt(max(0, 1 - a * a));
 
+/** Sets the columns of a mesh closer together toward its edges. */
+export const outward = (a: number) => sign(a) * (1 - (1 - abs(a)) ** 2.7);
+
 /** The same function, but it remembers its last answer, because it will be asked for it again straight away. */
 function remembered(f: (q: number, t: number) => number) {
   let [lastQ, lastT, last] = [NaN, NaN, NaN];

@@ -1,11 +1,13 @@
-// The flower in the middle of each side of an abacus: petals round a button, and as many behind them that show in the gaps.
+// The flower in the middle of each side of an abacus: petals round a button, and as many behind them that show in the gaps. And a rosette
+// that is cut into a face.
 import type { Solid } from './core.ts';
-import { boss, solidOf, type Piece, type Place } from './flat.ts';
+import { boss, dome, evenly, solidOf, type Flat, type Piece, type Place } from './flat.ts';
 import { mix, smooth } from './math.ts';
-import { turned } from './mesh.ts';
+import { merge, patch, turned, type Mesh } from './mesh.ts';
 import type { Flower } from './preset.ts';
 
-const { PI, abs, cos, sin, sqrt } = Math;
+export const HOLLOW = 8; // cells across a petal of a rosette
+const { PI, abs, cos, floor, sin, sqrt } = Math;
 
 /** One flower for each of the `sides`. Its middle is at height `y`, `out` from the axis. Its button goes `deep` into the abacus, and the petals stand free. */
 export function flowers({ size, petals }: Flower, y: number, out: number, deep: number, sides: number): Solid[][] {
@@ -33,4 +35,24 @@ function petal(size: number, count: number, angle: number, behind: number): Piec
     relief,
     back: (a, t) => relief(a, t) - mix(0.1, 0.02, t) * size,
   };
+}
+
+/**
+ * A face with a rosette cut into it, so that nothing stands out. Each petal is a hollow, and the edges between them lie in the face. The
+ * edge of the face is given by points all round the rosette, clockwise from the top: `HOLLOW` of them for each petal, the first at its left side.
+ */
+export function rosette(radius: number, petals: number, deep: number, edge: Flat[], place: Place): Mesh {
+  const spot = (a: number, petal: number, t: number): Flat => {
+    const [angle, far] = [((2 * petal + a) * PI) / petals, t * radius * mix(0.84, 1, dome(a))];
+    return [far * sin(angle), far * cos(angle)];
+  };
+  const along = evenly(12).map((t) => sin((t * PI) / 2)); // closer together toward the tip, where the hollow is steep
+  const at = ([x, y]: Flat, height = 0) => place(x, y, height);
+  return merge([
+    ...Array.from({ length: petals }, (_, petal) => patch(HOLLOW, 12, (i, j) => {
+      const [a, t] = [(2 * i) / HOLLOW - 1, along[j]];
+      return at(spot(a, petal, t), -deep * dome(a) * smooth(0, 0.7, t) * dome(smooth(0.7, 1, t)));
+    })),
+    patch(edge.length, 1, (i, j) => at(j ? edge[i % edge.length] : spot((2 * (i % HOLLOW)) / HOLLOW - 1, floor(i / HOLLOW), 1)), { wrap: true, lay: 'flat', rule: ([x, , z]) => [x, z] }),
+  ]);
 }

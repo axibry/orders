@@ -69,10 +69,11 @@ export const ringSettings = {
 /** Foliage that fills a field: leaves that wind into curls, and small ones in the gaps. */
 export const foliageSettings = {
   size: [0.12, 0.05, 0.5, 'radius of the largest curls; smaller ones fill what is left'],
-  turns: [1.2, 0.8, 2.5, 'how often each winds round its eye'],
+  turns: [1.2, 0.8, 2.5, 'how often each winds round its eye; broad scrolls always do so once'],
   thick: [0.8, 0.4, 1, 'width of the leaves, as a share of the room between their turns'],
   spray: [0, 0, 7, 'pointed leaves that spread from one point in the place of each curl, like ivy; 0 leaves it a curl'],
   buds: [1, 0, 1, 'size of the small leaves in the gaps; 0 leaves them out'],
+  groove: [0, 0, 0.04, 'width of the grooves between broad scrolls that fill the whole field; at 0 the leaves are narrow and stand on stems'],
   relief: [0.04, 0.02, 0.1, 'how far it stands out'],
 } as const satisfies Table;
 
@@ -300,6 +301,7 @@ export const nicheSettings = {
     half: [1.58, 1.4, 1.9, 'half the width of the block; the grid on which the legs stand is drawn to fit'],
     hang: [0.075, 0, 0.11, 'half the width of what hangs between two columns: two legs with a niche between them, or a single leg at 0'],
     deep: [0.04, 0.01, 0.1, 'how far walls lie behind the arches in front of them'],
+    rosettes: [0, 0, 0.9, 'size of the rosettes cut into its flat corners from below, as a share of the room there; 0 leaves them out'],
   },
   /** Rings of legs, which begin as a circle and end as the outline of a slab. It can have any number of tiers. */
   rings: {
@@ -336,6 +338,7 @@ export const faceSettings = {
   deep: [0.035, 0.01, 0.1, 'how far it stands out in front of the niches'],
   pier: [0.235, 0.1, 0.45, 'half the width of a leg, as a share of the way from its middle to the point of an arch'],
   rim: [0.05, 0, 0.1, 'width of the border along its lower edge, round all the openings; 0 leaves it out'],
+  loops: [0, 0, 1, 'size of the loops that the border ties above the tallest openings, as a share of the room there, below a band along the top; 0 leaves out both'],
 } as const satisfies Table;
 
 /** A cube whose lower part is rounded in, so that it leads from a round neck to a square slab. */

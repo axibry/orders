@@ -1,82 +1,13 @@
 // Foliage that fills a field of any shape, as in the Alhambra. Broad leaves wind into curls. Mostly two of them spring from one point
 // and wind away from each other, and a stem runs from there back to another pair, or to the edge of the field. The largest curls that
 // fit are placed first, as near to where stems begin as they can be. Small leaves fill the gaps.
-import { beside, curve, dome, evenly, lineOf, mirrored, type Flat, type Line, type Piece } from './flat.ts';
+import { apart, cellOf, hypot, tabled, type Circle, type Field } from './field.ts';
+import { beside, curve, dome, evenly, lineOf, mirrored, outward, type Flat, type Line, type Piece } from './flat.ts';
 import { clamp, mix, smooth } from './math.ts';
 import type { Foliage } from './preset.ts';
+import { scrolls } from './scrolls.ts';
 
-const { PI, abs, acos, atan2, ceil, cos, floor, max, min, sign, sin, sqrt } = Math;
-const hypot = (x: number, y: number) => sqrt(x * x + y * y); // many times faster than the one in Math
-
-/** A field laid out flat. It is alike on both sides of x = 0, and so is what fills it. */
-export interface Field {
-  /** How far a point lies inside its edge. Below 0 it lies outside. */
-  inside(x: number, y: number): number;
-  /** It lies between these heights, and reaches so far to each side. */
-  low: number;
-  high: number;
-  half: number;
-  /** Where stems spring from its edge, on the right side or in the middle. */
-  roots: Flat[];
-}
-
-/** How far a point lies inside any of some closed outlines that do not overlap. Below 0 it lies outside all of them. */
-export function within(outlines: Flat[][]) {
-  // This runs for thousands of points, so each side is laid down as plain numbers: where it begins, how far it goes, and 1 over the square of its length.
-  const shapes = outlines.map((outline) => {
-    const sides = Float64Array.from(outline.flatMap(([x, y], i) => {
-      const [u, v] = outline.at(i - 1)!;
-      return [u, v, x - u, y - v, 1 / ((x - u) ** 2 + (y - v) ** 2 || 1)];
-    }));
-    const [xs, ys] = [outline.map(([x]) => x), outline.map(([, y]) => y)];
-    return { sides, x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) };
-  });
-  return (x: number, y: number) => {
-    let nearest = Infinity;
-    let inside = false;
-    for (const { sides, x0, x1, y0, y1 } of shapes) {
-      const beyond = max(x0 - x, x - x1, 0), above = max(y0 - y, y - y1, 0);
-      if (beyond * beyond + above * above >= nearest) continue;
-      for (let k = 0; k < sides.length; k += 5) {
-        const px = x - sides[k], py = y - sides[k + 1], dx = sides[k + 2], dy = sides[k + 3];
-        const t = (px * dx + py * dy) * sides[k + 4];
-        const s = t < 0 ? 0 : t > 1 ? 1 : t;
-        const u = px - s * dx, v = py - s * dy;
-        const far = u * u + v * v;
-        if (far < nearest) nearest = far;
-        if (py < 0 !== py < dy && px < (py * dx) / dy) inside = !inside;
-      }
-    }
-    return inside ? sqrt(nearest) : -sqrt(nearest);
-  };
-}
-
-/** The size of the cells in which a field is searched: so many across its shorter side, or fewer if the other is very long. */
-const cellOf = ({ low, high, half }: Field, across: number) => max(min(half, high - low), max(half, high - low) / 30) / across;
-
-/** The same field, but how far inside a point lies is read from a table, because it will be asked for many times. */
-function tabled(field: Field): Field {
-  const { inside, low, high, half, roots } = field;
-  const cell = cellOf(field, 40);
-  const [across, up] = [ceil(half / cell) + 1, ceil((high - low) / cell) + 1];
-  const table = Float64Array.from({ length: (across + 1) * (up + 1) }, (_, k) => inside((k % (across + 1)) * cell, low + floor(k / (across + 1)) * cell));
-  return {
-    low, high, half, roots,
-    inside(x, y) {
-      const [u, v] = [clamp(abs(x) / cell, 0, across - 1e-6), clamp((y - low) / cell, 0, up - 1e-6)];
-      const [i, j] = [floor(u), floor(v)];
-      const k = j * (across + 1) + i;
-      // Beyond the table it only gets further out.
-      const beyond = max(0, abs(x) - half, low - y, y - high);
-      return mix(mix(table[k], table[k + 1], u - i), mix(table[k + across + 1], table[k + across + 2], u - i), v - j) - beyond;
-    },
-  };
-}
-
-export interface Circle {
-  centre: Flat;
-  radius: number;
-}
+const { PI, abs, acos, atan2, ceil, cos, max, min, sin, sqrt } = Math;
 
 /** A leaf that winds into a curl. */
 export interface Curl extends Circle {
@@ -109,7 +40,6 @@ const NEAR = 0.3; // how far apart two circles may be that make a pair, as a sha
 const REACH = 5; // how long a leaf in a gap can be, as a share of the radius of the gap. Gaps that are further from any curl or stem stay empty
 
 const angleOf = ([x, y]: Flat, [u, v]: Flat) => atan2(y - v, x - u);
-const apart = ([x, y]: Flat, [u, v]: Flat) => hypot(x - u, y - v);
 const wayOf = ({ right }: Line, t: number): Flat => { const [u, v] = right(t); return [-v, u]; };
 
 /** What fills a field: pieces from back to front, in lobes that read as one thing each. */
@@ -117,13 +47,14 @@ export function arabesque(look: Foliage, given: Field): (Piece & { lobe: number 
   const { size, buds } = look;
   if (min(given.half, (given.high - given.low) / 2) < FINEST * size) return []; // no room for anything
   const field = tabled(given);
+  /** With their mirror images, unless they stand in the middle. */
+  const both = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.rows.every((t) => abs(piece.at(0, t)[0]) < 1e-9) ? [piece] : [piece, { ...mirrored(piece), name: `${piece.name}-left` }]));
+  if (look.groove) return both(scrolls(look, field)).map((piece, lobe) => ({ ...piece, lobe }));
   const circles = packed(field, size);
   const gaps = buds ? gapsIn(field, circles, size) : [];
   const right = (look.spray ? sprays : curls)(look, field, circles, gaps.filter(({ centre }) => centre[0]));
   const middle = gaps.filter(({ centre }) => !centre[0]).map((gap, i) => bud(`bud-${i}`, gap, field, circles, look));
-  // A stem that runs up the middle is its own mirror image.
-  const both = right.flatMap((piece) => (piece.rows.every((t) => abs(piece.at(0, t)[0]) < 1e-9) ? [piece] : [piece, { ...mirrored(piece), name: `${piece.name}-left` }]));
-  return [...both, ...middle].map((piece, lobe) => ({ ...piece, lobe }));
+  return [...both(right), ...middle].map((piece, lobe) => ({ ...piece, lobe }));
 }
 
 /** Leaves that wind into curls, one in each circle, and small ones in the gaps. */
@@ -469,9 +400,6 @@ function peeled(edges: Edge[], to: Flat, before: number) {
   const start = edges.findLast(({ of, along }) => of === nearest.of && along <= max(0.02, nearest.along - before)) ?? nearest;
   return { from: start.at, way: start.way, side: start.side };
 }
-
-/** Sets the columns of a mesh closer together toward its edges. */
-const outward = (a: number) => sign(a) * (1 - (1 - abs(a)) ** 2.7);
 
 /** The band of a curl. It is flat, with edges that slope down. Large ones need a `finer` mesh. */
 export const band = (name: string, { line, half }: Pick<Curl, 'line' | 'half'>, turns: number, relief: number, finer = 1): Piece => ({

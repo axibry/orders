@@ -1,12 +1,13 @@
 // Capitals as in the Alhambra: tiers of niches, cubes that are rounded in below, ribbons and straps, and foliage that fills a field.
 import { describe, expect, it } from 'vitest';
-import { arabesque, within, type Field } from '../src/model/arabesque.ts';
+import { arabesque } from '../src/model/arabesque.ts';
 import { curved, half as halfArch } from '../src/model/arch.ts';
 import { build, type Capital } from '../src/model/assemble.ts';
 import { check } from '../src/model/check.ts';
+import { within, type Field } from '../src/model/field.ts';
 import type { Flat, Piece } from '../src/model/flat.ts';
 import type { Point } from '../src/model/mesh.ts';
-import { boughSettings, cubeSettings, faceSettings, foliageSettings, neckSettings, nicheSettings, readPreset, tierSettings, tongueSettings } from '../src/model/preset.ts';
+import { boughSettings, cubeSettings, faceSettings, foliageSettings, neckSettings, nicheSettings, readPreset, tierSettings, tongueSettings, type Foliage } from '../src/model/preset.ts';
 import type { Raw } from '../src/model/settings.ts';
 import { lattice } from '../src/model/straps.ts';
 import { least, middle, most, named, part, points, preset } from './measure.ts';
@@ -156,6 +157,40 @@ describe('niches', () => {
     expect(filled).toEqual([3, 4, 0, 0, 0, 0]);
   });
 
+  it('have a border that ties a loop above each of the tallest openings, below a band along the top, and foliage keeps clear of both', () => {
+    const face = { height: 0.3, rim: 0.05, foliage: { groove: 0.01 } };
+    const [plain, tied] = [0, 1].map((loops) => build(on({ plan: 'square', face: { ...face, loops } })));
+    expect(named(plain, /^niches\.face\/border/)).toHaveLength(4);
+    const front = (name: RegExp) => named(tied, name).map(({ mesh }) => points(mesh)).filter((corners) => corners.every(([x, , z]) => z > 1.5 && Math.abs(x) <= z + 1e-6));
+    const [loops, rest] = [front(/^niches\.face\/border/).filter((corners) => corners.every(([x]) => Math.abs(Math.abs(x) - 0.746) < 0.3)), front(/^niches\.face\.foliage/).flat()];
+    expect(loops).toHaveLength(4); // two halves for each of the two
+    const [top, crown] = [most(tied, /^niches\.face\/side/, ([, y]) => y), 1.97];
+    for (const corners of loops) {
+      const heights = corners.map(([, y]) => y);
+      expect(Math.max(...heights)).toBeCloseTo(top, 2);
+      expect(Math.min(...heights)).toBeGreaterThan(crown - 0.2); // it runs down beside the arch to meet the border there
+    }
+    expect(rest.length).toBeGreaterThan(0);
+    for (const [, y] of rest) expect(y).toBeLessThan(top - 0.05);
+  });
+
+  it('have rosettes under the four flat corners of the grid, cut in so that nothing hangs below the plate', () => {
+    const capital = build(on({ plan: 'square', rosettes: 0.7, tiers: [{ plate: 0.05 }, {}, {}, {}] }));
+    const level = least(capital, /^niches\.tiers\.0\/plate/, ([, y]) => y);
+    const rosettes = named(capital, /^niches\/rosette/).map(({ mesh }) => points(mesh));
+    expect(rosettes).toHaveLength(4);
+    for (const corners of rosettes) {
+      expect(Math.min(...corners.map(([, y]) => y))).toBeCloseTo(level, 6);
+      // The hollows lie round the middle of the corner, and go no deeper than where the next wall begins.
+      const sunk = corners.filter(([, y]) => y > level + 1e-4 && y < level + 0.045);
+      const far = sunk.map(([x, , z]) => Math.hypot(Math.abs(x) - 1.58 / 1.5, Math.abs(z) - 1.58 / 1.5));
+      expect(Math.max(...far)).toBeLessThan(0.7 * 0.2185);
+      expect(Math.max(...far)).toBeGreaterThan(0.6 * 0.2185);
+      expect(Math.max(...sunk.map(([, y]) => y))).toBeLessThan(level + 0.025);
+    }
+    expect(named(build(on({ plan: 'square' })), /^niches\/rosette/)).toEqual([]);
+  });
+
   it('may not be where a cube, a block or volutes are, and the grid of the Alhambra has four tiers', () => {
     expect(() => readPreset({ niches: {}, cube: {} })).toThrow(/Leave out one of the two/);
     expect(() => readPreset({ core: 'oblong', niches: 'rings' })).toThrow(/no block or volutes/);
@@ -195,15 +230,17 @@ describe('a cube', () => {
 });
 
 describe('foliage', () => {
-  const look = { size: 0.16, turns: 1.2, thick: 0.8, spray: 0, buds: 1, relief: 0.04 };
+  const look: Foliage = { size: 0.16, turns: 1.2, thick: 0.8, spray: 0, buds: 1, groove: 0, relief: 0.04 };
+  const broad = { groove: 0.01 };
   const arch: Flat[] = [[-0.6, 0], [0.6, 0], [0.6, 0.5], ...Array.from({ length: 20 }, (_, i): Flat => [0.6 * Math.cos((Math.PI * (i + 1)) / 21), 0.5 + 0.6 * Math.sin((Math.PI * (i + 1)) / 21)]), [-0.6, 0.5]];
   const field: Field = { inside: within([arch]), low: 0, high: 1.1, half: 0.6, roots: [[0, 0]] };
   const outline = ({ at, rows }: Piece): Flat[] => rows.flatMap((t) => [-1, 0, 1].map((a) => at(a, t)));
 
-  it.each([['curls', 0], ['sprays of three leaves', 3], ['sprays of six', 6]])('fills a field, alike on both sides, and stays in it: %s', (_, spray) => {
-    const pieces = arabesque({ ...look, spray }, field);
+  it.each<[string, Partial<Foliage>]>([['curls', {}], ['sprays of three leaves', { spray: 3 }], ['sprays of six', { spray: 6 }], ['broad scrolls', broad], ['broad scrolls with wide grooves', { groove: 0.04, size: 0.06 }]])('fills a field, alike on both sides, and stays in it: %s', (_, more) => {
+    const pieces = arabesque({ ...look, ...more }, field);
     const all = pieces.flatMap(outline);
     for (const [x, y] of all) expect(field.inside(x, y)).toBeGreaterThan(-0.02);
+    for (const { name, rows, at } of pieces) expect(Math.max(...rows.map((t) => { const [[x, y], [u, v]] = [at(-1, t), at(1, t)]; return Math.hypot(u - x, v - y); })), name).toBeGreaterThan(0.001);
     for (const piece of pieces.filter(({ name }) => !name.endsWith('-left'))) {
       const other = pieces.find(({ name }) => name === `${piece.name}-left`) ?? piece; // what lies in the middle is its own mirror image
       const [right, left] = [piece, other].map((piece) => outline(piece).map(([x, y]) => [Math.abs(x), y]).flat().reduce((a, b) => a + b, 0));
@@ -215,10 +252,57 @@ describe('foliage', () => {
     expect(Math.max(...far)).toBeLessThan(0.15);
   });
 
-  it('gets finer as its curls get smaller, and leaves out what would not fit', () => {
-    const count = (size: number) => arabesque({ ...look, size }, field).filter(({ name }) => name.startsWith('eye-')).length;
+  it.each([['curls', {}], ['broad scrolls', broad]])('gets finer as it gets smaller, and leaves out what would not fit: %s', (_, more) => {
+    const count = (size: number) => arabesque({ ...look, ...more, size }, field).filter(({ name }) => name.startsWith('eye-')).length;
     expect(count(0.08)).toBeGreaterThan(2 * count(0.16));
-    expect(arabesque(look, { ...field, inside: () => 0.001 })).toEqual([]);
+    expect(arabesque({ ...look, ...more }, { ...field, inside: () => 0.001 })).toEqual([]);
+  });
+
+  /** Where pieces lie, on a grid of points: their names, and how far along each of them the point is. */
+  const laid = (pieces: Piece[], step = 0.01) => {
+    const spots = new Map<string, Map<string, number>>();
+    for (const { name, rows, at } of pieces) for (let j = 1; j < rows.length; j++) for (let i = 0; i < 8; i++) {
+      const cell = [[i, j - 1], [i + 1, j - 1], [i + 1, j], [i, j]].map(([i, j]) => at(i / 4 - 1, rows[j]));
+      const [xs, ys] = [0, 1].map((q) => cell.map((corner) => corner[q]));
+      for (let u = Math.ceil(Math.min(...xs) / step); u * step <= Math.max(...xs); u++) for (let v = Math.ceil(Math.min(...ys) / step); v * step <= Math.max(...ys); v++) {
+        const side = ([x, y]: Flat, [z, w]: Flat) => (z - x) * (v * step - y) - (w - y) * (u * step - x);
+        const isIn = ([a, b, c]: Flat[]) => { const all = [side(a, b), side(b, c), side(c, a)]; return Math.min(...all) > 1e-9 || Math.max(...all) < -1e-9; };
+        if (!isIn(cell) && !isIn([cell[0], cell[2], cell[3]])) continue;
+        const key = `${u},${v}`;
+        spots.set(key, (spots.get(key) ?? new Map<string, number>()).set(name, rows[j]));
+      }
+    }
+    return spots;
+  };
+
+  it('covers more of a field with broad scrolls, and these lie side by side', () => {
+    const [curls, scrolls] = [{}, broad].map((more) => laid(arabesque({ ...look, ...more }, field)));
+    expect(scrolls.size).toBeGreaterThan(1.25 * curls.size);
+    // Only eyes lie in their scrolls, and where one scroll springs from the back of another, its foot lies under that.
+    const crossed = [...scrolls.values()].filter((here) => {
+      const names = [...here.keys()].map((name) => ({ name, kind: name.split('-')[0], number: Number(name.split('-')[1]), side: name.endsWith('-left') }));
+      return names.some((a, i) => names.slice(i + 1).some((b) => {
+        if (a.side !== b.side) return true;
+        if (a.kind === 'eye' || b.kind === 'eye') return a.number !== b.number || a.kind === b.kind;
+        const [first, second] = a.number < b.number ? [a, b] : [b, a];
+        return !(a.kind === 'scroll' && b.kind === 'scroll' && second.number === first.number + 1 && here.get(second.name)! < 0.3);
+      }));
+    });
+    expect(crossed.length / scrolls.size).toBeLessThan(0.004);
+  });
+
+  it('has no two small scrolls side by side in the middle, where they would look like eyes', () => {
+    for (const size of [0.08, 0.1, 0.13, 0.16, 0.2, 0.25]) for (const piece of arabesque({ ...look, ...broad, size }, field).filter(({ name }) => /^eye-\d+$/.test(name))) {
+      const [[x, low], [, high]] = [piece.at(0, 0), piece.at(0, 1)];
+      const radius = (high - low) / 2 / 0.24; // of the scroll round it
+      if (radius < 0.6 * size) expect(x, `size ${size}, ${piece.name}`).toBeGreaterThan(2 * radius);
+    }
+  });
+
+  it('can be looked at laid out flat, wherever it grows', () => {
+    const leafy = { foliage: broad };
+    const sheets = (niches: Raw) => build({ bell: null, bead: null, niches, abacus: { plan: 'square', half: 1.8 } }).core.sheets.map(({ at }) => at);
+    expect(sheets({ plan: 'square', neck: leafy, tiers: [{}, leafy, {}, {}], face: leafy })).toEqual(['niches.tiers.1.foliage', 'niches.neck.foliage', 'niches.face.foliage']);
   });
 
   it('sends no long leaves down a pier that has no room for curls', () => {
