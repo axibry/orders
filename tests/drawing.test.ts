@@ -78,7 +78,7 @@ it('draws a large page in tiles that fit together', async () => {
   expect(seen.differ).toBeLessThan(0.001);
 });
 
-it('leaves as much white in the deepest shadow as engravers did', async () => {
+it('lets the deepest shadows get nearly black, but leaves slivers of paper in them', async () => {
   const seen = await inPage(() => {
     const { draw, presets } = window.orders;
     const [dpi, size] = [250, 16]; // an area is 1.6 mm wide, nearly four lines
@@ -104,12 +104,49 @@ it('leaves as much white in the deepest shadow as engravers did', async () => {
     );
   });
   for (const [name, darkest] of Object.entries(seen)) {
-    expect(darkest, name).toBeGreaterThan(0.42); // on the plates measured for SOURCES.md, two or three sets of lines cover 0.44 to 0.60 of it
-    expect(darkest, name).toBeLessThan(0.62);
+    expect(darkest, name).toBeGreaterThan(0.8); // on the plates measured for SOURCES.md, lines cover 0.71 to 0.89 of it
+    expect(darkest, name).toBeLessThan(0.96);
   }
 });
 
-it('tones what lies behind with level lines, even in the light, and leaves the ornament in front of it white', async () => {
+it('draws light and shadow with the same lines', async () => {
+  const seen = await inPage(() => {
+    const { draw, presets, probe } = window.orders;
+    type Seen = NonNullable<ReturnType<typeof probe>['part']>;
+    const size = 20;
+    const mean = (of: number[]) => of.reduce((sum, each) => sum + each, 0) / of.length;
+    const spread = (of: number[]) => Math.sqrt(mean(of.map((each) => (each - mean(of)) ** 2)));
+    // Look through square windows that lie on one surface, wholly in the light or wholly in shadow. How much does ink change along the lines, for
+    // each bit that it changes across them?
+    const changes = (name: string, crop: number[], on: (part: Seen) => boolean, level: boolean) => {
+      draw({ preset: presets[name], view: { dpi: 300, crop, show: 'hatching' } });
+      const { width, height, ink } = window.inked();
+      const found: Record<'lit' | 'dark', number[]> = { lit: [], dark: [] };
+      for (let y = 2; y + size < height; y += size) for (let x = 2; x + size < width; x += size) {
+        const points = [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => probe(x + i * size, y + j * size));
+        const tones = points.flatMap(({ part, tone }) => (part && on(part) ? [tone] : []));
+        const kind = Math.min(...tones) > 0.75 ? 'dark' : Math.max(...tones) < 0.5 ? 'lit' : undefined;
+        if (tones.length < points.length || !kind) continue;
+        const each = Array.from({ length: size }, (_, i) => i);
+        const rows = spread(each.map((j) => mean(each.map((i) => ink[(y + j) * width + x + i]))));
+        const columns = spread(each.map((i) => mean(each.map((j) => ink[(y + j) * width + x + i]))));
+        found[kind].push(level ? columns / rows : rows / columns);
+      }
+      return Object.entries(found).map(([kind, all]) => ({ where: `${name}, ${kind}`, windows: all.length, change: all.sort((a, b) => a - b)[Math.floor(all.length / 2)] }));
+    };
+    return [
+      ...changes('corinthian', [-0.75, 0.9, 0.75, 2.1], ({ ground }) => !!ground, true), // the wall behind the leaves
+      ...changes('crocket', [-0.3, -0.66, 0.98, -0.42], ({ name }) => name === 'neck', false), // the shaft
+    ];
+  });
+  expect(seen).toHaveLength(4);
+  for (const { where, windows, change } of seen) {
+    expect(windows, where).toBeGreaterThan(3);
+    expect(change, where).toBeLessThan(0.2); // about 1 where other lines took over at the edge of a shadow, as they once did
+  }
+});
+
+it('tones what lies behind, even in the light, and keeps the ornament in front of it much lighter', async () => {
   const seen = await inPage(() => {
     const { draw, presets, probe } = window.orders;
     draw({ preset: presets['alhambra-lions'], view: { dpi: 200, crop: [-1, 2.3, 1, 3.3], show: 'hatching' } });
@@ -122,8 +159,8 @@ it('tones what lies behind with level lines, even in the light, and leaves the o
     return Object.fromEntries(Object.entries(found).map(([name, ink]) => [name, { points: ink.length, ink: ink.reduce((sum, each) => sum + each, 0) / ink.length }]));
   });
   for (const { points } of Object.values(seen)) expect(points).toBeGreaterThan(200);
-  expect(seen.behind.ink).toBeGreaterThan(0.13);
-  expect(seen.behind.ink).toBeLessThan(0.3);
+  expect(seen.behind.ink).toBeGreaterThan(0.25);
+  expect(seen.behind.ink).toBeLessThan(0.45);
   expect(seen.front.ink).toBeLessThan(0.6 * seen.behind.ink);
 });
 

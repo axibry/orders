@@ -17,7 +17,7 @@ const degrees = PI / 180;
 const DEEP = 0.03; // how far things reach into the bell
 
 /** A piece of the pattern. Those of one lobe read as one thing. What lies `between` two steps is left out where the last one ends. */
-type Carved = Piece & { lobe: number; between?: boolean; lay?: Lay };
+type Carved = Piece & { lobe: number; between?: boolean; lay?: Lay; smooth?: boolean };
 type Of<K extends Frieze['kind']> = Extract<Frieze, { kind: K }>;
 
 /** The frieze as solids that run round the axis, between two heights, and one step of it laid out flat. `bell` is the radius of what it lies on. */
@@ -130,7 +130,7 @@ export function friezeOnMolding(frieze: Frieze, run: Run, slab: { plan: Plan; si
 const solidsOf = (sheet: Carved[], place: Place) => sheet.map((piece) => ({ piece, mesh: solidOf(piece, place, DEEP, piece.rows.length > 30 ? 6 : 4, piece.lay) }));
 
 const named = (solids: ReturnType<typeof solidsOf>, name: string, source: string, step: number, turn: number) =>
-  solids.map(({ piece, mesh }): Solid => ({ name: `${name}/${piece.name}`, source, lobe: (solids.length > 64 ? 4096 : 64) * step + piece.lobe, mesh: turned(mesh, turn) }));
+  solids.map(({ piece, mesh }): Solid => ({ name: `${name}/${piece.name}`, source, lobe: (solids.length > 64 ? 4096 : 64) * step + piece.lobe, smooth: piece.smooth, mesh: turned(mesh, turn) }));
 
 const CORE = 0.6; // radius of what is left between the pearls, as a share of that of the bead
 /** How thick a bead still is once it is cut. */
@@ -322,6 +322,7 @@ function plait({ strands, thick, eyes, relief }: Of<'plait'>, wide: number, high
       rows: evenly(8 * (before + after)),
       at: (a, t) => beside(line, t, a * half),
       relief: (a, t) => relief * (0.42 + 0.33 * cos(PI * (2 * t - 1)) + 0.25 * dome(a)),
+      smooth: half > 0.035, // a broad strand needs a tone, a narrow one is shaded enough by its edges
     };
   });
   const room = strands === 2 ? 0.8 * (TURN * rise - half) : 0.75 * ((step * rise) / hypot(step, rise) - half);
@@ -342,6 +343,7 @@ function scales({ rows, tip, rib, relief }: Of<'scales'>, wide: number, high: nu
       at: (a, t) => [(k % 2) * (wide / 2) + a * 0.49 * wide * (t < broadest ? mix(0.85, 1, smooth(0, broadest, t)) : narrowing((t - broadest) / (1 - broadest), tip)), mix(foot, top, t)],
       relief: (a, t) => relief * mix(k ? 0.12 : 0.6, 0.85, t) + rib * max(0, 1 - 6 * abs(a)) * (1 - smooth(0.8, 1, t)) + 0.15 * relief * a * a,
       root: 0,
+      smooth: true,
     };
   }).reverse();
 }
@@ -449,8 +451,8 @@ function frets({ rows, stairs, legs, thick, relief }: Of<'frets'>, wide: number,
     return to > from && top > 0.02 * up ? [from + (i ? jump : 0), to].map((x) => [[x, top], [x, 0]]) : [];
   }).flat();
   const flights: Carved[] = [
-    { ...straight('fret', [...upper, ...hook.map(([l, r], k): [Flat, Flat] => (k || !stairs ? [l, r] : [[l[0] + jump, l[1]], [r[0] + jump, r[1]]]))], relief), lobe: 0, lay: 'upright' },
-    ...(lower.length ? [{ ...straight('stairs', lower, relief), lobe: 1, lay: 'upright' as const }] : []),
+    { ...straight('fret', [...upper, ...hook.map(([l, r], k): [Flat, Flat] => (k || !stairs ? [l, r] : [[l[0] + jump, l[1]], [r[0] + jump, r[1]]]))], relief), lobe: 0, lay: 'upright', smooth: true },
+    ...(lower.length ? [{ ...straight('stairs', lower, relief), lobe: 1, lay: 'upright' as const, smooth: true }] : []),
   ];
   const one = flights.map((piece) => moved(piece, (stairs ? 0 : gap) - wide / 2, 0));
   return Array.from({ length: rows }, (_, k) =>

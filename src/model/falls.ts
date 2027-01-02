@@ -79,7 +79,7 @@ function posts({ drop, inset, wide }: Extract<Falls, { kind: 'posts' }>, half: n
   const side = half - inset;
   const post: Piece = { name: 'post', rows: [0, 1], at: (a, t) => [side - wide / 2 + (a * wide) / 2, drop * t], relief: () => 0 };
   const mesh = solidOf(post, (x, y, out) => [x, y, side + out], wide, 1, 'upright');
-  return { kind: 'posts', attached: Array.from({ length: 4 }, (_, i) => [{ name: `falls/post-${i}`, source: 'abacus.falls', mesh: turned(mesh, (i * PI) / 2) }]) };
+  return { kind: 'posts', attached: Array.from({ length: 4 }, (_, i) => [{ name: `falls/post-${i}`, source: 'abacus.falls', smooth: true, mesh: turned(mesh, (i * PI) / 2) }]) };
 }
 
 /** How far from the axis these meshes reach at each step of the way down from a height. */

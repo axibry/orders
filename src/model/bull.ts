@@ -107,7 +107,7 @@ const hoof: Section[] = [
 ];
 
 /** A part of the bull, and what it looks like laid out flat. */
-interface Thing extends Pick<Solid, 'name' | 'mesh' | 'ground'> {
+interface Thing extends Pick<Solid, 'name' | 'mesh' | 'ground' | 'smooth'> {
   /** The setting that made it, if that is not only the choice of the bull. */
   by?: keyof Creatures;
   flat?: Piece;
@@ -146,7 +146,7 @@ export function doubleBull({ height, half, deep }: Block, look: Creatures, foot:
   const toes = bodyOf('hoof', put(hoof, still), { round: [0, 0.08], ...standing, rows: 28 });
   const lug = bodyOf('ear', put(ear, along), { round: [0.2, 0.2], rows: 28, around: 28 });
 
-  const itself = (name: string, { mesh, outline }: Body, by?: Thing['by']): Thing => ({ name, mesh, flat: outline, by });
+  const itself = (name: string, { mesh, outline }: Body, by?: Thing['by']): Thing => ({ name, mesh, flat: outline, by, smooth: true });
   const lay = (on: Place, pieces: Piece[], by?: Thing['by'], across = 4, how?: Lay): Thing[] => pieces.map((flat) => ({ name: flat.name, mesh: solidOf(flat, on, DEEP, across, how), flat, by }));
   const onHead = (pieces: Piece[], across?: number) => lay(skull.skin, pieces.map((piece) => moved(piece, along)), undefined, across);
   const knob = (name: string, on: Place, [x, y]: Flat, radius: number, high: number, by?: Thing['by']): Thing => ({
@@ -276,7 +276,7 @@ export function doubleBull({ height, half, deep }: Block, look: Creatures, foot:
     studs,
     [
       itself('leg', limb),
-      forearm,
+      { ...forearm, smooth: true },
       ...lay(limb.skin, [
         cord('leg/fold-0', scaled([[1.44, 0.3], [1.38, 0.16], [1.36, 0.02]]), 0.03),
         cord('leg/fold-1', scaled([[1.58, 0.29], [1.52, 0.16], [1.5, 0.02]]), 0.03),
@@ -316,16 +316,16 @@ export function doubleBull({ height, half, deep }: Block, look: Creatures, foot:
     rulings: mesh.rulings.map((x, k) => (k % 3 ? x : size * x)),
   });
   const behind = (mesh: Mesh) => reflected(turned(mesh, PI)); // on the side away from the viewer
-  const solids: Solid[] = [{ name: 'creatures/trunk', source: 'creatures', lobe: 0, mesh: finished(merge([reflected(neck.mesh), neck.mesh])) }];
+  const solids: Solid[] = [{ name: 'creatures/trunk', source: 'creatures', lobe: 0, mesh: finished(merge([reflected(neck.mesh), neck.mesh])), smooth: true }];
   let lobe = 0;
   /** Things of one lobe, on both bulls. */
   const add = (things: Thing[], side = '') => {
     lobe += 2;
-    for (const { name, by, mesh, ground } of things) {
+    for (const { name, by, mesh, ground, smooth } of things) {
       const right = finished(mesh);
       // The panel under the belly belongs to both.
       const both = name.startsWith('belly') ? [['', right] as const] : [['left/', reflected(right)] as const, ['right/', right] as const];
-      both.forEach(([which, mesh], i) => solids.push({ name: `creatures/${which}${side}${name}`, source: by ? `creatures.${by}` : 'creatures', lobe: lobe - i, mesh, ground }));
+      both.forEach(([which, mesh], i) => solids.push({ name: `creatures/${which}${side}${name}`, source: by ? `creatures.${by}` : 'creatures', lobe: lobe - i, mesh, ground, smooth }));
     }
   };
   for (const things of sides) add(things.map((thing) => ({ ...thing, mesh: behind(thing.mesh) })), 'back/');

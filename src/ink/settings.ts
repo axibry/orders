@@ -16,9 +16,9 @@ export const inkSettings = {
   lightSide: [45, -90, 90, 'how far to the left of the viewer the light comes from, in degrees'],
   lightHeight: [35.3, 0, 90, 'how high the light stands, in degrees'],
   halftone: [0.42, 0, 1, 'share of the paper that shading covers where the light only grazes a surface'],
-  shade: [0.55, 0, 1, 'the same in shadow'],
-  ground: [0.17, 0, 1, 'the same, at least, on what lies behind, so that the leaves in front stand out'],
-  recess: [0.14, 0, 1, 'extra darkness deep between things'],
+  ground: [0.36, 0, 1, 'the same, at least, on what lies behind, so that the ornament in front stands out'],
+  shade: [0.86, 0, 1, 'the same on ornament in shadow'],
+  darkest: [0.95, 0, 1, 'the same on everything else, in the deepest shadows'],
 } as const satisfies Table;
 
 export type InkSettings = Values<typeof inkSettings>;
@@ -37,7 +37,7 @@ export const SMALL = 36;
 export const DPI = [20, 4800] as const;
 
 /** What to show. The order matters: the shader knows them by number. */
-export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why', 'rulings', 'sets'] as const;
+export const shows = ['ink', 'lines', 'hatching', 'tone', 'shadow', 'parts', 'lobes', 'groups', 'normals', 'depth', 'why', 'rulings'] as const;
 
 export const viewSettings = {
   yaw: [0, -180, 180, 'turns the capital, in degrees; the light stays with the viewer'],

@@ -388,15 +388,21 @@ function bend(slot: Slot, look: Look, spine: Spine): LeafShape {
   return { slot, look, spine, end, row, at, on, rows: lengthwise(spine, look, slot).map(row) };
 }
 
-// Rows are packed closer where the leaf bends: at its foot, in the turn and at the tip.
+// Rows are packed closer where the leaf bends: at its foot, in the turn and at the tip, and wherever it follows a bell that bends.
 export const ARC = [0, 0.02, 0.08, 0.18, 0.33, 0.55, 1]; // distance in from a rounded edge, in edge radii
 
+const BEND = 0.12; // by how much, in radians, it may bend from one row to the next before that shows as a corner
+
 function lengthwise(spine: Spine, look: Look, slot: Slot) {
-  const { r, y, turnStart, length } = spine;
+  const { r, y, lean, turnStart, length } = spine;
   const nose = edgeOf(look) / length;
   const swelling = Math.min(turnStart / 2, y.findIndex((h) => h >= SWELL) / STEPS);
   const foot = Array.from({ length: 10 }, (_, i) => (swelling * i) / 10);
-  const lower = Array.from({ length: 24 }, (_, i) => mix(swelling, turnStart, i / 24));
+  const lower = Array.from({ length: 24 }, (_, i) => {
+    const [from, to] = [mix(swelling, turnStart, i / 24), mix(swelling, turnStart, (i + 1) / 24)];
+    const more = Math.max(1, Math.ceil(Math.abs(lean[Math.round(to * STEPS)] - lean[Math.round(from * STEPS)]) / BEND));
+    return Array.from({ length: more }, (_, k) => mix(from, to, k / more));
+  }).flat();
   const turn = Array.from({ length: 36 }, (_, i) => mix(turnStart, 1 - nose, 1 - (1 - i / 36) ** 1.4));
   const all = [...foot, ...lower, ...turn, ...ARC.map((d) => 1 - d * nose).reverse()];
   if (!isRimmed(look)) return all;

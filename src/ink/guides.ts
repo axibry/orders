@@ -14,6 +14,8 @@ const JOINTS = 24;
 const BEND = 0.2;
 /** How far the lines draw together where the leaf narrows, from 0 to 1. They end at its outline rather than crowd into its tip. */
 const FOLLOW = 0.6;
+/** By how much the outermost lines may lean toward the middle where they draw together, as a slope. On a broad leaf with a blunt tip they would curve. */
+const LEAN = 0.3;
 
 type Flat = [x: number, y: number];
 
@@ -59,7 +61,9 @@ export function guideAlong(middle: Middle, azimuth: number, side: 1 | -1, seen: 
   const plain = guide(points, points.map(() => 1));
   const wide = at(halves(rows, (j) => { const k = 4 * Math.round((along[j] / length) * (KNOTS - 1)); return [plain[k + 2], plain[k + 3]]; }));
   const widest = Math.max(...wide);
-  return guide(points, wide.map((each) => mix(1, each / widest, FOLLOW)));
+  const apart = wide.map((each) => mix(1, each / widest, FOLLOW));
+  const least = Math.exp((-LEAN * length) / (JOINTS - 1) / half); // from one joint to the next
+  return guide(points, apart.map((_, j) => Math.max(...apart.map((each, i) => each * least ** Math.abs(i - j)))));
 }
 
 /** A smooth guide through some points that are evenly spaced. `apart` is how far apart the lines are at each. */

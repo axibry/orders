@@ -48,23 +48,39 @@ Two of the five are `frets`, whose steps and hook follow [Spinden 1928], fig. 54
 | What | After |
 |---|---|
 | Shading lines that are ruled on the paper, which way they run, and how close they lie | Stuart and Revett, ch. III, [pl. VII](https://library.si.edu/image-gallery/75279) |
-| What each set of lines is for. Level lines on the ground behind ornament, which itself is bare paper, and upright strokes for the shadows on that ground | Jean Le Pautre, [*Entablature Designs*](https://ids.si.edu/ids/deliveryService?id=CHSDM-26AB5601E2C02-000001), 17th century (Cooper Hewitt, no. 1921-6-341-71) |
-| The same, and a third set on a slant where it is darkest | Richard de Lalonde, [*Design for a Cornice*](https://ids.si.edu/ids/deliveryService?id=CHSDM-36AE6F28E27D2-000001), engraved by Girardin in the 1780s (Cooper Hewitt, no. 1921-6-332-95) |
-| The lines of the ground stop where a leaf or a scroll begins, which has strokes of its own even in shadow | Stuart and Revett, vol. 3: ch. III, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0155), [VII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0157), [VIII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0159), [IX](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0161) and [X](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0163); ch. V, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0193) and [VII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0195) |
+| One set of lines for light and shadow alike. It runs on through the edge of a shadow and swells there, until only slivers of paper are left | The same plate, and Stuart and Revett, vol. 3: ch. I, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0085) (Doric, Temple of Theseus); ch. III, [pl. IX](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0161) (Corinthian); ch. IV, [pl. III](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0173) (Ionic); ch. VI, [pl. III](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0213) (Doric) |
+| Plain stone is ruled from edge to edge even in the light. So is the channel of a volute, and only its rims stay white | Vol. 3, ch. IV, pl. III; vol. 1, ch. II, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519519_0059) |
+| Leaves without lobes have a light tone from foot to tip and a ridge down the middle, and their rims stay light in shadow | Vol. 1, ch. III, pl. VII |
+| Leaves that turn from the light are dark as a whole, with thin light lines along their ridges and edges | Vol. 3, ch. III, pl. IX |
+| Level lines on the ground behind ornament | Jean Le Pautre, [*Entablature Designs*](https://ids.si.edu/ids/deliveryService?id=CHSDM-26AB5601E2C02-000001), 17th century (Cooper Hewitt, no. 1921-6-341-71); Richard de Lalonde, [*Design for a Cornice*](https://ids.si.edu/ids/deliveryService?id=CHSDM-36AE6F28E27D2-000001), engraved by Girardin in the 1780s (Cooper Hewitt, no. 1921-6-332-95) |
+| The lines of the ground stop where a leaf or a scroll begins, which has strokes of its own even in shadow | Stuart and Revett, vol. 3: ch. III, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0155), [VII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0157), [VIII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0159), IX and [X](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0163); ch. V, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0193) and [VII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0195) |
 | Strokes that swell to make a side dark | Stuart and Revett, vol. 3, p. 59, [an altar on Mykonos](https://eng.travelogues.gr/item.php?view=49313), its left side |
 | Strokes that are thickest at the root of a leaf and end at different heights before its tip | Master G.A., [a capital with rams' heads and masks](https://www.metmuseum.org/art/collection/search/402807), about 1537 |
-| Lines cross in the darker shades, are single on the way to the light, and leave the light itself white. Masonry gets straight ones | [Britannica, "Line Engraving"], on Marcantonio and Vorsterman |
+| Masonry gets straight lines, and only the light itself stays white | [Britannica, "Line Engraving"], on Marcantonio and Vorsterman |
 | Strokes that follow what they shape: lines "should explain rather than oppose the general character of the object" | [Ruskin 1857], § 92 |
-| Ornament in the light has only a thin outline, because a tint behind it is enough to set it off | [Chatto and Jackson], ch. IX |
+| Small ornament in the light has only a thin outline, because a tint behind it is enough to set it off | [Chatto and Jackson], ch. IX |
 | `leafletTip`, from pointed Greek leaflets to round Roman ones | [Ward 1896], figs. 151 and 153 to 155 |
 
-These shares of the paper are ink, and lines lie so many mm apart:
+So much of the paper is ink, on the plates of Stuart and Revett and at the same places here:
 
-| | Le Pautre | Lalonde | Here, with a neck of 60 mm |
-|---|---|---|---|
-| Level lines alone | 16 to 18 %, 0.37 to 0.44 mm | 36 %, 0.40 mm | 15 %, 0.42 mm |
-| Upright lines over level ones | 53 to 55 %, 0.51 over 0.41 to 0.46 mm | 44 to 58 %, 0.48 to 0.62 over 0.38 to 0.41 mm | 48 to 55 %, 0.50 over 0.42 mm |
-| All three sets | none | 60 % | 62 % |
+| | There | Here |
+|---|---|---|
+| Corinthian, vol. 3, ch. III, pl. IX: leaves in the light | 32 to 49 % | 23 to 46 % |
+| Its leaves that turn from the light | 79 to 83 % | 62 to 72 % |
+| The wall behind them in shadow | 89 % | 79 % |
+| Tower of the Winds, vol. 1, ch. III, pl. VII: tall leaves in the light | 32 to 39 % | 25 % |
+| The same in the shadow of the slab | 66 to 73 % | 81 % |
+| The wall behind them, in the light and in shadow | 49 %, 71 % | 44 %, 90 % |
+| The face of its slab | 21 % | 21 % |
+| The channel of an Ionic volute, vol. 1, ch. II, pl. VI | 43 % | 55 % |
+| Doric, vol. 3, ch. VI, pl. III, and ch. I, pl. VI: the slab | 16 %, 7 % | 18 % |
+| The cushion under it | 64 %, 51 % | 72 % |
+
+Level lines cover 16 to 18 % of Le Pautre's ground, 0.37 to 0.44 mm apart, and 36 % of Lalonde's, 0.40 mm apart. Here it is 36 %, and all lines lie 0.42 mm apart.
+
+The light on pl. IX is nearly that of a real sun. The shadows in six flutes of its shaft all say that it comes from 47 to 57 degrees to the right, and the strips between the flutes get lighter as they turn to it, just as stone would. What gets none of it keeps about a quarter of the full light. Only the thin light lines along edges in shadow are an engraver's device. They are about 0.05 mm wide, with 0.9 of them to a millimeter, and take 6 % of a dark leaf. Here they are 0.08 mm wide, with 1.7 to a millimeter, and take 14 to 17 %. This is why our dark leaves are lighter, not the light.
+
+Two things differ here on purpose. In the very darkest places the engravers crossed their lines with a second set, and Le Pautre and Lalonde did so wherever a shadow began. We did so too, until we saw that broad upright strokes beside fine level ones made every shadow look pasted on. And on pl. IX the wall behind the leaves has upright lines. Ours are level, as on the Tower of the Winds.
 
 Not every engraver stopped the lines of the ground at an outline. On Lalonde's [plate No. 4](https://ids.si.edu/ids/deliveryService?id=CHSDM-3FBC0D68C7652-000001) (no. 1921-6-332-98) the shadow under a molding is ruled straight across a lattice and the ground between its straps, and on Le Pautre's plate lines run on over the small eggs of a molding. Both are flat or tiny. On large leaves, neither does it.
 

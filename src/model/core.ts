@@ -15,7 +15,7 @@ import type { Abacus, Bell, Frieze, Molding, Preset } from './preset.ts';
 import type { Volute } from './spiral.ts';
 import { stalks } from './stalks.ts';
 
-export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'leaf' | 'ground'> {
+export interface Solid extends Pick<Part, 'name' | 'source' | 'mesh' | 'leaf' | 'ground' | 'smooth'> {
   /** Which lobe of a leaf it belongs to, if the leaf has any. */
   lobe?: number;
 }
@@ -120,7 +120,7 @@ export function buildCore({ on, hanging, bell, bead, rings, friezes, echinus, ni
 
   if (bell) {
     const from = bead || !on ? -min(0.05, (bead?.size ?? 0.1) / 2) : 0; // hidden in the bead or in the shaft
-    add('bell', 'bell', lathe([curve(64, (t) => [radius(mix(from, height, t)), mix(from, height, t)])]), true);
+    add('bell', 'bell', lathe([curve(64, (t) => [radius(mix(from, height, t)), mix(from, height, t)])]), !!(rings.length || friezes.length || volutes || abacus?.falls));
   }
 
   const sheets: Core['sheets'] = friezes.map((frieze, i) => {

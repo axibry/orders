@@ -9,10 +9,9 @@ export interface Mesh {
 }
 
 /**
- * How strokes can be laid over a surface. The shaders know these by number. In large dark places, a second set of lines crosses them: level ones on
- * shafts, slabs and walls, and slanted ones on ornament.
+ * How strokes can be laid over a surface. The shaders know these by number. They keep their direction in light and shadow, and no others cross them.
  * - `own`: as the rulings say.
- * - `level`: as the rulings say, round a molding. In shadow, upright lines cross them.
+ * - `level`: as the rulings say, round a molding.
  * - `upright`: upright and evenly spaced on paper, however round the surface is.
  * - `face` and `back`: on paper too, along the middle of a leaf.
  * - `hollow`: like `face`, for a hollow with a border round it. The ink draws a line where it begins.
@@ -44,6 +43,8 @@ export interface Part {
   leaf?: { azimuth: number; middles: Middles };
   /** It lies behind ornament. The ink gives it an even tone at least, so that the ornament stands out. */
   ground?: boolean;
+  /** It is broad and has no grooves that show its form, like the channel of a volute. It gets some tone as well, with lines that run along it. Leaves without lobes do anyway. */
+  smooth?: boolean;
 }
 
 export type Middles = { face: Middle; back: Middle };

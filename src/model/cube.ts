@@ -90,9 +90,9 @@ export function cubeOn(cube: Cube, foot: number, below: (down: number) => number
   // What is joined reads as one thing, without a line where its pieces meet.
   const joined = new Map<string, Grown[]>();
   for (const piece of sheet) joined.set(piece.part, [...(joined.get(piece.part) ?? []), piece]);
-  const meshes = [...joined].map(([name, pieces]) => ({ name, source: pieces[0].of, lobe: pieces[0].lobe, mesh: merge(pieces.map((piece) => solidOf(piece, place, deep, 4))) }));
+  const meshes = [...joined].map(([name, pieces]) => ({ name, source: pieces[0].of, lobe: pieces[0].lobe, smooth: pieces[0].of === 'cube.boughs', mesh: merge(pieces.map((piece) => solidOf(piece, place, deep, 4))) }));
   const two = (k: number) => String(k).padStart(2, '0');
-  const grown = Array.from({ length: sides }, (_, k) => meshes.map(({ name, source, lobe, mesh }): Solid => ({ name: `cube/${two(k)}/${name}`, source, lobe: 1024 * k + lobe, mesh: turned(mesh, k * 2 * eighth) })));
+  const grown = Array.from({ length: sides }, (_, k) => meshes.map(({ name, source, lobe, smooth, mesh }): Solid => ({ name: `cube/${two(k)}/${name}`, source, lobe: 1024 * k + lobe, smooth, mesh: turned(mesh, k * 2 * eighth) })));
   const tongue = cube.tongues && tongueOf(cube.tongues, start, 0.8 * root);
   const tongues = Array.from({ length: tongue ? 2 * sides : 0 }, (_, k): Solid => ({ name: `cube/tongue-${two(k)}`, source: 'cube.tongues', mesh: turned(tongue!, k * eighth) }));
   return {

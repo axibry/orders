@@ -56,7 +56,8 @@ export function palmette({ eye, look, outer }: Volute, count: number, height: nu
     });
   });
   const onVolute = (t: number) => mix(ROOT - 6 * degrees, REACH, t);
-  const lying = leaf('side-1', (t) => beyond(onVolute(t), slim(onVolute(t)) / 2), (t) => slim(onVolute(t)) / 2);
+  const tuck = 0.01; // how far it goes in under the edge of that. If they only touched, the line between them would be dashed
+  const lying = leaf('side-1', (t) => beyond(onVolute(t), slim(onVolute(t)) / 2 - tuck), (t) => slim(onVolute(t)) / 2 + tuck);
   // The bud is as wide as the wedge, up to its head.
   const top = headY + 1.2 * head;
   const wedge = (y: number) => outer.at(whereReaches(y, -1, ROOT / (2 * PI * look.turns), (t) => outer.at(t)[1]))[0];

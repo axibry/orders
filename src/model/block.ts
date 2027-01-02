@@ -39,8 +39,8 @@ export function oblong(block: Block, volutes: Volutes | null, foot: number, roun
   // Joined volutes are one band, so they are one part, and no line shows where its halves meet.
   const face =
     volutes.attach === 'joined'
-      ? right.map(({ name, mesh }, i): Solid => ({ name: `volutes/front/${name}`, source: 'volutes', mesh: merge([left[i].mesh, mesh]) }))
-      : [left, right].flatMap((solids, lobe) => solids.map(({ name, mesh }): Solid => ({ name: `volutes/front/${lobe ? 'right' : 'left'}/${name}`, source: 'volutes', lobe, mesh })));
+      ? right.map(({ name, mesh }, i): Solid => ({ name: `volutes/front/${name}`, source: 'volutes', smooth: name === 'channel', mesh: merge([left[i].mesh, mesh]) }))
+      : [left, right].flatMap((solids, lobe) => solids.map(({ name, mesh }): Solid => ({ name: `volutes/front/${lobe ? 'right' : 'left'}/${name}`, source: 'volutes', lobe, smooth: name === 'channel', mesh })));
   const waist = volutes.attach === 'joined' ? volutes.waist : 0;
   const straps = volutes.attach === 'joined' ? volutes.straps : 0;
   const bolsters = [-1, 1].map((side) => bolster(volute, side, between, foot, waist, straps));
@@ -62,7 +62,7 @@ export function oblong(block: Block, volutes: Volutes | null, foot: number, roun
   }
 
   const crown = volutes.leaves ? palmette(volute, volutes.leaves, height) : undefined;
-  const crowned = crown?.pieces.map((piece, lobe): Solid => ({ name: `volutes/front/palmette/${piece.name}`, source: 'volutes.leaves', lobe, mesh: solidOf(piece, at(deep - 0.02), GROUND) }));
+  const crowned = crown?.pieces.map((piece, lobe): Solid => ({ name: `volutes/front/palmette/${piece.name}`, source: 'volutes.leaves', lobe, smooth: true, mesh: solidOf(piece, at(deep - 0.02), GROUND) }));
   // The block stands behind the stems of the volutes. Between them rises the ground of the palmette, which carries the beam.
   const stems = Array.from({ length: 25 }, (_, j) => inner.at(j / 24 - 1));
   const side = (t: number) => beside(outer, t, 0.02); // a little under the volutes

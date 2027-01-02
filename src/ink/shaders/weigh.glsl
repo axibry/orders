@@ -2,6 +2,7 @@
 uniform sampler2D tLines;
 uniform float pixelsPerMm;
 uniform float weight, white, finest;
+uniform vec3 toLight;
 out vec4 seed; // x, y = way to the line, z = half its width in pixels, w = kind, plus .5 where neither side is in front
 
 // How far is the next line on one side, in mm? Only lines that run the same way count, not those that end here,
@@ -34,7 +35,9 @@ void main() {
     ivec2 q = onPlate(p + ivec2(x, y));
     vec4 there = texelFetch(tLines, q, 0);
     bool mine = face(q).w == group, shared = min(here.z, there.z) > 1.5; // between two leaves that touch, it is one line, whichever of them it lies on
-    if (there.z == 0. || !(mine || shared) || abs(floor(there.w) - floor(here.w)) > 1.) continue;
+    float kinds = floor(there.w) + floor(here.w), differ = abs(floor(there.w) - floor(here.w));
+    bool same = differ <= 1. || (kinds == float(CREASE + FOLD) && differ == float(FOLD - CREASE)); // a border is a fold where it hides some of its hollow
+    if (there.z == 0. || !(mine || shared) || !same) continue;
     outward += mine || dot(there.xy, here.xy) > 0. ? there.xy : -there.xy;
     width += fract(there.w);
     between += there.z - 1.;
@@ -45,7 +48,7 @@ void main() {
   width /= sharp;
   outward /= max(length(outward), 1e-4);
   float open = 1. - between / count; // how much of it has an outside
-  width *= 1. + weight * (1.6 * smoothstep(-1., 1., open * dot(outward, vec2(.7071, -.7071))) - .5);
+  width *= 1. + weight * (1.6 * smoothstep(-1., 1., open * dot(outward, -toLight.xy / max(length(toLight.xy), .01))) - .5);
 
   // Two lines side by side thin to keep some white between them. Closer than that, together they make up one line.
   float kind = floor(here.w), apart = min(nextLine(p, outward, kind), nextLine(p, -outward, kind));

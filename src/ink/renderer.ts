@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { storeysOf, type Capital } from '../model/assemble.ts';
+import { mix } from '../model/math.ts';
 import type { Part, Point } from '../model/mesh.ts';
 import { Mistake } from '../model/settings.ts';
 import { guideAlong, KNOTS, upright } from './guides.ts';
@@ -41,7 +42,7 @@ const AROUND = 3; // Shading looks so many mm around for how much of a thing lie
 const TILE = 2560; // The plate is drawn in tiles of at most so many pixels each way. In one piece it could take a gigabyte.
 const MARGIN = 2.5; // mm
 const INK = new THREE.Vector3(0.1, 0.085, 0.075);
-const { ceil, floor, hypot, log2, max, min, round } = Math;
+const { atan2, ceil, floor, hypot, log2, max, min, PI, round } = Math;
 const { degToRad } = THREE.MathUtils;
 
 type Uniforms = Record<string, unknown>;
@@ -78,7 +79,7 @@ export function createInk() {
   const [fromLight, fromViewer] = [min(4096, largest), 1024].map((size) => target(THREE.FloatType, { format: THREE.RedFormat, depthBuffer: true }, size));
   let seeds = target(THREE.HalfFloatType);
   let spare = target(THREE.HalfFloatType);
-  const tone = target(THREE.HalfFloatType, { count: 2, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  const tone = target(THREE.HalfFloatType, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
   const plate = target(THREE.UnsignedByteType);
 
   const passes = {
@@ -183,6 +184,8 @@ export function createInk() {
       whole: new THREE.Vector4(whole.x0, whole.y0, whole.x1 - whole.x0, whole.y1 - whole.y0),
       coreGroups: storeysOf(capital).reduce((sum, { capital: { core } }) => sum + core.solids.length, 0),
       toLight,
+      aside: new THREE.Vector3(1, 0, 0).transformDirection(viewer.matrixWorldInverse),
+      ahead: new THREE.Vector3(0, 0, 1).transformDirection(viewer.matrixWorldInverse),
       toLightView: light.matrixWorldInverse.clone().multiply(viewer.matrixWorld),
       lightProjection: light.projectionMatrix,
       show: shows.indexOf(view.show),
@@ -196,8 +199,7 @@ export function createInk() {
       tGuides: guides,
       tShadow: fromLight.texture,
       tNear: fromViewer.texture,
-      tShares: tone.textures[0],
-      tTone: tone.textures[1],
+      tTone: tone.texture,
       tPlate: plate.texture,
     });
     capitalTo(passes.near, fromLight, light);
@@ -260,7 +262,7 @@ export function createInk() {
     const [, , vz] = read(seen, px, py);
     const [vx, vy] = [frame.x0 + (x + 0.5) * ratio * unitsPerPixel, frame.y0 + (up + 0.5) * ratio * unitsPerPixel];
     const [nx, ny, nz] = read(seen, px, py, 1);
-    const [dark, inShadow, recess] = read(tone, px, py, 1);
+    const [dark, inShadow, recess] = read(tone, px, py);
     const [dx, dy, half, code] = read(seeds, px, py);
     const kind = floor(code);
     const part = partAt(px, py);
@@ -325,10 +327,26 @@ function tableOf(capital: Capital) {
   const width = 512;
   const table = new Float32Array(width * ceil(parts.length / width) * 4);
   const leaves = leavesOf(parts);
-  for (const { id, lobe, ground, leaf } of parts) table.set([lobe, ground ? 1 : 0, leaf ? 1 + 2 * leaves.indexOf(leaf) : 0], (id - 1) * 4);
-  // Rings run from back to front.
-  for (const { capital: { rings } } of storeysOf(capital)) rings.forEach((ring, i) => ring.parts.forEach(({ id }) => (table[(id - 1) * 4 + 1] = 1 - (i + 1) / rings.length)));
+  // What lies behind gets a tone even in the light. So does what is smooth, or it would look as if it were cut out of paper.
+  for (const { id, lobe, ground, smooth, leaf } of parts) table.set([lobe, ground ? 1 : smooth || leaf ? 0.7 : 0, leaf ? 1 + 2 * leaves.indexOf(leaf) : 0], (id - 1) * 4);
+  // Rings run from back to front. Each of their leaves faces one way as a whole.
+  for (const { capital: { rings } } of storeysOf(capital)) rings.forEach((ring, i) => {
+    const own = ring.parts.map(({ id }) => parts[id - 1]), ways = new Map([...new Set(own.map(({ group }) => group))].map((group) => [group, facing(own.filter((part) => part.group === group))]));
+    for (const { id, group } of own) {
+      const at = (id - 1) * 4;
+      table[at + 1] = mix(table[at + 1], 1, 1 - (i + 1) / rings.length);
+      table[at + 3] = ways.get(group)!;
+    }
+  });
   return textureOf(table, width);
+}
+
+/** Which way a leaf faces as a whole: the azimuth of its middle, above 0. */
+function facing(parts: Part[]) {
+  let [x, z] = [0, 0];
+  for (const { mesh: { positions } } of parts) for (let i = 0; i < positions.length; i += 3) [x, z] = [x + positions[i], z + positions[i + 2]];
+  const way = atan2(x, z);
+  return way > 0 ? way : way + 2 * PI;
 }
 
 /** The guides that shading lines run beside: first the upright one, then two for each leaf, for its face and its back. */

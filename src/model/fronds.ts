@@ -72,7 +72,7 @@ export function fronds(falls: Extract<Falls, { kind: 'scrolls' }>, half: number,
     return Array.from({ length: 8 }, (_, i) => round(`scroll-${i}`, i % 2 ? own : other, ceil(i / 2)));
   };
   const edges = volute.edges.map((pieces) => pieces.map((piece): Piece => ({ ...piece, strips: 6 }))); // their inner sides are the walls of the opening between two leaves
-  const leaf = solidsOf({ ...volute, channel, edges }, place, deep, 8 * flutes);
+  const leaf = solidsOf({ ...volute, channel, edges }, place, deep, 8 * flutes).map((solid) => ({ ...solid, smooth: solid.name === 'channel' }));
   const attached = [
     ...sides([{ name: 'stone', mesh: solidOf(stone, place, deep, 8, 'upright'), ground: true }]),
     ...pairs(asOne(solids(corner, GROUND + 0.02))),

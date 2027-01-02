@@ -559,7 +559,7 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
     const made = facing(openings.map(({ middle, arches }) => opening(middle, low, arches.map(({ tier, from, to }, i) => ({
       from, to, half: half({ ...tiers[tier], pier: i ? mix(tiers[tier].pier, face.pier, 0.5) : face.pier }, from - to, feet[tier], points[tier]),
     })))), { half: back + face.deep, back, slope, foot: low, top, rim: face.rim, loops: face.loops, foliage: face.foliage });
-    solids.push(...around('niches.face', 'side', [made.stone]));
+    solids.push(...around('niches.face', 'side', [made.stone]).map((side) => ({ ...side, ground: made.foliage.length + made.sheet.length > 0 })));
     attach(around('niches.face', 'border', made.border));
     attach(around('niches.face.foliage', 'leaf', made.foliage));
     if (made.sheet.length) sheets.push({ at: 'niches.face.foliage', pieces: made.sheet });
