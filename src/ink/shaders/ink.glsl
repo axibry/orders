@@ -15,6 +15,7 @@ const float STEP = .12; // mm between looks
 const int FAR = 3;      // the same, to average the tone there
 const float STRIDE = .27;
 const float CLOSER = 1.; // how much closer than a pitch lines may draw together before some of them end, in powers of 2. On bodies they end at once
+const float WIDER = .6; // the same for how far they may draw apart before others begin between them, as on a hollow seen from below
 const float ALONE = .5; // up to this tone, lines in one direction carry all of it even where others may cross them
 const float MOST = .86; // share of the paper that lines in one direction may cover, so that shadows never clot
 
@@ -103,7 +104,8 @@ float ruled(ivec2 p, vec2 way, bool crossing) {
   if (carried < .03) return 0.;
 
   // Where lines draw together, or are too many for a light tone, every second one ends, and the others swell to make up for it.
-  float level = max(max(0., log2(crowd) - (onBody(spot) ? 0. : CLOSER)), log2(finest * crowd / (pitch * carried)));
+  float closer = max(0., log2(crowd) - (onBody(spot) ? 0. : CLOSER)), wider = min(0., log2(crowd) + WIDER);
+  float level = max(closer + wider, log2(finest * crowd / (pitch * carried)));
   float spacing = pitch * exp2(floor(level)), ending = smoothstep(.1, .9, fract(level));
   float ink = 0.;
   for (int k = 0; k < 2; k++) { // the nearest line that goes on, then the nearest that ends

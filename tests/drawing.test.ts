@@ -75,10 +75,13 @@ it('leaves white between the lines of the deepest shadow', async () => {
     page.evaluate(() => {
       const { draw, canvas, presets } = window.orders;
       const [dpi, size] = [250, 16]; // an area is 1.6 mm wide, nearly four lines
-      const parts = { crocket: [-0.7, 1.1, 0.7, 1.5], pergamene: [0, 0.9, 1.1, 1.3] }; // under the curls
+      const views = {
+        crocket: { crop: [-0.7, 1.1, 0.7, 1.5] }, pergamene: { crop: [0, 0.9, 1.1, 1.3] }, // under the curls
+        'alhambra-niches': { crop: [0.9, 3.25, 1.7, 3.95], yaw: 45, tilt: -50 }, // from below, a hollow that turns level toward its upper edge
+      };
       return Object.fromEntries(
-        Object.entries(parts).map(([name, crop]) => {
-          const { width, height } = draw({ preset: presets[name], view: { dpi, crop, show: 'hatching' } });
+        Object.entries(views).map(([name, view]) => {
+          const { width, height } = draw({ preset: presets[name], view: { dpi, ...view, show: 'hatching' } });
           const copy = Object.assign(document.createElement('canvas'), { width, height });
           const pen = copy.getContext('2d')!;
           pen.drawImage(canvas(), 0, 0);
