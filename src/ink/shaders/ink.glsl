@@ -130,6 +130,7 @@ float stroke(ivec2 p) {
     vec2 middle = here - off * pixelsPerMm * across;
     float share = strokesAlong(middle, along, n * spacing, spot, STEP, mix(.6, 1.5, chance(n))), width = 0.;
     share -= .1 * chance(n + .5) * (1. - smoothstep(.15, .4, share)); // in a light tone that fades away, no two end side by side
+    share *= smoothstep(.03, .09, share); // where the tone is as light as that all over, a stray hair here and there would look like a scratch
     for (int i = -LOOKS; i <= LOOKS; i++) {
       vec2 look = middle + float(i) * STEP * pixelsPerMm * along;
       width += min(room * share, widest(ivec2(look), lobe)) / float(2 * LOOKS + 1);
@@ -165,7 +166,18 @@ float laid(ivec2 p, vec2 across, float apart, int set) {
   }
   float share = sum / count, width = apart * min(under ? share : share * smoothstep(.05, .11, share), MOST);
   vec4 seed = texelFetch(tSeeds, onPlate(ivec2(middle)), 0);
-  if (abs(dot(seed.xy, along)) < .5 * length(seed.xy)) width = min(width, widest(ivec2(middle), lobe));
+  if (seed.w > 0. && length(seed.xy) - seed.z < pitch * pixelsPerMm) {
+    // On the plate, the edge of an outline has steps. So look at several of them, or the line would give way at one and not at the next.
+    vec2 way = vec2(0.);
+    float room = 0.;
+    for (int i = -4; i <= 4; i++) {
+      ivec2 look = ivec2(middle + float(i) * along);
+      vec2 there = texelFetch(tSeeds, onPlate(look), 0).xy;
+      way += abs(vec2(dot(there, across), dot(there, along))) / max(length(there), 1.);
+      room += min(width, widest(look, lobe)) / 9.;
+    }
+    width = mix(room, width, smoothstep(.4, .6, way.y / max(length(way), 1e-3)));
+  }
   width = max(0., cut(width * smoothstep(.2, .6, width / finest), middle, n + 1000. * float(set)));
   return min(1., width * pixelsPerMm) * clamp((.5 * width - abs(off)) * pixelsPerMm + .5, 0., 1.);
 }

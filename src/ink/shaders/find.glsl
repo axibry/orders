@@ -55,8 +55,10 @@ void main() {
     else if (facing2.w != facing.w) {
       behind = depthInside(p, -step) - depthInside(p + step, step);
       found = (abs(behind) < .03 ? later : behind > 0.) ? EDGE : 0;
-      // Where two leaves touch, the line between them is the edge of one here and of the other there. So it must not matter which it is.
-      level = 1. - smoothstep(.03, .08, abs(behind));
+      // Where two leaves touch, the line between them is the edge of one here and of the other there. So it must not matter which it is where that
+      // changes. Ornament lies on the core, so it gives way to that only once it is well behind it.
+      bool above = facing.w > float(coreGroups), below = facing2.w > float(coreGroups);
+      level = 1. - smoothstep(0., .05, above == below ? abs(behind) - .03 : abs(behind + (above ? .03 : -.03)));
     }
     else {
       // On one smooth surface, depth changes about as fast as the surface slopes. Where it changes much faster,
