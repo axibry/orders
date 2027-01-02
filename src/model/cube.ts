@@ -263,8 +263,8 @@ function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, ...look
   const outlineOf = (piece: Piece): Flat[] => [...piece.rows.map((t) => piece.at(-1, t)), ...piece.rows.map((t) => piece.at(1, t)).reverse()];
   const inField = ([x, y]: Flat): Flat => [clamp(x, 0, width(clamp(y, 0, high)) + 0.1), min(y, high - 0.004)]; // what reaches over a corner is cut off along it
 
-  /** Both are as high, or a line would show where they part. */
-  const arm = (name: string, of: (typeof arms)[number]): Piece => ({ ...band(name, of, turns, relief, 2), relief: (a, t) => relief * (abs(a) < 0.95 ? 1 : 0.5) * (t < ENTERS ? mix(0.2, 1, smooth(foot[0][1], fork, of.line.at(t)[1])) : 1) });
+  /** Both are as high, or a line would show where they part. What reaches over the middle is cut off along it, or the two in the middle would tear where they meet. */
+  const arm = (name: string, of: (typeof arms)[number]): Piece => { const { at, ...piece } = band(name, of, turns, relief, 2); return { ...piece, at: (a, t) => { const [x, y] = at(a, t); return [max(0, x), y]; }, relief: (a, t) => relief * (abs(a) < 0.95 ? 1 : 0.5) * (t < ENTERS ? mix(0.2, 1, smooth(foot[0][1], fork, of.line.at(t)[1])) : 1) }; };
   const parts: Part[] = [];
   const outlines: Flat[][] = [];
   const roots: Flat[] = [[0.72 * wide, high]];

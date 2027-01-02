@@ -227,6 +227,12 @@ describe('a cube', () => {
       expect(named(build(raw), /^cube\/\d\d\/eye-outer$/), `${sides} sides`).toHaveLength(sides);
     }
   });
+
+  it('parts the two scrolls in the middle along one clean line', () => {
+    const ornament = build(on(ornate));
+    expect(least(ornament, /^cube\/00\/boughs$/, ([x]) => x)).toBeCloseTo(0, 9);
+    expect(most(ornament, /^cube\/00\/boughs-left$/, ([x]) => x)).toBeCloseTo(0, 9);
+  });
 });
 
 describe('foliage', () => {
