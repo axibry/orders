@@ -20,10 +20,10 @@ float slope(ivec2 p, ivec2 step) {
 
 // A hard edge: the surface bends sharply between two points, but not just before or after them.
 // On a leaf a sharp bend is just its rounded edge, seen from far away. It has hard edges only round its hollow and its
-// end, where other shading lines begin (those numbered 5 and up in `lays`). Its sides (7) run into its end (6) without one.
+// end, where other strokes begin (from HOLLOW up). Its sides run into its end without one.
 bool isCrease(ivec2 p, ivec2 step) {
-  float here = place(p).y, there = place(p + step).y;
-  if (max(here, there) < -99. && max(here, there) > -105.5 && min(here, there) < -104.5 && abs(here - there) > .5) return true;
+  int here = layOf(place(p)), there = layOf(place(p + step));
+  if (here != there && max(here, there) >= HOLLOW && min(here, there) <= HOLLOW) return true;
   vec3 a = face(p - step).xyz, b = face(p).xyz, c = face(p + step).xyz, d = face(p + 2 * step).xyz;
   return face(p).w <= float(coreGroups) && dot(b, c) < .85 && dot(a, b) > .985 && dot(c, d) > .985;
 }
@@ -75,7 +75,9 @@ void main() {
   if (kind == 0) return;
 
   // A fold starts out as fine as can be, because it fades into the surface.
-  float least = kind == FOLD ? finest : kind <= SEAM ? seam : lobe;
+  // The line between two leaflets begins like a drop where they part, and runs out toward the root.
+  float grown = grownOf(here), notch = kind == SEAM ? smoothstep(0., .15, grown) * (1. - smoothstep(.2, .6, grown)) : 0.;
+  float least = kind == FOLD ? finest : kind <= SEAM ? seam * (1. + notch) : lobe;
   float width = kind == OUTLINE ? outline : mix(least, edge, smoothstep(0., .3, gap));
   line = vec4(outward, between ? 2. : 1., float(kind) + (kind == SEAM && flush ? 0. : clamp(width, finest, .99)));
 }

@@ -48,7 +48,25 @@ Two of the five are `frets`, whose steps and hook follow [Spinden 1928], fig. 54
 | What | After |
 |---|---|
 | Shading lines that are ruled on the paper, which way they run, and how close they lie | Stuart and Revett, ch. III, [pl. VII](https://library.si.edu/image-gallery/75279) |
+| What each set of lines is for. Level lines on the ground behind ornament, which itself is bare paper, and upright strokes for the shadows on that ground | Jean Le Pautre, [*Entablature Designs*](https://ids.si.edu/ids/deliveryService?id=CHSDM-26AB5601E2C02-000001), 17th century (Cooper Hewitt, no. 1921-6-341-71) |
+| The same, and a third set on a slant where it is darkest | Richard de Lalonde, [*Design for a Cornice*](https://ids.si.edu/ids/deliveryService?id=CHSDM-36AE6F28E27D2-000001), engraved by Girardin in the 1780s (Cooper Hewitt, no. 1921-6-332-95) |
+| Strokes that are thickest at the root of a leaf and end at different heights before its tip | Master G.A., [a capital with rams' heads and masks](https://www.metmuseum.org/art/collection/search/402807), about 1537 |
+| Lines cross in the darker shades, are single on the way to the light, and leave the light itself white. Masonry gets straight ones | [Britannica, "Line Engraving"], on Marcantonio and Vorsterman |
+| Strokes that follow what they shape: lines "should explain rather than oppose the general character of the object" | [Ruskin 1857], § 92 |
+| Ornament in the light has only a thin outline, because a tint behind it is enough to set it off | [Chatto and Jackson], ch. IX |
 | `leafletTip`, from pointed Greek leaflets to round Roman ones | [Ward 1896], figs. 151 and 153 to 155 |
+
+These shares of the paper are ink, and lines lie so many mm apart:
+
+| | Le Pautre | Lalonde | Here, with a neck of 60 mm |
+|---|---|---|---|
+| Level lines alone | 16 to 18 %, 0.37 to 0.44 mm | 36 %, 0.40 mm | 15 %, 0.42 mm |
+| Upright lines over level ones | 53 to 55 %, 0.51 over 0.41 to 0.46 mm | 44 to 58 %, 0.48 to 0.62 over 0.38 to 0.41 mm | 48 to 55 %, 0.50 over 0.42 mm |
+| All three sets | none | 60 % | 62 % |
+
+The size of the sheet is known for Le Pautre only. The other scan is taken to be as fine.
+
+Of the manuals, nothing has been read yet. Libraries that have Faithorne's *Art of Graveing and Etching* (1662), Bosse's treatise in Cochin's edition of 1758, and the *Cabinet of the Arts* by Dougall (1821) turn programs away, so somebody would have to download them.
 
 ## Histories of lost civilizations
 
@@ -99,10 +117,12 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 - **San Fernando**: Real Academia de San Fernando, [*Antigüedades árabes de España*](https://archive.org/details/gri_33125012664377), Madrid. Part 1 has no date, part 2 is from 1804.
 - **Maudslay**: Alfred P. Maudslay, *Biologia Centrali-Americana: Archaeology*, vol. III, London. In the same gallery, whose records date the work from 1889.
 - [Britannica]: *Encyclopædia Britannica*, 11th edition, vol. V, "Capital".
+- [Britannica, "Line Engraving"]: the same, vol. XVI.
 - [Calvert 1907]: Albert F. Calvert, *The Alhambra*, 2nd edition, London.
 - [Calvert 1907, *Granada*]: Albert F. Calvert, *Granada and the Alhambra*, London.
 - [Calvert 1907, *Toledo*]: Albert F. Calvert, *Toledo*, London.
 - [Charnay 1887]: Désiré Charnay, *The Ancient Cities of the New World*, London.
+- [Chatto and Jackson]: William Andrew Chatto and John Jackson, *A Treatise on Wood Engraving*, 2nd edition, London.
 - [Dieulafoy 1888]: Jane Dieulafoy, *A Suse: Journal des fouilles, 1884–1886*, Paris.
 - [Fenn 1920]: Amor Fenn, *Design and Tradition*, London.
 - [Fergusson 1891]: James Fergusson, *History of Indian and Eastern Architecture*, London.
@@ -112,6 +132,7 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 - [Hamlin 1909]: A. D. F. Hamlin, *A Text-Book of the History of Architecture*, New York. First published in 1896.
 - [Perrot and Chipiez 1883]: Georges Perrot and Charles Chipiez, *A History of Art in Ancient Egypt*, vol. 2, London.
 - [Rawlinson]: George Rawlinson, *The Seven Great Monarchies of the Ancient Eastern World*, vol. 5, Persia. The free copy does not say which edition it is.
+- [Ruskin 1857]: John Ruskin, *The Elements of Drawing*.
 - [Smith and Slater 1882]: T. Roger Smith and John Slater, *Architecture: Classic and Early Christian*, London.
 - [Spinden 1928]: Herbert J. Spinden, *Ancient Civilizations of Mexico and Central America*, 3rd edition, New York.
 - [Stephens 1848, vol. 1] and [vol. 2][Stephens 1848, vol. 2]: John L. Stephens, *Incidents of Travel in Yucatan*, New York, with engravings after Frederick Catherwood.
@@ -121,10 +142,12 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 - [Ward 1909]: James Ward, *Historic Ornament*, vol. 1, London.
 
 [Britannica]: https://www.gutenberg.org/ebooks/33127
+[Britannica, "Line Engraving"]: https://www.gutenberg.org/ebooks/41472
 [Calvert 1907]: https://www.gutenberg.org/ebooks/64822
 [Calvert 1907, *Granada*]: https://www.gutenberg.org/ebooks/64620
 [Calvert 1907, *Toledo*]: https://www.gutenberg.org/ebooks/64900
 [Charnay 1887]: https://www.gutenberg.org/ebooks/45656
+[Chatto and Jackson]: https://www.gutenberg.org/ebooks/42719
 [Dieulafoy 1888]: https://www.gutenberg.org/ebooks/70821
 [Fenn 1920]: https://www.gutenberg.org/ebooks/53850
 [Fergusson 1891]: https://www.gutenberg.org/ebooks/61178
@@ -134,6 +157,7 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 [Hamlin 1909]: https://www.gutenberg.org/ebooks/26319
 [Perrot and Chipiez 1883]: https://www.gutenberg.org/ebooks/40149
 [Rawlinson]: https://www.gutenberg.org/ebooks/16165
+[Ruskin 1857]: https://www.gutenberg.org/ebooks/30325
 [Smith and Slater 1882]: https://www.gutenberg.org/ebooks/29759
 [Spinden 1928]: https://www.gutenberg.org/ebooks/54550
 [Stephens 1848, vol. 1]: https://www.gutenberg.org/ebooks/33129

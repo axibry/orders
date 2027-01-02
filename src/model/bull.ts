@@ -313,7 +313,7 @@ export function doubleBull({ height, half, deep }: Block, look: Creatures, foot:
   const finished = (mesh: Mesh): Mesh => ({
     ...mesh,
     positions: mesh.positions.map((x, k) => size * x + (k % 3 === 1 ? foot : 0)),
-    rulings: mesh.rulings.map((x, k) => (k % 3 === 2 ? x : size * x)),
+    rulings: mesh.rulings.map((x, k) => (k % 3 ? x : size * x)),
   });
   const behind = (mesh: Mesh) => reflected(turned(mesh, PI)); // on the side away from the viewer
   const solids: Solid[] = [{ name: 'creatures/trunk', source: 'creatures', lobe: 0, mesh: finished(merge([reflected(neck.mesh), neck.mesh])) }];

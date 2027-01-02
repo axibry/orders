@@ -88,8 +88,8 @@ export function facing(openings: Opening[], { half, back, slope, foot, top, rim,
       const kinks = [0, ...jamb.corners.map((y) => levels.findIndex((level) => level >= y - 1e-5)).filter((j) => j > 0 && j < last), last];
       return kinks.slice(1).flatMap((to, k) => (to === kinks[k] ? [] : [patch(1, to - kinks[k], (i, j) => point(jamb, kinks[k] + j, 1 - i), { flip })]));
     };
-    const face = (behind: number) => patch(1, last, (i, j) => point(i ? right : left, j, behind), { flip: !!behind, lay: 'flat', rule: ([x, y]) => [x, y] });
-    const lid = (j: number, flip: boolean) => patch(1, 1, (i, k) => point(i ? right : left, j, flip ? 1 - k : k), { lay: 'flat', rule: ([x, , z]) => [x, z] });
+    const face = (behind: number) => patch(1, last, (i, j) => point(i ? right : left, j, behind), { flip: !!behind, rule: ([x]) => x });
+    const lid = (j: number, flip: boolean) => patch(1, 1, (i, k) => point(i ? right : left, j, flip ? 1 - k : k), { rule: ([x]) => x });
     return [face(0), face(1), ...reveal(left, false), ...reveal(right, true), lid(0, true), lid(last, false)];
   }));
 
@@ -170,7 +170,7 @@ export function facing(openings: Opening[], { half, back, slope, foot, top, rim,
     // Broad scrolls also rise from the top of an opening in the middle.
     if (look.groove && openings.some(({ middle }) => abs(middle) < 1e-6)) roots.push(rooted(0, 0));
     const sheet = arabesque(look, { inside, low: foot, high: top, half: wide, roots });
-    return { foliage: sheet.map((piece) => solidOf(piece, place, CUT, 4, 'upright')), sheet };
+    return { foliage: sheet.map((piece) => solidOf(piece, place, CUT, 4)), sheet };
   }
 }
 

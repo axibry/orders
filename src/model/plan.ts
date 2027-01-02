@@ -42,8 +42,8 @@ const solid = (runs: Run[]): Run[] => {
 // Engravers rule flat bands with upright lines and curved ones with level lines, which tells them apart at a glance.
 const isCurved = (run: Run) => run.length > 2;
 const isLid = (run: Run) => !isCurved(run) && run[0][1] === run[1][1];
-const level = { rule: ([, y]: Point): [number, number] => [y, 0] };
-const lid = { lay: 'flat', rule: ([x, , z]: Point): [number, number] => [x, z] } as const;
+const level = { lay: 'level', rule: ([, y]: Point) => y } as const;
+const lid = { rule: ([x]: Point) => x };
 
 /** Spin an outline round the axis. */
 export const lathe = (runs: Run[], around = AROUND): Mesh =>
@@ -127,7 +127,7 @@ export function sweep(plan: Plan, run: Run): Mesh {
     ...lids[0],
     ...walls[0].map((side, k) =>
       patch(side.length - 1, run.length - 1, (i, j) => [walls[j][k][i][0], run[j][1], walls[j][k][i][1]],
-        straight && !isCurved(run) ? { lay: 'flat', rule: ([x, y, z]) => [x * along[k][0] + z * along[k][1], y] } : level),
+        straight && !isCurved(run) ? { rule: ([x, , z]) => x * along[k][0] + z * along[k][1] } : level),
     ),
     ...lids[1],
   ]);

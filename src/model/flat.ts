@@ -24,6 +24,8 @@ export interface Piece {
   strips?: number;
   /** How far along its free end you are: 0 up to where a leaflet parts from the next, 1 at its tip. */
   free?(t: number): number;
+  /** The value of t at which it leaves what it grows out of. Strokes start there, and end before its tip. Without it, they run on from end to end. */
+  root?: number;
 }
 
 /** Where a point of the sheet ends up, some way above the surface. */
@@ -33,7 +35,7 @@ const ACROSS = 8; // cells across a piece
 const { PI, abs, cos, hypot, max, min, sign, sin, sqrt } = Math;
 
 /** A closed solid between a face and a back, with two sides and two ends. `corner` says where a corner of the grid lies on both. */
-export function slab(across: number, up: number, corner: (i: number, j: number) => [face: Point, back: Point], lay?: Lay, strips = 1): Mesh {
+export function slab(across: number, up: number, corner: (i: number, j: number) => [face: Point, back: Point], { lay, strips = 1, grown }: { lay?: Lay; strips?: number; grown?: (j: number) => number } = {}): Mesh {
   const corners = Array.from({ length: up + 1 }, (_, j) => Array.from({ length: across + 1 }, (_, i) => corner(i, j)));
   /** A point `k` strips behind the face. */
   const behind = (i: number, j: number, k: number) => {
@@ -41,22 +43,27 @@ export function slab(across: number, up: number, corner: (i: number, j: number) 
     return k === 0 ? face : k === strips ? back : (face.map((from, q) => mix(from, back[q], k / strips)) as Point);
   };
   return merge([
-    patch(across, up, (i, j) => behind(i, j, 0), { lay }),
-    patch(across, up, (i, j) => behind(i, j, strips), { lay, flip: true }),
-    patch(strips, up, (k, j) => behind(0, j, strips - k), { lay }),
-    patch(strips, up, (k, j) => behind(across, j, strips - k), { lay, flip: true }), // divided like the other side, or a thin piece crosses itself when it is wound
+    patch(across, up, (i, j) => behind(i, j, 0), { lay, grown }),
+    patch(across, up, (i, j) => behind(i, j, strips), { lay, grown, flip: true }),
+    patch(strips, up, (k, j) => behind(0, j, strips - k), { lay, grown }),
+    patch(strips, up, (k, j) => behind(across, j, strips - k), { lay, grown, flip: true }), // divided like the other side, or a thin piece crosses itself when it is wound
     patch(across, strips, (i, k) => behind(i, 0, strips - k), { lay }),
     patch(across, strips, (i, k) => behind(i, up, k), { lay }),
   ]);
 }
 
+/** How far each row of a piece is from its root to its tip, if it has any. */
+export const grownAt = ({ rows, root }: Piece) => (root === undefined ? undefined : (j: number) => clamp((rows[j] - root) / (1 - root)));
+
 /** A piece as a solid that reaches `deep` below the surface it is laid on. */
-export const solidOf = ({ rows, at, relief, back = () => -deep, strips }: Piece, place: Place, deep: number, across = ACROSS, lay?: Lay) =>
-  slab(across, rows.length - 1, (i, j) => {
+export const solidOf = (piece: Piece, place: Place, deep: number, across = ACROSS, lay?: Lay) => {
+  const { rows, at, relief, back = () => -deep, strips } = piece;
+  return slab(across, rows.length - 1, (i, j) => {
     const [a, t] = [(2 * i) / across - 1, rows[j]];
     const [x, y] = at(a, t);
     return [place(x, y, relief(a, t)), place(x, y, back(a, t))];
-  }, lay, strips);
+  }, { lay, strips, grown: grownAt(piece) });
+};
 
 /** A round boss, `radius` wide and `high`, whose foot reaches `deep` below the surface. It is ruled in circles. */
 export function boss([x, y]: Flat, radius: number, high: number, place: Place, deep: number): Mesh {
@@ -66,7 +73,7 @@ export function boss([x, y]: Flat, radius: number, high: number, place: Place, d
     return place(x + r * cos(angle), y + r * sin(angle), height);
   };
   return merge([
-    patch(around, rings, (i, j) => at(i, j, high * sqrt(1 - (1 - j / rings) ** 2)), { wrap: true, rule: (_, _i, j) => [radius * (1 - j / rings), 0] }),
+    patch(around, rings, (i, j) => at(i, j, high * sqrt(1 - (1 - j / rings) ** 2)), { wrap: true, rule: (_, _i, j) => radius * (1 - j / rings) }),
     patch(around, 1, (i, j) => at(i, 0, j ? 0 : -deep), { wrap: true }),
     patch(around, 1, (i, j) => at(i, j * rings, -deep), { wrap: true, flip: true }),
   ]);
@@ -128,6 +135,7 @@ export const leaflets = (fan: Fan, { count, web, rows, tip, ridge: most, fade, l
       at: (a, t) => fan(middle + a * half(t), t),
       relief: (a, t) => lift(middle + a * half(t), t) + (a ? ridge(middle + sign(a) * half(t), t) * abs(a) ** groove : 0),
       free: (t) => clamp((t - web) / (1 - web)),
+      root: 0.8 * web,
     };
   });
 

@@ -300,6 +300,7 @@ function leaf(name: string, { centre, radius }: Circle, clear: (x: number, y: nu
       name, rows,
       at: (a, t) => { const u = mix(first, last, t); return beside(line, u, a * pointed(u)); },
       relief: (a, t) => relief * (1 - 0.5 * abs(a)) * mix(0.4, 1, sin(PI * t) ** 0.7),
+      root: 0,
     } satisfies Piece as Piece,
     along: rows.flatMap((t, k): Circle[] => (k % 2 || !k || k === 20 ? [] : [{ centre: at(t), radius: wide[k] + groove / 2 }])),
   };
@@ -324,6 +325,7 @@ function wound(name: string, scroll: Scroll, thick: number, groove: number, reli
     },
     // Its start dives under what it touches.
     relief: (a, t) => relief * mix(0.45, 1, smooth(0, 0.9 * joins, t)) * (abs(a) < 0.95 ? 1 : 0.5),
+    root: 0,
   };
 }
 

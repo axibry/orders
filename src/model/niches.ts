@@ -195,16 +195,16 @@ function rings({ sides, count: wanted, half, bow, open }: { sides: number; count
 
 // ---- The stone ------------------------------------------------------------------------------------------------------------
 
-const level = { rule: ([, y]: Point): [number, number] => [y, 0] };
+const level = { lay: 'level', rule: ([, y]: Point) => y } as const;
 /** Upright lines on a flat face that looks any way. */
 const upright = (from: Point, to: Point) => {
   const long = hypot(to[0] - from[0], to[2] - from[2]) || 1;
   const [u, w] = [(to[0] - from[0]) / long, (to[2] - from[2]) / long];
-  return { lay: 'flat', rule: ([x, y, z]: Point): [number, number] => [x * u + z * w, y] } as const;
+  return { rule: ([x, , z]: Point) => x * u + z * w };
 };
 /** What closes some upright edges at their feet or at their tops. All of it can be seen from `hub`, which is the first of them unless given. */
 const lid = (corners: Point[], over: boolean, flip: boolean, hub = corners[0]) =>
-  patch(corners.length, 1, (i, k) => (k === (over ? 1 : 0) ? hub : corners[i % corners.length]), { flip, lay: 'flat', rule: ([x, , z]) => [x, z] });
+  patch(corners.length, 1, (i, k) => (k === (over ? 1 : 0) ? hub : corners[i % corners.length]), { flip, rule: ([x]) => x });
 const isClockwise = (outline: Spot[]) => outline.reduce((sum, spot, i) => sum + turn(spot, outline[(i + 1) % outline.length]), 0) > 0;
 
 /** Something upright. Its outline goes round the axis, or is one without hollow corners. What closes it below is flat unless given. */
@@ -588,7 +588,7 @@ export function nichesOn(niches: Niches, foot: number, near: number) {
     const place: Place = (x, y, height) => at(plus(plus(from, [out[1], -out[0]], x), out, height), y);
     const sheet = (wide < 1.7 * look.size ? ferns : arabesque)(look, field);
     if (sheet.length && !sheets.some((sheet) => sheet.at === source)) sheets.push({ at: source, pieces: sheet });
-    return sheet.map((piece) => solidOf(piece, place, CUT, 4, 'upright'));
+    return sheet.map((piece) => solidOf(piece, place, CUT, 4));
   }
 
   /** Where the panel of a closed niche ends, from its left foot up and down to its right one. Places count from the left leg. */

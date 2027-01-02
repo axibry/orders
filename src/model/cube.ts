@@ -90,7 +90,7 @@ export function cubeOn(cube: Cube, foot: number, below: (down: number) => number
   // What is joined reads as one thing, without a line where its pieces meet.
   const joined = new Map<string, Grown[]>();
   for (const piece of sheet) joined.set(piece.part, [...(joined.get(piece.part) ?? []), piece]);
-  const meshes = [...joined].map(([name, pieces]) => ({ name, source: pieces[0].of, lobe: pieces[0].lobe, mesh: merge(pieces.map((piece) => solidOf(piece, place, deep, 4, 'upright'))) }));
+  const meshes = [...joined].map(([name, pieces]) => ({ name, source: pieces[0].of, lobe: pieces[0].lobe, mesh: merge(pieces.map((piece) => solidOf(piece, place, deep, 4))) }));
   const two = (k: number) => String(k).padStart(2, '0');
   const grown = Array.from({ length: sides }, (_, k) => meshes.map(({ name, source, lobe, mesh }): Solid => ({ name: `cube/${two(k)}/${name}`, source, lobe: 1024 * k + lobe, mesh: turned(mesh, k * 2 * eighth) })));
   const tongue = cube.tongues && tongueOf(cube.tongues, start, 0.8 * root);
@@ -157,7 +157,7 @@ export function cubeOn(cube: Cube, foot: number, below: (down: number) => number
     return merge(ring.flatMap((side) => {
       const face = patch(across, rows.length - 1, (i, j) => side[j][i].point, { lay: 'upright' });
       side.forEach((row, j) => row.forEach(({ facing }, i) => face.normals.set(facing, 3 * (j * (across + 1) + i))));
-      const lids = [0, rows.length - 1].map((j, top) => patch(across, 1, (i, k) => (k === top ? [0, side[j][0].point[1], 0] : side[j][i].point), { lay: 'flat', rule: ([x, , z]) => [x, z] }));
+      const lids = [0, rows.length - 1].map((j, top) => patch(across, 1, (i, k) => (k === top ? [0, side[j][0].point[1], 0] : side[j][i].point), { rule: ([x]) => x }));
       return [lids[0], face, lids[1]];
     }));
   }
@@ -275,7 +275,7 @@ function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, ...look
     const [x, y] = begins;
     const line = lineOf((t) => bezier(begins, [0.98 * x, mix(y, high, 0.48)], [0.55 * x, mix(y, high, 0.79)], [0, high - 0.01], t), 0, 1);
     const broad = (t: number) => 0.5 * min(arch, 0.5 * (high - y)) * mix(0.6, 1, smooth(0, 0.3, t)) * (1 - t ** 3) ** 0.8;
-    const piece: Piece = { name: 'arch', rows: evenly(30).map((t) => 1 - (1 - t) ** 1.3), at: (a, t) => inField(beside(line, t, a * broad(t))), relief: (a) => low * (0.8 + 0.2 * a * a) };
+    const piece: Piece = { name: 'arch', rows: evenly(30).map((t) => 1 - (1 - t) ** 1.3), at: (a, t) => inField(beside(line, t, a * broad(t))), relief: (a) => low * (0.8 + 0.2 * a * a), root: 0 };
     parts.push({ name: 'arch', pieces: [piece] });
     outlines.push(outlineOf(piece));
   }
@@ -289,7 +289,7 @@ function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, ...look
     const upper = (t: number) => bezier(cusp, [mix(cusp[0], tip[0], 0.45), cusp[1] + 0.02], [tip[0] + 0.03, mix(tip[1], cusp[1], 0.6)], tip, t);
     // Its lower edge lies behind the bough, all the way to the eye.
     const lower = (t: number): Flat => (t < 0.2 ? between(eye1, bough.line.at(ENTERS), t / 0.2) : between(bough.line.at(mix(ENTERS, 0.35 * ENTERS, (t - 0.2) / 0.8)), tip, smooth(0.7, 1, t)));
-    const lobe: Piece = { name: 'lobe', rows: evenly(20), at: (a, t) => { const [[x0, y0], [x1, y1]] = [upper(t), lower(t)]; return [mix(x0, x1, (1 - a) / 2), mix(y0, y1, (1 - a) / 2)]; }, relief: () => low };
+    const lobe: Piece = { name: 'lobe', rows: evenly(20), at: (a, t) => { const [[x0, y0], [x1, y1]] = [upper(t), lower(t)]; return [mix(x0, x1, (1 - a) / 2), mix(y0, y1, (1 - a) / 2)]; }, relief: () => low, root: 0 };
     parts.push({ name: 'leaf', pieces: [shell, lobe] });
     outlines.push(ring(eye1, around), outlineOf(lobe));
   }
@@ -297,7 +297,7 @@ function boughsOn({ size, inner, rise, turns, thick, leaf, arch, collar, ...look
     // A bud rises between the two in the middle, and a tie holds them together below.
     const [y0, tall, broad] = [eye2[1] + 0.35 * r2, 2.1 * r2, 0.62 * r2];
     const shape = (t: number) => sqrt(1 - (1 - min(1, t / 0.4)) ** 2) * (1 - smooth(0.35, 1.06, t) ** 1.2);
-    const bud: Piece = { name: 'bud', rows: evenly(18), at: (a, t) => [a * broad * shape(t), y0 + t * tall], relief: (a) => low * (1 - 0.4 * abs(a)) };
+    const bud: Piece = { name: 'bud', rows: evenly(18), at: (a, t) => [a * broad * shape(t), y0 + t * tall], relief: (a) => low * (1 - 0.4 * abs(a)), root: 0 };
     const tie: Piece = { name: 'tie', rows: evenly(12), at: (a, t) => { const x = 2 * t - 1; return [0.85 * r2 * x, eye2[1] - (0.62 + mix(0.05, 0.56, (1 + a) / 2) * (1 - x * x)) * r2]; }, relief: () => 1.3 * relief };
     parts.push({ name: 'bud', pieces: [bud], middle: true });
     outlines.push(outlineOf(bud), ring(eye2, 1.15 * r2));

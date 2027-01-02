@@ -34,6 +34,7 @@ function petal(size: number, count: number, angle: number, behind: number): Piec
     },
     relief,
     back: (a, t) => relief(a, t) - mix(0.1, 0.02, t) * size,
+    root: 0,
   };
 }
 
@@ -53,6 +54,6 @@ export function rosette(radius: number, petals: number, deep: number, edge: Flat
       const [a, t] = [(2 * i) / HOLLOW - 1, along[j]];
       return at(spot(a, petal, t), -deep * dome(a) * smooth(0, 0.7, t) * dome(smooth(0.7, 1, t)));
     })),
-    patch(edge.length, 1, (i, j) => at(j ? edge[i % edge.length] : spot((2 * (i % HOLLOW)) / HOLLOW - 1, floor(i / HOLLOW), 1)), { wrap: true, lay: 'flat', rule: ([x, , z]) => [x, z] }),
+    patch(edge.length, 1, (i, j) => at(j ? edge[i % edge.length] : spot((2 * (i % HOLLOW)) / HOLLOW - 1, floor(i / HOLLOW), 1)), { wrap: true, rule: ([x]) => x }),
   ]);
 }

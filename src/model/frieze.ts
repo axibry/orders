@@ -166,8 +166,8 @@ export function pearls({ cuts, twist, reels }: Bead, out: number, y: number, hal
 
 /** One step of a frieze. Straps fill a side from end to end, if they are told how many columns go there. */
 function patternOf(frieze: Frieze, wide: number, high: number, columns?: number): Carved[] {
-  if (frieze.kind === 'straps') return lattice({ ...frieze, wide, high, columns: columns ?? 1, endless: !columns }).map((piece) => ({ ...piece, lay: 'upright' }));
-  if (frieze.kind === 'ribbon') return ribbon(frieze, wide, high).map((piece) => ({ ...piece, ...(/edge|stem/.test(piece.name) ? {} : { lay: 'upright' }) }));
+  if (frieze.kind === 'straps') return lattice({ ...frieze, wide, high, columns: columns ?? 1, endless: !columns });
+  if (frieze.kind === 'ribbon') return ribbon(frieze, wide, high);
   if (frieze.kind === 'scales') return scales(frieze, wide, high);
   if (frieze.kind === 'lozenges') return lozenges(frieze, wide, high);
   if (frieze.kind === 'frets') return frets(frieze, wide, high);
@@ -194,7 +194,7 @@ const knob = (name: string, [x, y]: Flat, radius: number, high: number): Piece =
 /** Foliage that springs from the lower edge, as wide as its step. Every second one can hang from the upper edge instead. */
 function foliage({ pendant, ...look }: Of<'foliage'>, wide: number, high: number): Carved[] {
   const [half, middle] = [(pendant ? wide / 2 : wide) / 2, pendant ? wide / 4 : 0];
-  const one = arabesque(look, { inside: (x, y) => min(half - abs(x), y, high - y), low: 0, high, half, roots: [[0, 0]] }).map((piece): Carved => ({ ...piece, lay: 'upright' }));
+  const one = arabesque(look, { inside: (x, y) => min(half - abs(x), y, high - y), low: 0, high, half, roots: [[0, 0]] });
   if (!pendant) return one;
   return [...one.map((piece) => moved(piece, -middle, 0)), ...one.map((piece) => ({ ...moved(hung(piece, high), middle, 0), name: `pendant/${piece.name}`, lobe: one.length + piece.lobe }))];
 }
@@ -229,6 +229,7 @@ function fans({ rays, spread, crown, tip, heart, curls, pendant, links, relief }
         rows: [...evenly(6).map((t) => 0.55 * t), ...evenly(8).slice(1).map((t) => mix(0.55, 1, 1 - (1 - t) ** 1.7))],
         at: (a, t) => put(ray(angle)(a, t)),
         relief: (a, t) => relief * mix(0.35, 0.8, t) * (0.45 + 0.55 * dome(a)),
+        root: 0,
       })),
       ...(coil ? [curl('curl-0', [-0.95 * coil, 0.95 * coil], coil, 0.3 * PI, -1, 0.25), curl('curl-1', [0.95 * coil, 0.95 * coil], coil, 0.7 * PI, 1, 0.25)] : []),
       ...(heart ? [knob('heart', middle, heart * min(kx, ky), relief)] : []),
@@ -340,6 +341,7 @@ function scales({ rows, tip, rib, relief }: Of<'scales'>, wide: number, high: nu
       rows: [...evenly(6).map((t) => broadest * t), ...evenly(10).slice(1).map((t) => mix(broadest, 1, 1 - (1 - t) ** 1.7))],
       at: (a, t) => [(k % 2) * (wide / 2) + a * 0.49 * wide * (t < broadest ? mix(0.85, 1, smooth(0, broadest, t)) : narrowing((t - broadest) / (1 - broadest), tip)), mix(foot, top, t)],
       relief: (a, t) => relief * mix(k ? 0.12 : 0.6, 0.85, t) + rib * max(0, 1 - 6 * abs(a)) * (1 - smooth(0.8, 1, t)) + 0.15 * relief * a * a,
+      root: 0,
     };
   }).reverse();
 }

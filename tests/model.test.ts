@@ -42,13 +42,16 @@ describe('capitals', () => {
   });
 });
 
-it.each(names)('lets shading lines cross on nothing but the flat faces of the body of %s', (name) => {
+it.each(names)('knows on every leaf of %s where strokes begin and end, and that stone did not grow', (name) => {
   const capital = build(preset(name));
-  const crossed = capital.parts.filter(({ mesh }) => mesh.rulings.some((lay, k) => k % 3 === 2 && lays[lay] === 'flat')).map(({ name }) => name);
-  const storeys = storeysOf(capital);
-  expect(crossed).toContain(`${storeys[0].at}neck`); // the lowest one stands on the shaft
-  const bodies = storeys.flatMap(({ at, capital: { core } }) => core.solids.map(({ name }) => at + name));
-  expect(crossed.filter((name) => !bodies.includes(name))).toEqual([]);
+  const stone = new Set(storeysOf(capital).flatMap(({ at, capital: { core } }) => core.solids.map(({ name }) => at + name)));
+  for (const { name, mesh, leaf } of capital.parts) {
+    let [root, tip] = [1, 0]; // how far along its strokes it begins and ends
+    for (let k = 1; k < mesh.rulings.length; k += 3) [root, tip] = [Math.min(root, mesh.rulings[k]), Math.max(tip, mesh.rulings[k])];
+    expect(root, name).toBe(0);
+    if (leaf || tip) expect(tip, name).toBeGreaterThan(0.9); // a rib stops a little before the tip of its leaf
+    if (stone.has(name)) expect(tip, name).toBe(0);
+  }
 });
 
 describe('blunt leaves', () => {

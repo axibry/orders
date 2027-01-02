@@ -3,22 +3,22 @@ export type Point = [x: number, y: number, z: number];
 export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
-  /** Three numbers per vertex: how far across the shading lines it lies, how far along them, both in neck radii, and how they are laid: an index in `lays`. */
+  /** Three numbers per vertex: how far across the strokes it lies, in neck radii; how far it is from the root of what grows there to the tip, from 0 to 1; and how the strokes are laid, an index in `lays`. */
   rulings: Float32Array;
   indices: Uint32Array;
 }
 
 /**
- * How shading lines can be laid over a surface. The shaders know these by number.
+ * How strokes can be laid over a surface. The shaders know these by number.
  * - `own`: as the rulings say.
- * - `flat`: as the rulings say, on a flat face. In shadow, a second set crosses them at right angles.
+ * - `level`: as the rulings say, round a molding. In shadow, upright lines cross them. All others are crossed by level ones.
  * - `upright`: upright and evenly spaced on paper, however round the surface is.
  * - `face` and `back`: on paper too, along the middle of a leaf.
  * - `hollow`: like `face`, for a hollow with a border round it. The ink draws a line where it begins.
  * - `end` and `side`: like `upright` and `own`, for the edges of a leaf that is cut off square. The ink draws lines round them as well.
  * - `body`: like `own`, but lines draw no closer together than on other surfaces. Where a body gets narrower, some of them end instead.
  */
-export const lays = ['own', 'flat', 'upright', 'face', 'back', 'hollow', 'end', 'side', 'body'] as const;
+export const lays = ['own', 'level', 'upright', 'face', 'back', 'hollow', 'end', 'side', 'body'] as const;
 export type Lay = (typeof lays)[number];
 
 /**
@@ -53,9 +53,10 @@ const lengthOf = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + 
 /**
  * A grid of points f(i, j), counted left to right and bottom to top as seen from outside.
  * Shading is smooth inside the patch and has a hard edge at its border. `wrap` joins the left border to the right one.
- * `rule` says how far across and along the shading lines a point lies. Without it, they run along the grid from bottom to top.
+ * `rule` says how far across the strokes a point lies. Without it, they run along the grid from bottom to top. `grown` says how far each
+ * row is from the root to the tip.
  */
-export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean; lay?: Lay; rule?: (point: Point, i: number, j: number) => [across: number, along: number] } = {}): Mesh {
+export function patch(nu: number, nv: number, f: (i: number, j: number) => Point, o: { wrap?: boolean; flip?: boolean; lay?: Lay; rule?: (point: Point, i: number, j: number) => number; grown?: (j: number) => number } = {}): Mesh {
   const row = nu + 1;
   const positions = new Float32Array(row * (nv + 1) * 3);
   const normals = new Float32Array(positions.length);
@@ -105,8 +106,8 @@ export function patch(nu: number, nv: number, f: (i: number, j: number) => Point
   const rulings = new Float32Array(positions.length);
   for (let j = 0, k = 0; j <= nv; j++) {
     for (let i = 0; i <= nu; i++, k += 3) {
-      const [across, along] = o.rule ? o.rule([positions[k], positions[k + 1], positions[k + 2]], i, j) : [columns[i] ?? 0, 0];
-      rulings.set([across, along, lays.indexOf(o.lay ?? 'own')], k);
+      const across = o.rule ? o.rule([positions[k], positions[k + 1], positions[k + 2]], i, j) : (columns[i] ?? 0);
+      rulings.set([across, o.grown?.(j) ?? 0, lays.indexOf(o.lay ?? 'own')], k);
     }
   }
   return { positions, normals, rulings, indices: indices.slice(0, used) };
@@ -188,7 +189,7 @@ export function moved({ positions: p, normals: n, rulings, indices }: Mesh, { wi
     normals[k + 1] = (way * sheared) / length;
     normals[k + 2] = (nz * c - nx * s) / length;
   }
-  return { positions, normals, rulings: size === 1 ? rulings : rulings.map((x, k) => (k % 3 === 2 ? x : x * size)), indices: over ? flipped(indices) : indices };
+  return { positions, normals, rulings: size === 1 ? rulings : rulings.map((x, k) => (k % 3 ? x : x * size)), indices: over ? flipped(indices) : indices };
 }
 
 /** The same for a point. */

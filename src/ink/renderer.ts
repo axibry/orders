@@ -37,6 +37,7 @@ export interface Probe {
 
 const PLATE_DPI = 650; // at least
 const FINE = 1600; // Up to this dpi the plate is at least twice as fine as the page, so that lines have smooth edges. Beyond, pixels are too small to see.
+const AROUND = 3; // Shading looks so many mm around for how much of a thing lies in shadow.
 const TILE = 2560; // The plate is drawn in tiles of at most so many pixels each way. In one piece it could take a gigabyte.
 const MARGIN = 2.5; // mm
 const INK = new THREE.Vector3(0.1, 0.085, 0.075);
@@ -77,7 +78,7 @@ export function createInk() {
   const [fromLight, fromViewer] = [min(4096, largest), 1024].map((size) => target(THREE.FloatType, { format: THREE.RedFormat, depthBuffer: true }, size));
   let seeds = target(THREE.HalfFloatType);
   let spare = target(THREE.HalfFloatType);
-  const tone = target(THREE.HalfFloatType, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  const tone = target(THREE.HalfFloatType, { count: 2, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
   const plate = target(THREE.UnsignedByteType);
 
   const passes = {
@@ -152,11 +153,12 @@ export function createInk() {
 
     // Shading lines look for contours as far away as they are wide themselves, and leave some white.
     const widest = 0.5 * max(settings.outline, settings.edge) * (1 + 1.1 * settings.weight) + settings.white + settings.pitch;
-    // Tiles overlap as far as a line can depend on what is around it. They start at multiples of 64 pixels, so that the
-    // averages of tone come out the same in each, and no seam shows. A seam now and then is still better than tiles that are all rim.
+    // Tiles overlap as far as a line can depend on what is around it. They start at multiples of the largest square over which tone is
+    // averaged, so that it comes out the same in each, and no seam shows. A seam now and then is still better than tiles that are all rim.
     const rim = min(TILE / 4, 64 * ceil((max(widest + 1.5, 10 * settings.pitch) * pixelsPerMm + 12) / 64));
-    const most = 64 * max(1, floor((TILE - 2 * rim) / (64 * ratio)));
-    const share = (length: number) => 64 * ceil(length / ceil(length / most) / 64);
+    const step = max(64, 2 ** ceil(log2(AROUND * pixelsPerMm)) / (ratio & -ratio)); // in pixels of the page, each of which covers `ratio` of the plate
+    const most = step * max(1, floor((TILE - 2 * rim) / (step * ratio)));
+    const share = (length: number) => step * ceil(length / ceil(length / most) / step);
     const tile = { width: share(page.width), height: share(page.height) };
     for (const each of [seen, seeds, spare, tone, plate]) each.setSize(tile.width * ratio + 2 * rim, tile.height * ratio + 2 * rim);
 
@@ -173,6 +175,7 @@ export function createInk() {
     const whole = boxAround(bounds, 0.2);
     set({
       ...settings,
+      around: AROUND,
       unitsPerPixel,
       pixelsPerMm,
       mmPerUnit,
@@ -193,7 +196,8 @@ export function createInk() {
       tGuides: guides,
       tShadow: fromLight.texture,
       tNear: fromViewer.texture,
-      tTone: tone.texture,
+      tShares: tone.textures[0],
+      tTone: tone.textures[1],
       tPlate: plate.texture,
     });
     capitalTo(passes.near, fromLight, light);
@@ -256,7 +260,7 @@ export function createInk() {
     const [, , vz] = read(seen, px, py);
     const [vx, vy] = [frame.x0 + (x + 0.5) * ratio * unitsPerPixel, frame.y0 + (up + 0.5) * ratio * unitsPerPixel];
     const [nx, ny, nz] = read(seen, px, py, 1);
-    const [dark, inShadow, recess] = read(tone, px, py);
+    const [dark, inShadow, recess] = read(tone, px, py, 1);
     const [dx, dy, half, code] = read(seeds, px, py);
     const kind = floor(code);
     const part = partAt(px, py);

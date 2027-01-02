@@ -11,7 +11,7 @@ flat out float vGroup;
 
 #ifdef RULED
 uniform sampler2D tParts, tGuides; // tGuides has a row for each guide, as made in guides.ts
-const int OWN = 0, FLAT = 1, UPRIGHT = 2, FACE = 3, BACK = 4, HOLLOW = 5, END = 6, SIDE = 7, BODY = 8; // as in `lays`
+const int OWN = 0, LEVEL = 1, UPRIGHT = 2, FACE = 3, BACK = 4, HOLLOW = 5, END = 6, SIDE = 7, BODY = 8; // as in `lays`
 
 // How far to the right of a guide a point on paper lies, in distances between lines times neck radii.
 float beside(vec2 point, int guide) {
@@ -37,9 +37,8 @@ float beside(vec2 point, int guide) {
 
 vec2 ruled(vec2 point) {
   int lay = int(ruling.z), across = textureSize(tParts, 0).x, i = int(part) - 1;
-  if (lay == FLAT) return ruling.xy;
   int first = int(texelFetch(tParts, ivec2(i % across, i / across), 0).z);
-  return vec2(lay == OWN || lay == SIDE || lay == BODY ? ruling.x : beside(point, lay == UPRIGHT || lay == END ? 0 : lay == BACK ? first + 1 : first), -100. - ruling.z);
+  return vec2(lay == OWN || lay == LEVEL || lay == SIDE || lay == BODY ? ruling.x : beside(point, lay == UPRIGHT || lay == END ? 0 : lay == BACK ? first + 1 : first), ruling.z + .98 * clamp(ruling.y, 0., 1.));
 }
 #endif
 

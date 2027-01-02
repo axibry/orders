@@ -106,5 +106,6 @@ function leaf(name: string, middle: (t: number) => Flat, half: (t: number) => nu
     rows: [...Array.from({ length: 30 }, (_, j) => (j / 30) * (1 - round)), ...Array.from({ length: 11 }, (_, j) => 1 - round * (1 - sin(((j / 10) * PI) / 2)))],
     at: (a, t) => beside(line, t, a * half(t) * narrow(t)),
     relief: (a, t) => 0.3 * half(t) * narrow(t) * sqrt(1 - a * a) - 0.03 * (1 - smooth(0, 0.15, t)), // its root is sunk, to hide behind the bud
+    root: 0,
   };
 }

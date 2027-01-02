@@ -5,7 +5,7 @@
 // eye, a gap that closes again above, and out of each eye a pipe runs down to the foot. The proportions are those of the
 // capitals of the Tower of the Winds: James Stuart and Nicholas Revett, The Antiquities of Athens, vol. 1, ch. 3, pl. 7.
 import type { Solid } from './core.ts';
-import { asOne, curve, leaflets, mirrored, slab, type Fan, type Flat, type Piece } from './flat.ts';
+import { asOne, curve, grownAt, leaflets, mirrored, slab, type Fan, type Flat, type Piece } from './flat.ts';
 import { clamp, mix, smooth, whereReaches, type RZ } from './math.ts';
 import { merge, patch, type Mesh, type Point } from './mesh.ts';
 import { freed, fringe, RELIEF, thinned, undercut, type LeafShape } from './shape.ts';
@@ -348,4 +348,4 @@ function cornersOf({ rows, at }: Strip): Flat[][] {
   });
 }
 
-const solidOf = (shape: LeafShape, strip: Strip): Mesh => slab(ACROSS, strip.rows.length - 1, bent(shape, strip));
+const solidOf = (shape: LeafShape, strip: Strip): Mesh => slab(ACROSS, strip.rows.length - 1, bent(shape, strip), { strips: 3, grown: grownAt(strip) });

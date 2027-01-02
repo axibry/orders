@@ -35,7 +35,7 @@ The [README](README.md) says what this is and how to run it.
 | `src/model/acanthus.ts` | Leaves with lobes. `layout` is the flat leaf, `bent` puts it on the curve of a plain one. |
 | `src/model/invent.ts` | Makes up lost civilizations: a number gives a people with habits, and those give its capitals, as presets. |
 | `src/model/check.ts` | Measures the finished meshes. |
-| `src/ink/` | Turns solids into a drawing with WebGL 2. `shaders/` has one file for each pass; `draw` in `renderer.ts` shows their order. |
+| `src/ink/` | Turns solids into a drawing with WebGL 2. `shaders/` has one file for each pass; `draw` in `renderer.ts` shows their order. `tone.glsl` says how dark each point is and which lines make it so, and `ink.glsl` draws them. |
 | `src/ink/guides.ts` | The lines on paper that the shading of a leaf runs beside. |
 | `src/app/` | The page. `api.ts` is also `window.orders`, which the tools call, so tools and page draw with the same code. |
 | `tools/orders.ts` | The command line. |
@@ -52,7 +52,8 @@ The [README](README.md) says what this is and how to run it.
 | How is an acanthus leaf, a volute or foliage laid out before it is put in its place? | `flat corinthian`, `flat alhambra-lions`, `flat alhambra-niches` |
 | What are the parts of the bull called, and where on its sheet are they? | `flat persian` |
 | Why is there a line here, or a shadow? | `views pergamene`, or `shot pergamene --show why` |
-| How do the shading lines run, whatever the light? | `shot crocket --show rulings` |
+| How do the strokes run, whatever the light? | `shot crocket --show rulings` |
+| Which lines make it dark here? | `shot crocket --show sets`: strokes are red, the tint is blue, and the slanted set is green |
 | What does this setting do? | `sweep pergamene rings.1.turn 60..260` |
 | Where does it break? | `extremes ionic volutes` draws every slider at both ends. Look at the picture too: it has shown flaws that no check saw. |
 | What did my change to the code do to a picture? | `shot` before the change, then `diff out/pergamene-ink.png` after it |
@@ -63,7 +64,7 @@ The [README](README.md) says what this is and how to run it.
 - Every command takes `--set path=value`, and `--json` for output that is easy to read by program. It exits with 1 if something is broken.
 - Parts are named after the preset path that made them. `rings.1/leaf-03` comes from `rings.1`, and `creatures/right/front/horn` from `creatures`. On a bull, `front` is the side that the viewer sees.
 - Pictures go to `out/`. A picture made by `shot` holds its recipe, so `probe` and `diff` work on it later.
-- Without a graphics card, a drawing takes about ten seconds.
+- Without a graphics card, a drawing takes about twenty seconds. Several can run side by side.
 
 ## Rules
 
@@ -79,6 +80,7 @@ The [README](README.md) says what this is and how to run it.
 - It all has to be possible in stone. Where the end of a leaf stands free, `check` measures for how long, and warns (`too-thin`) when that is more than 16 times its thickness. The acanthus of the Tower of the Winds comes to ten. What falls from an abacus hangs by one end only, so there is a wall of stone behind it, as in Orissa. Two such walls meet along the diagonal, which makes a corner solid all the way down. When the scrolls there curled out instead of in, each had a gap beside it, and nothing seemed to carry the slab.
 - What falls from an abacus is built last, because it lies on everything below. It is built upside down, and so is a ring of leaves that hangs: its heights count down from the lip of the bell.
 - A preset that follows a picture has to be measured against it, not only looked at. The bell of Bedsa was tuned by eye first and lost its S, though the sliders could have come close to it. If two drawings disagree, look for a photograph: old ones of the Court of the Fish Pond showed which neck was right, though its capitals are only 60 pixels wide in them.
+- Look for references in the round as well as for old plates: photographs, research papers, and 3D scans, such as those on Sketchfab. Elevations do not say how far things stand out. Mind the licence. The one of the Alhambra scan forbids commercial use, so what it taught is in this repository, but neither the scan nor a picture of it.
 - Rings lie on each other square to the bell, not level. When all of a ring moved out by the same distance, petals came loose from the belly of a pot.
 - All tiers of niches stand on one grid, as in the plan on the plate. Half arches rise from each leg to the points round it, and meet those of other legs there. On each of these points stands a leg of the next tier. Where the walls of a niche stand on two arches of the tier below, it is open, and the leg from which those rise runs down through both tiers. A test holds the finished meshes to that. Before, each tier was a polygon of its own, on a ledge. Its height and width had been measured on the plate, and every check was happy, but no leg led down to the arches below. So measure a plan as well, not only heights and widths.
 - `arabesque` puts the largest curls that fit first, and lets stems find their way between them. For that it asks thousands of times how far a point lies inside the field, so this has to be fast.
@@ -93,7 +95,10 @@ The [README](README.md) says what this is and how to run it.
 - Throw a `Mistake` when the request is wrong. It is shown without a stack trace. Anything else is a bug.
 - Every step of a slider builds the whole capital again, so `assemble` has to stay fast. The Tower of the Winds takes about 0.1 s.
 - Judge drawings as the page shows them, on screens with one and with two pixels for each pixel of the page. A flaw that only shows further in is not worth much code.
-- Shading lines are ruled on the paper, as on the plates of Stuart and Revett. When they were painted on the leaves, they swirled at every curl. `lays` in `mesh.ts` lists the ways to lay them. Upright on flat faces, level on moldings, and on a leaf from foot to tip, evenly spaced between its outlines. On a narrow band, along it. On a body, along it as well, but no closer together than on everything else, or it looks drawn by another hand. Only flat faces in shadow get a second set, at a right angle to the first.
+- Engravers make tone of up to three sets of lines, and each has a job of its own. Strokes run along a thing and shape it. A tint of fine level lines lies over all that is in shadow, leaves and ground alike. On the ground behind ornament it lies even in the light, so that the ornament stands out as bare paper. There, shadows are upright strokes that end in a point. A third set, on a slant, goes over the darkest places only. So a tone gets darker by another set, not by ever broader lines: none covers more than about half of the paper (`MOST`), and all together no more than 62 % (`DARKEST`). When a single set ran over ground and ornament alike and swelled to 86 %, rich capitals looked like pictures in a newspaper.
+- Strokes are ruled on the paper. When they were painted on the leaves, they swirled at every curl. `lays` in `mesh.ts` lists the ways to lay them: upright on flat faces, level on moldings (there, upright lines cross them), from foot to tip on a leaf, evenly spaced between its outlines, and along a narrow band or a body. On a body they lie no closer together than on everything else, or it looks drawn by another hand.
+- What grows has a root, and strokes are thickest there. They end before the tip, each at a height of its own. The second number in `rulings` says how far along a point lies, from 0 at the root to 1 at the tip. In a `Piece`, `root` is the `t` at which it leaves what it grows out of. Without one, as on a volute, strokes run from end to end.
+- Judge shading beside a real engraving, both at the same size on paper, and measure both: how far apart lines lie, how wide they are, and how much of the paper they cover. [SOURCES.md](SOURCES.md) has the numbers so far. They showed that our lines had been close enough together all along. What was wrong was how broad they got, and that one set did the work of three.
 - Nothing is filled with solid black. Gaps are shaded like everything else. When the gaps between the lobes of a leaf were black, they looked like seed pods.
 - At the size of a thumbnail, an acanthus still has to read as one leaf. Try `shot tower-of-the-winds --dpi 40`.
 
@@ -101,8 +106,8 @@ The [README](README.md) says what this is and how to run it.
 
 Each of these uses all cores, so run one after the other.
 
-1. `npm test` takes about two and a half minutes on four cores.
-2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Eleven are known to fail, because a leaf touches the ring in front, a leaflet is squeezed flat, or a tip ends a little too high or too far out: 13, 75, 114, 143, 150, 153, 188, 215, 273, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
+1. `npm test` takes about three minutes on four cores.
+2. `npm run orders -- fuzz 300` takes about four minutes. Half of the presets are bells with leaves, and the others mix whatever parts one capital can have. Nine are known to fail, because a leaf touches the ring in front, or a tip ends a little too high or too far out: 13, 75, 114, 143, 150, 153, 188, 296 and 299. The list should not get longer. Each random number belongs to the name of its setting, so a new setting does not change the others, but it can still bring shapes that nothing had before. Pots brought six, until leaves learned to round the corner at the foot of a pot.
 3. `npm run orders -- fuzz moorish:1..300` takes about 20 seconds, and `npm run orders -- fuzz lost:1..100` about a minute. None may fail.
 4. Look at `npm run orders -- sheet` and `npm run orders -- sheet lost:1..4`.
 

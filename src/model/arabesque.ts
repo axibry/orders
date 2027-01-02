@@ -407,6 +407,7 @@ export const band = (name: string, { line, half }: Pick<Curl, 'line' | 'half'>, 
   rows: [...evenly(10 * finer).map((t) => t * ENTERS), ...evenly(ceil(24 * turns * finer)).slice(1).map((t) => mix(ENTERS, 1, t))],
   at: (a, t) => beside(line, t, outward(a) * half(t)),
   relief: (a, t) => relief * mix(0.5, 1, smooth(0, 0.8 * ENTERS, t)) * (abs(a) < 0.95 ? 1 : 0.5),
+  root: 0,
 });
 
 export function eye(name: string, { line, radius }: Pick<Curl, 'line' | 'radius'>, thick: number, relief: number): Piece {
@@ -433,6 +434,7 @@ const blade = (name: string, line: Line, wide: number, relief: number): Piece =>
   rows: evenly(10),
   at: (a, t) => beside(line, t, a * wide * sin(PI * t ** 0.8) ** 0.85),
   relief: (a, t) => relief * mix(0.3, 1, smooth(0, 0.4, t)) * (1 - 0.6 * abs(a)),
+  root: 0,
 });
 
 /** A pointed leaf with a round foot, on a stalk that takes up some `share` of the line. */
@@ -444,6 +446,7 @@ function ivy(name: string, line: Line, share: number, wide: number, relief: numb
     rows: [...(share ? [0] : []), ...evenly(8).map((t) => mix(share, mix(share, 1, round), 1 - sqrt(1 - t * t))), ...evenly(10).slice(1).map((t) => mix(mix(share, 1, round), 1, t))],
     at: (a, t) => beside(line, t, a * (t <= share ? thin : max(thin * (1 - t), wide * shape((t - share) / (1 - share))))),
     relief: (a, t) => relief * (t <= share ? 0.5 : 1 - 0.55 * abs(a)),
+    root: share,
   };
 }
 
@@ -472,5 +475,6 @@ function bud(name: string, { centre: [x, y], radius }: Circle, field: Field, cir
     rows: evenly(12),
     at: (a, t) => [way * a * wide * sin(PI * t ** 0.7) ** 0.8, y + way * radius * mix(-1.05, 1.35, t)],
     relief: (a) => relief * (1 - 0.6 * abs(a)),
+    root: 0,
   };
 }

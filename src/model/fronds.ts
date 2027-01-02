@@ -119,6 +119,7 @@ function frill(inner: Line, first: number, count: number): Piece[] {
       rows: [0, 0.15, 0.3, ...evenly(9).map((t) => mix(0.45, 1, sin((t * PI) / 2)))],
       at: (a, t) => { const [out, on] = [0.02 + t * long, 0.5 * t * long - a * half(t)]; return [x + u * out - v * on, y + v * out + u * on]; },
       relief: (a, t) => (0.055 * dome(a) * dome(t) + 0.012 * a) * smooth(0, 0.5, t) - 0.02, // its root lies under the raised edge
+      root: 0,
     };
   }).reverse();
 }

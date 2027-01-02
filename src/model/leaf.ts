@@ -32,9 +32,10 @@ function shell(rows: Row[], spread: (row: Row) => number, face: (row: Row, u: nu
   const across: Columns = (row) => columns(spread(row) * row.r, round(row));
   const [front, rear] = [face, back].map((at) => onLeaf(rows, spread, at, across));
   const [nu, nv] = [across(rows[0]).length - 1, rows.length - 1];
+  const grown = (j: number) => rows[j].s;
   return merge([
-    patch(nu, nv, front, { lay: 'face' }),
-    patch(nu, nv, rear, { flip: true, lay: 'back' }),
+    patch(nu, nv, front, { lay: 'face', grown }),
+    patch(nu, nv, rear, { flip: true, lay: 'back', grown }),
     patch(nu, 1, (i, j) => (j ? front(i, 0) : rear(i, 0))),
   ]);
 }
@@ -65,25 +66,25 @@ function pieces({ look, rows, at, spine, end }: LeafShape) {
   /** Up to which row the hollows go. If they end before the leaf does, what is left of it above their arches is a plain face. */
   const crown = rimmed && end < 1 ? clamp(rows.findIndex(({ s }) => s > end - look.rim / spine.length - 1e-9), 1, nv - 1) : nv;
   /** Part of the face or the back, between two columns. */
-  const strip = (from: number, to: number, lay: Lay, onBack = false, [low, high] = [0, onBack ? nv : crown]) => patch(to - from, high - low, (i, j) => (onBack ? rear : front)(from + i, low + j), { lay, flip: onBack });
+  const strip = (from: number, to: number, lay: Lay, onBack = false, [low, high] = [0, onBack ? nv : crown]) => patch(to - from, high - low, (i, j) => (onBack ? rear : front)(from + i, low + j), { lay, flip: onBack, grown: (j) => rows[low + j].s });
   const apart = ([x, y, z]: Point, [u, v, w]: Point) => Math.hypot(x - u, y - v, z - w);
   /** The border on one side. It is too narrow for lines that run over the whole leaf, so it has its own, which follow it round the arch. */
   const border = (from: number, to: number) =>
     patch(to - from, crown, (i, j) => front(from + i, j), {
       rule: (point, i, j) => {
         const shoulder = clamp(from + i, edge, nu - edge);
-        if (shoulder !== from + i) return [0.5 * look.rim + apart(point, front(shoulder, j)), 0]; // where the leaf stands high, its side is a wall
+        if (shoulder !== from + i) return 0.5 * look.rim + apart(point, front(shoulder, j)); // where the leaf stands high, its side is a wall
         const [row, u] = [rows[j], Math.abs(all(rows[j])[from + i])];
         const beyond = clamp(1 - ((end - row.s) * spine.length) / look.rim); // past the crown of the arch, the border goes all the way across
         const inner = seams(row).at(-2)!;
         const out = mix((u - inner) / (1 - inner), 1, beyond);
-        return [(out - 0.5) * look.rim, 0];
+        return (out - 0.5) * look.rim;
       },
     });
   /** The narrow side of a leaf that is cut off square. Its lines run along it as well, counted from the middle, until it bends round to the end. */
   const flank = (column: number, f: (i: number, j: number) => Point) => {
     const bend = clamp(rows.findIndex(({ s }) => s >= look.widest), 1, nv - 1);
-    const rule = (point: Point, i: number, j: number): [number, number] => [Math.sign(i - edge) * apart(point, front(column, j)), 0];
+    const rule = (point: Point, i: number, j: number) => Math.sign(i - edge) * apart(point, front(column, j));
     return [patch(2 * edge, bend, f, { lay: 'side', rule }), patch(2 * edge, nv - bend, (i, j) => f(i, bend + j), { lay: 'end' })];
   };
   const side = cut ? edge : 0;

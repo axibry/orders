@@ -70,13 +70,14 @@ it('draws a large page in tiles that fit together', async () => {
   expect(seen.differ).toBeLessThan(0.001);
 });
 
-it('leaves white between the lines of the deepest shadow', async () => {
+it('leaves as much white in the deepest shadow as engravers did', async () => {
   const seen = await withPage((page) =>
     page.evaluate(() => {
       const { draw, canvas, presets } = window.orders;
       const [dpi, size] = [250, 16]; // an area is 1.6 mm wide, nearly four lines
       const views = {
         crocket: { crop: [-0.7, 1.1, 0.7, 1.5] }, pergamene: { crop: [0, 0.9, 1.1, 1.3] }, // under the curls
+        'tower-of-the-winds': { crop: [-1, 1, 1, 1.9] }, // between the tall leaves, under the abacus
         'alhambra-niches': { crop: [0.9, 3.25, 1.7, 3.95], yaw: 45, tilt: -50 }, // from below, a hollow that turns level toward its upper edge
       };
       return Object.fromEntries(
@@ -100,9 +101,32 @@ it('leaves white between the lines of the deepest shadow', async () => {
     }),
   );
   for (const [name, darkest] of Object.entries(seen)) {
-    expect(darkest, name).toBeGreaterThan(0.7);
-    expect(darkest, name).toBeLessThan(0.86); // MOST in ink.glsl
+    expect(darkest, name).toBeGreaterThan(0.42); // on the plates measured for SOURCES.md, two or three sets of lines cover 0.44 to 0.60 of it
+    expect(darkest, name).toBeLessThan(0.62);
   }
+});
+
+it('tones what lies behind with level lines, even in the light, and leaves the ornament in front of it white', async () => {
+  const seen = await withPage((page) =>
+    page.evaluate(() => {
+      const { draw, canvas, presets, probe } = window.orders;
+      const { width, height } = draw({ preset: presets['alhambra-lions'], view: { dpi: 200, crop: [-1, 2.3, 1, 3.3], show: 'hatching' } });
+      const copy = Object.assign(document.createElement('canvas'), { width, height });
+      const pen = copy.getContext('2d')!;
+      pen.drawImage(canvas(), 0, 0);
+      const { data } = pen.getImageData(0, 0, width, height);
+      const found: Record<'behind' | 'front', number[]> = { behind: [], front: [] };
+      for (let y = 5; y < height; y += 11) for (let x = 5; x < width; x += 13) {
+        const { part, inShadow } = probe(x, y);
+        if (part && !inShadow) found[part.ground ? 'behind' : 'front'].push(1 - data[4 * (y * width + x) + 1] / 255);
+      }
+      return Object.fromEntries(Object.entries(found).map(([name, ink]) => [name, { points: ink.length, ink: ink.reduce((sum, each) => sum + each, 0) / ink.length }]));
+    }),
+  );
+  for (const { points } of Object.values(seen)) expect(points).toBeGreaterThan(200);
+  expect(seen.behind.ink).toBeGreaterThan(0.13);
+  expect(seen.behind.ink).toBeLessThan(0.3);
+  expect(seen.front.ink).toBeLessThan(0.6 * seen.behind.ink);
 });
 
 it('spaces the shading lines on a body like those on everything else', async () => {
