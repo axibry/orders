@@ -9,9 +9,10 @@ export interface Mesh {
 }
 
 /**
- * How strokes can be laid over a surface. The shaders know these by number.
+ * How strokes can be laid over a surface. The shaders know these by number. In large dark places, a second set of lines crosses them: level ones on
+ * shafts, slabs and walls, and slanted ones on ornament.
  * - `own`: as the rulings say.
- * - `level`: as the rulings say, round a molding. In shadow, upright lines cross them. All others are crossed by level ones.
+ * - `level`: as the rulings say, round a molding. In shadow, upright lines cross them.
  * - `upright`: upright and evenly spaced on paper, however round the surface is.
  * - `face` and `back`: on paper too, along the middle of a leaf.
  * - `hollow`: like `face`, for a hollow with a border round it. The ink draws a line where it begins.

@@ -33,8 +33,9 @@ void main() {
   for (int y = -8; y <= 8; y++) for (int x = -8; x <= 8; x++) {
     ivec2 q = onPlate(p + ivec2(x, y));
     vec4 there = texelFetch(tLines, q, 0);
-    if (there.z == 0. || face(q).w != group || abs(floor(there.w) - floor(here.w)) > 1.) continue;
-    outward += there.xy;
+    bool mine = face(q).w == group, shared = min(here.z, there.z) > 1.5; // between two leaves that touch, it is one line, whichever of them it lies on
+    if (there.z == 0. || !(mine || shared) || abs(floor(there.w) - floor(here.w)) > 1.) continue;
+    outward += mine || dot(there.xy, here.xy) > 0. ? there.xy : -there.xy;
     width += fract(there.w);
     between += there.z - 1.;
     sharp += sign(fract(there.w));

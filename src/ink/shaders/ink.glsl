@@ -6,15 +6,11 @@ uniform float pitch, finest, white, around;
 uniform int show;
 out vec4 color;
 
-float lines(ivec2 p) {
-  vec4 seed = texelFetch(tSeeds, p, 0);
-  return seed.w == 0. ? 0. : clamp(seed.z - length(seed.xy) + .5, 0., 1.);
-}
-
 const int LOOKS = 5;    // to either side along a stroke, to find how wide it can be. With fewer, it flickers beside an edge that runs almost the same way
 const float STEP = .12; // mm between looks
 const int FAR = 3;      // the same, to find how much it has to cover there
 const float STRIDE = .27;
+const float LIFE = .02; // mm by which a line may be broader or finer in some places than it was meant to be. On the plates, it is as much for fine lines as for broad ones
 const float CLOSER = .7; // how much closer than a pitch strokes may draw together before some of them end, in powers of 2. On bodies they end at once
 const float WIDER = .6; // the same for how far they may draw apart before others begin between them, as on a hollow seen from below
 
@@ -24,17 +20,45 @@ bool sameLines(vec4 a, vec4 b) { return layOf(a) == layOf(b); }
 // Something between 0 and 1 that is different for each line of a set, and always the same for the same one.
 float chance(float n) { return fract(sin(n * 12.9898 + 4.1) * 43758.5453); }
 
+// The same for a place on a grid and a line. Worked out in whole numbers, so that it is the same on every graphics card.
+float chanceAt(vec2 cell, float line) {
+  uvec3 q = uvec3(ivec3(cell, round(256. * line))) * uvec3(1597334677u, 3812015801u, 2798796415u);
+  uint n = (q.x ^ q.y ^ q.z) * 1597334677u;
+  return float(n ^ (n >> 16)) / 4294967295.;
+}
+
+// Something between -1 and 1 that changes smoothly from place to place, over about 1.
+float drift(vec2 at, float line) {
+  vec2 cell = floor(at), t = at - cell;
+  t *= t * (3. - 2. * t);
+  return 2. * mix(mix(chanceAt(cell, line), chanceAt(cell + vec2(1., 0.), line), t.x), mix(chanceAt(cell + vec2(0., 1.), line), chanceAt(cell + 1., line), t.x), t.y) - 1.;
+}
+
+// How wide a line is once it has been cut and printed. No two come out quite the same, and each is broader in some places than in others, down to
+// specks of ink. So fine lines break up where they fade out, while broad ones hardly change. Neighbours have a little of it in common. In mm.
+float cut(float width, vec2 pixel, float line) {
+  vec2 mm = (origin / unitsPerPixel + pixel) / pixelsPerMm;
+  float off = .8 * drift(mm / 9., 0.) + .8 * drift(mm / 6., line) + drift(mm / 2., line) + drift(mm / .6, line) + .6 * drift(mm / .2, line);
+  return width * (1. + .3 * (chance(line + .7) - .5)) + LIFE * off * clamp(2. * width / finest, 0., 1.);
+}
+
+float lines(ivec2 p) {
+  vec4 seed = texelFetch(tSeeds, p, 0);
+  if (seed.w == 0. || length(seed.xy) > 1.5 * seed.z + 2.) return 0.;
+  vec2 middle = vec2(p) + .5 + seed.xy;
+  float width = pixelsPerMm * cut(2. * seed.z / pixelsPerMm, middle, face(ivec2(middle)).w);
+  return clamp(.5 * width - length(seed.xy) + .5, 0., 1.);
+}
+
 vec3 average(sampler2D of, vec2 pixel, float mm) {
   vec4 near = textureLod(of, pixel / vec2(textureSize(of, 0)), max(0., log2(mm * pixelsPerMm)));
   return near.xyz / max(near.w, .001);
 }
 
-// What the sets of lines should cover near a point, averaged over some mm. Straight lines run over ornament only where all that is round
-// it lies in shadow as well. A small shadow on it is made of strokes alone, or it would be speckled with dashes.
+// What the sets of lines should cover near a point, averaged over some mm.
 vec3 sharesAt(vec2 pixel, float mm) {
   vec3 all = average(tShares, pixel, mm);
-  float tint = all.y * (isGround(place(ivec2(pixel))) ? 1. : smoothstep(.45, .75, average(tTone, pixel, around).y));
-  return vec3(min(1. - (1. - all.x) * (1. - all.y) / (1. - tint), 1.15 * MOST), tint, all.z);
+  return vec3(min(all.x, 1.15 * MOST), all.yz);
 }
 
 // The same for strokes, averaged along the one that is ruled `at` some mm across a lobe, as far as it goes. Or it would swell and thin
@@ -111,7 +135,7 @@ float stroke(ivec2 p) {
       width += min(room * share, widest(ivec2(look), lobe)) / float(2 * LOOKS + 1);
     }
     // Slivers and stubs look like dirt, so a stroke is never much finer than the finest line, nor very short.
-    width *= smoothstep(.2, .6, width / finest);
+    width = cut(width * smoothstep(.2, .6, width / finest), middle, n * spacing);
     if (width <= 0.) continue;
     width *= smoothstep(.9, 1.5, stretch(place(ivec2(middle)).w == spot.w ? middle : here, along, spot));
     // Under a pixel wide, a line covers only that much of it.
@@ -124,22 +148,25 @@ float stroke(ivec2 p) {
 // run into all others. `set` is the one whose share they carry.
 float laid(ivec2 p, vec2 across, float apart, int set) {
   vec2 here = vec2(p) + .5, along = vec2(-across.y, across.x);
-  float at = (dot(origin / unitsPerPixel + here, across)) / pixelsPerMm;
+  float at = (dot(origin / unitsPerPixel + here, across)) / pixelsPerMm + (isGround(place(p)) ? 0. : chance(face(p).w) * apart);
   float n = round(at / apart), off = at - (n + .14 * (chance(n + 70. * float(set)) - .5)) * apart; // ruled by hand, so never quite evenly
   if (abs(off) > .5 * MOST * apart + 1. / pixelsPerMm) return 0.;
   vec2 middle = here - off * pixelsPerMm * across;
   float lobe = partOf(place(p)).x, sum = 0., count = 0., reach = mix(.08, .4, pow(chance(n + 100. * float(set)), 2.));
+  bool under = isGround(place(p));
   for (int i = -FAR; i <= FAR; i++) {
     vec2 look = middle + float(i) * reach * pixelsPerMm * along;
     vec4 there = place(ivec2(look));
-    if (i != 0 && (there.w == 0. || partOf(there).x != lobe)) continue;
-    sum += sharesAt(look, STEP)[set];
+    // On ornament, a line that only just fits would look like a scratch.
+    bool off = there.w == 0. || (under ? partOf(there).x != lobe : face(ivec2(look)).w != face(p).w);
+    if (i != 0 && off && under) continue;
+    sum += off ? 0. : sharesAt(look, under ? STEP : 1.2)[set];
     count++;
   }
-  float width = apart * min(sum / count, MOST);
+  float share = sum / count, width = apart * min(under ? share : share * smoothstep(.05, .11, share), MOST);
   vec4 seed = texelFetch(tSeeds, onPlate(ivec2(middle)), 0);
   if (abs(dot(seed.xy, along)) < .5 * length(seed.xy)) width = min(width, widest(ivec2(middle), lobe));
-  width *= smoothstep(.2, .6, width / finest);
+  width = max(0., cut(width * smoothstep(.2, .6, width / finest), middle, n + 1000. * float(set)));
   return min(1., width * pixelsPerMm) * clamp((.5 * width - abs(off)) * pixelsPerMm + .5, 0., 1.);
 }
 
@@ -148,12 +175,12 @@ const vec2 SLANTED = vec2(.6, .8);
 
 float shading(ivec2 p) {
   vec4 spot = place(p);
-  bool under = isGround(spot), level = layOf(spot) == LEVEL;
+  bool under = isGround(spot);
   vec3 some = average(tShares, vec2(p) + .5, around); // to save time where there are none
   float ink = 0.;
   if (some.x + some.y > .004) ink = under ? laid(p, UPWARD, 1.2 * pitch, 0) : stroke(p);
-  if (some.y > .004 && ink < 1.) ink = max(ink, laid(p, level && !under ? UPWARD : SIDEWAYS, pitch, 1));
-  if (some.z > .004 && ink < 1.) ink = max(ink, laid(p, SLANTED, 1.2 * pitch, 2));
+  if (some.y > .004 && ink < 1. && (under || layOf(spot) == LEVEL)) ink = max(ink, laid(p, under ? SIDEWAYS : UPWARD, pitch, 1));
+  if (texelFetch(tShares, p, 0).z > 0. && ink < 1.) ink = max(ink, laid(p, under || layOf(spot) == LEVEL ? SLANTED : acrossSecond(p), 1.2 * pitch, 2));
   return ink;
 }
 

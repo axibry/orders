@@ -50,6 +50,8 @@ Two of the five are `frets`, whose steps and hook follow [Spinden 1928], fig. 54
 | Shading lines that are ruled on the paper, which way they run, and how close they lie | Stuart and Revett, ch. III, [pl. VII](https://library.si.edu/image-gallery/75279) |
 | What each set of lines is for. Level lines on the ground behind ornament, which itself is bare paper, and upright strokes for the shadows on that ground | Jean Le Pautre, [*Entablature Designs*](https://ids.si.edu/ids/deliveryService?id=CHSDM-26AB5601E2C02-000001), 17th century (Cooper Hewitt, no. 1921-6-341-71) |
 | The same, and a third set on a slant where it is darkest | Richard de Lalonde, [*Design for a Cornice*](https://ids.si.edu/ids/deliveryService?id=CHSDM-36AE6F28E27D2-000001), engraved by Girardin in the 1780s (Cooper Hewitt, no. 1921-6-332-95) |
+| The lines of the ground stop where a leaf or a scroll begins, which has strokes of its own even in shadow | Stuart and Revett, vol. 3: ch. III, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0155), [VII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0157), [VIII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0159), [IX](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0161) and [X](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0163); ch. V, [pl. VI](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0193) and [VII](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0195) |
+| Strokes that swell to make a side dark | Stuart and Revett, vol. 3, p. 59, [an altar on Mykonos](https://eng.travelogues.gr/item.php?view=49313), its left side |
 | Strokes that are thickest at the root of a leaf and end at different heights before its tip | Master G.A., [a capital with rams' heads and masks](https://www.metmuseum.org/art/collection/search/402807), about 1537 |
 | Lines cross in the darker shades, are single on the way to the light, and leave the light itself white. Masonry gets straight ones | [Britannica, "Line Engraving"], on Marcantonio and Vorsterman |
 | Strokes that follow what they shape: lines "should explain rather than oppose the general character of the object" | [Ruskin 1857], § 92 |
@@ -64,7 +66,26 @@ These shares of the paper are ink, and lines lie so many mm apart:
 | Upright lines over level ones | 53 to 55 %, 0.51 over 0.41 to 0.46 mm | 44 to 58 %, 0.48 to 0.62 over 0.38 to 0.41 mm | 48 to 55 %, 0.50 over 0.42 mm |
 | All three sets | none | 60 % | 62 % |
 
-The size of the sheet is known for Le Pautre only. The other scan is taken to be as fine.
+Not every engraver stopped the lines of the ground at an outline. On Lalonde's [plate No. 4](https://ids.si.edu/ids/deliveryService?id=CHSDM-3FBC0D68C7652-000001) (no. 1921-6-332-98) the shadow under a molding is ruled straight across a lattice and the ground between its straps, and on Le Pautre's plate lines run on over the small eggs of a molding. Both are flat or tiny. On large leaves, neither does it.
+
+No line on these plates is quite even. Measured along their course, in mm:
+
+| | Width of a line | Broader and finer along its course by | From one line to the next |
+|---|---|---|---|
+| Stuart and Revett, vol. 3, ch. III, pl. VI, a pedestal | 0.20 | 0.018 | 11 % |
+| The same, pl. VII, a pilaster | 0.19 | 0.021 | 9 % |
+| The same, ch. V, [pl. IX](https://ids.si.edu/ids/deliveryService?id=SIL-39088003519535_0199), a wall in shadow | 0.26 | 0.021 | 10 % |
+| The same wall in the light | 0.09 | 0.015 | 15 % |
+| The altar on Mykonos, its front | 0.17 to 0.19 | 0.021 | 4 % |
+| Lalonde, plate No. 4 | 0.11 to 0.12 | 0.017 | 10 to 15 % |
+| Le Pautre, a wall | 0.13 | 0.028 | 8 % |
+| Jean-François de Neufforge, [an entablature](https://ids.si.edu/ids/deliveryService?id=CHSDM-5315EC714C7B2-000001), 1768 (Cooper Hewitt, no. 1921-6-451-30), in the light | 0.07 | 0.016 | 13 % |
+| The same in shadow | 0.31 | 0.025 | 9 % |
+| Here | 0.07 | 0.015 | 12 % |
+
+So a fine line varies by as much as a broad one, and it shows much more. These are standard deviations. Some of it is the grain of the paper and of the scan, so ours vary by the least that was found.
+
+How large things are on paper is known for Le Pautre, whose sheet has been measured, and for the plates of Stuart and Revett: their volumes are 54 cm high, says the library, and the scans show whole pages. The other scans of Cooper Hewitt are taken to be as fine as that of Le Pautre. The size of the altar is a guess.
 
 Of the manuals, nothing has been read yet. Libraries that have Faithorne's *Art of Graveing and Etching* (1662), Bosse's treatise in Cochin's edition of 1758, and the *Cabinet of the Arts* by Dougall (1821) turn programs away, so somebody would have to download them.
 
@@ -112,7 +133,7 @@ Chinese columns "have no capitals", says Chambers on p. 11: beams go through the
 ## Books
 
 - **Chambers**: William Chambers, [*Designs of Chinese Buildings, Furniture, Dresses, Machines, and Utensils*](https://library.si.edu/digital-library/book/designschineseb00cham), London 1757.
-- **Stuart and Revett**: James Stuart and Nicholas Revett, *The Antiquities of Athens*, vol. 1, London 1762. The plates are in the image gallery of the Smithsonian Libraries, whose records call this volume "v. 4".
+- **Stuart and Revett**: James Stuart and Nicholas Revett, *The Antiquities of Athens*, vol. 1, London 1762. The plates are in the image gallery of the Smithsonian Libraries, whose records call this volume "v. 4". Vol. 3, edited by Willey Reveley, is from 1794.
 - **Goury and Jones**: Jules Goury and Owen Jones, *Plans, Elevations, Sections, and Details of the Alhambra*, vol. 2, London 1842. In the same gallery.
 - **San Fernando**: Real Academia de San Fernando, [*Antigüedades árabes de España*](https://archive.org/details/gri_33125012664377), Madrid. Part 1 has no date, part 2 is from 1804.
 - **Maudslay**: Alfred P. Maudslay, *Biologia Centrali-Americana: Archaeology*, vol. III, London. In the same gallery, whose records date the work from 1889.
